@@ -4,6 +4,14 @@ import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
+import {
+  billingConfigured,
+  registerAccountRoutes,
+  registerAuthedRoutes,
+  requireAuth,
+  requireSubscription,
+} from './server/accounts';
+import { registerCrmRoutes } from './server/crm';
 
 dotenv.config();
 
@@ -13,7 +21,16 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
+// Stripe webhook first: it needs the raw body for signature verification.
+registerAccountRoutes(app);
+
 app.use(express.json({ limit: '10mb' }));
+
+// Auth + billing endpoints (/api/auth/*, /api/billing/*)
+registerAuthedRoutes(app);
+
+// Lead pipeline + inventory import/matching (/api/leads, /api/inventory)
+registerCrmRoutes(app);
 
 // Initialize Google GenAI
 const ai = new GoogleGenAI({
@@ -66,12 +83,13 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
     hasGeminiKey: Boolean(process.env.GEMINI_API_KEY),
+    billingConfigured: billingConfigured(),
     model: MODEL_NAME,
   });
 });
 
 // Function A: Lead Generation & Marketing
-app.post('/api/generate-listing', async (req, res) => {
+app.post('/api/generate-listing', requireAuth, requireSubscription(false), async (req, res) => {
   try {
     const {
       title,
@@ -188,7 +206,7 @@ Return a valid JSON object strictly matching this schema:
 });
 
 // Function B: Buyer Qualification & Requirement Matching
-app.post('/api/qualify-buyer', async (req, res) => {
+app.post('/api/qualify-buyer', requireAuth, requireSubscription(false), async (req, res) => {
   try {
     const { clientChatText } = req.body;
 
@@ -315,7 +333,7 @@ Return a valid JSON object strictly matching this schema:
 });
 
 // Function C: WhatsApp Group Listing Extraction
-app.post('/api/extract-group-listings', async (req, res) => {
+app.post('/api/extract-group-listings', requireAuth, requireSubscription(false), async (req, res) => {
   try {
     const { rawChatDump } = req.body;
 
@@ -523,7 +541,7 @@ Return a valid JSON object strictly matching this schema:
 });
 
 // Function D: Off-Plan Landlord Payment Reminders
-app.post('/api/draft-milestone-reminder', async (req, res) => {
+app.post('/api/draft-milestone-reminder', requireAuth, requireSubscription(true), async (req, res) => {
   try {
     const {
       projectName,
@@ -620,7 +638,7 @@ Return a valid JSON object strictly matching this schema:
 });
 
 // Tenancy & Lease Expiry Notification Generator (RERA 90-Day Notice & Marketing)
-app.post('/api/draft-tenancy-notice', async (req, res) => {
+app.post('/api/draft-tenancy-notice', requireAuth, requireSubscription(true), async (req, res) => {
   try {
     const {
       propertyTitle,
@@ -702,7 +720,7 @@ Return a valid JSON object strictly matching this schema:
 });
 
 // Interactive AI Real Estate Copilot Q&A
-app.post('/api/copilot-chat', async (req, res) => {
+app.post('/api/copilot-chat', requireAuth, requireSubscription(true), async (req, res) => {
   try {
     const { message, chatHistory } = req.body;
 
@@ -759,6 +777,38 @@ Answer as an authoritative Dubai real estate principal broker. Provide clear num
     console.error('Error in copilot chat:', error);
     res.status(500).json({ error: error.message || 'Failed to generate response' });
   }
+});
+
+// Listing Pack: one brief -> copy for every channel Mark/agent sells on.
+app.post('/api/listing-pack', requireAuth, requireSubscription(false), async (req, res) => {
+  const b = req.body ?? {};
+  const brief = {
+    building: b.building || 'Signature Residence', area: b.area || 'Dubai',
+    beds: b.beds ?? '1', priceAED: Number(b.priceAED) || 0,
+    sizeSqft: b.sizeSqft || '', status: b.status || 'Vacant', features: b.features || '',
+    purpose: b.purpose === 'rent' ? 'rent' : 'sale',
+  };
+  const price = brief.priceAED ? `AED ${brief.priceAED.toLocaleString()}` : 'Price on request';
+  const bedLabel = String(brief.beds) === '0' ? 'Studio' : `${brief.beds}BR`;
+  const fallback = {
+    marketplaceTitle: `${bedLabel} in ${brief.building}, ${brief.area} | ${price}${brief.purpose === 'rent' ? '/year' : ''}`,
+    marketplaceDescription: `${bedLabel} apartment in ${brief.building}, ${brief.area} — ${price}${brief.purpose === 'rent' ? ' per year' : ''}. ${brief.sizeSqft ? `${brief.sizeSqft} sq ft. ` : ''}Status: ${brief.status}. ${brief.features}\n\nMessage me for viewing, payment terms and full details. Serious enquiries only, please.`,
+    bayutDescription: `Presenting this ${bedLabel.toLowerCase()} residence in ${brief.building}, ${brief.area}, offered at ${price}${brief.purpose === 'rent' ? ' per annum' : ''}. ${brief.sizeSqft ? `Spanning ${brief.sizeSqft} sq ft, ` : ''}the unit is currently ${String(brief.status).toLowerCase()}. ${brief.features}\n\n${brief.area} offers strong connectivity, retail and leisure on the doorstep. Contact us today to arrange a private viewing. Permit details available on request — verify before advertising.`,
+    whatsappBroadcast: `🏠 *${bedLabel} | ${brief.building}, ${brief.area}*\n💰 ${price}${brief.purpose === 'rent' ? '/year' : ''}${brief.sizeSqft ? `\n📐 ${brief.sizeSqft} sq ft` : ''}\n🔑 ${brief.status}${brief.features ? `\n✨ ${brief.features}` : ''}\n📲 Reply for viewing & full details`,
+    instagramCaption: `${bedLabel} living in ${brief.area} ✨\n${brief.building} — ${price}${brief.purpose === 'rent' ? '/year' : ''}. ${brief.features}\nDM “${brief.area.split(' ')[0].toUpperCase()}” for viewing slots 📩\n#DubaiRealEstate #${brief.area.replace(/[^a-zA-Z0-9]/g, '')} #DubaiProperty #UAEProperty`,
+  };
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      const response = await ai.models.generateContent({
+        model: MODEL_NAME,
+        contents: `Write a listing pack for this Dubai property: ${JSON.stringify(brief)}. Price formatted: ${price}. Return JSON only: {"marketplaceTitle":"max 100 chars, beds+building+area+price","marketplaceDescription":"Facebook Marketplace, plain, honest, no invented permit numbers, call to message","bayutDescription":"professional portal description, no invented permit/RERA numbers","whatsappBroadcast":"short, emojis, bold key lines","instagramCaption":"caption with hashtags and DM call to action"}. Never invent facts not in the brief.`,
+        config: { systemInstruction: REAL_ESTATE_SYSTEM_PROMPT, responseMimeType: 'application/json', temperature: 0.6 },
+      });
+      const parsed = parseJsonSafely<any>(response.text, null);
+      if (parsed?.marketplaceTitle && parsed?.whatsappBroadcast) return res.json({ ...fallback, ...parsed });
+    } catch (e) { console.warn('Gemini listing-pack failed, using fallback:', e); }
+  }
+  res.json(fallback);
 });
 
 // Serve Vite frontend in dev or dist in production

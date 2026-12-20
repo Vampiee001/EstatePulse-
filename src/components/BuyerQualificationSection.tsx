@@ -30,6 +30,25 @@ export const BuyerQualificationSection: React.FC<BuyerQualificationSectionProps>
   const [buyer, setBuyer] = useState<QualifiedBuyer | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [selectedMatchPitch, setSelectedMatchPitch] = useState<{ id: string; pitch: string } | null>(null);
+  const [savedLead, setSavedLead] = useState<string | null>(null);
+
+  const saveAsLead = async () => {
+    if (!buyer) return;
+    const beds = /studio/i.test(buyer.bedroomCount) ? 0 : parseInt(buyer.bedroomCount) || undefined;
+    try {
+      const res = await fetch('/api/leads', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: buyer.clientName, contact: buyer.contactPhone || undefined,
+          budgetAED: buyer.budgetMaxAED || undefined, area: buyer.preferredCommunities?.[0],
+          beds, source: 'buyer-qualification',
+          notes: `${buyer.purpose} · ${buyer.financeType} · ${buyer.timeline} · readiness ${buyer.buyerReadinessScore}/100. ${buyer.brokerSummary}`,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      setSavedLead(res.ok ? 'Saved to your lead pipeline ✓' : (data.error || 'Could not save lead'));
+    } catch { setSavedLead('Could not save lead — check connection'); }
+  };
 
   const handleQualify = async () => {
     if (!chatInput.trim()) return;
@@ -327,6 +346,13 @@ Would you like me to share the official developer brochure and unit floor plan o
                     {buyer.buyerReadinessScore}%
                   </div>
                 </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <button onClick={saveAsLead} className="px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">
+                  Save to lead pipeline
+                </button>
+                {savedLead && <span className="text-xs text-emerald-400">{savedLead}</span>}
               </div>
 
               {/* Grid of Key Extracted Parameters */}

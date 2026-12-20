@@ -1,0 +1,288 @@
+/**
+ * EstatePulse CRM-lite: per-user lead pipeline + inventory import/matching.
+ * Persisted to DATA_DIR/crm.json (same single-instance caveat as accounts.ts).
+ * Leads are a Starter feature; inventory import + lead matching are Pro
+ * (the differentiator that justifies the AED 199 tier). In demo mode
+ * (Stripe unconfigured) requireSubscription lets logged-in users through.
+ */
+import express from 'express';
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import { requireAuth, requireSubscription } from './accounts';
+
+export type LeadStatus = 'new' | 'contacted' | 'viewing' | 'offer' | 'closed' | 'lost';
+const LEAD_STATUSES: LeadStatus[] = ['new', 'contacted', 'viewing', 'offer', 'closed', 'lost'];
+
+interface Lead {
+  id: string; userId: string; name: string; contact?: string;
+  budgetAED?: number; area?: string; beds?: number;
+  status: LeadStatus; notes?: string; source?: string;
+  createdAt: string; updatedAt: string;
+}
+interface Unit {
+  id: string; userId: string; building: string; area?: string;
+  beds?: number; priceAED?: number; status?: string; sizeSqft?: number;
+  notes?: string; createdAt: string;
+}
+interface CrmStore { leads: Lead[]; units: Unit[] }
+
+const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
+const CRM_FILE = path.join(DATA_DIR, 'crm.json');
+
+function load(): CrmStore {
+  try {
+    const p = JSON.parse(fs.readFileSync(CRM_FILE, 'utf8'));
+    return { leads: Array.isArray(p.leads) ? p.leads : [], units: Array.isArray(p.units) ? p.units : [] };
+  } catch { return { leads: [], units: [] }; }
+}
+function save(store: CrmStore) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const tmp = `${CRM_FILE}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(store, null, 2), { mode: 0o600 });
+  fs.renameSync(tmp, CRM_FILE);
+}
+const str = (v: unknown, max = 500) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
+const num = (v: unknown) => {
+  const n = typeof v === 'number' ? v : typeof v === 'string' ? parseMoney(v) : NaN;
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+};
+/** Parse "1,650,000", "AED 1.65M", "1650k", "1.65 million". */
+export function parseMoney(v: string): number {
+  const s = v.replace(/aed|د\.إ/gi, '').trim().toLowerCase();
+  const m = s.match(/([\d][\d,]*\.?\d*)\s*(m|million|k)?/);
+  if (!m) return NaN;
+  let n = parseFloat(m[1].replace(/,/g, ''));
+  if (m[2] === 'm' || m[2] === 'million') n *= 1_000_000;
+  else if (m[2] === 'k') n *= 1_000;
+  return n;
+}
+const parseBeds = (v: unknown): number | undefined => {
+  if (typeof v === 'number') return v;
+  if (typeof v !== 'string') return undefined;
+  if (/studio/i.test(v)) return 0;
+  const m = v.match(/(\d+(?:\.\d+)?)/);
+  return m ? parseFloat(m[1]) : undefined;
+};
+
+/** Robust CSV parser: quoted fields, embedded commas/newlines, CRLF, BOM. */
+export function parseCsv(text: string): string[][] {
+  const rows: string[][] = []; let row: string[] = [], field = '', inQ = false;
+  const src = text.replace(/^\uFEFF/, '');
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (inQ) {
+      if (c === '"') { if (src[i + 1] === '"') { field += '"'; i++; } else inQ = false; }
+      else field += c;
+    } else if (c === '"') inQ = true;
+    else if (c === ',') { row.push(field); field = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && src[i + 1] === '\n') i++;
+      row.push(field); field = '';
+      if (row.some((f) => f.trim() !== '')) rows.push(row);
+      row = [];
+    } else field += c;
+  }
+  row.push(field);
+  if (row.some((f) => f.trim() !== '')) rows.push(row);
+  return rows;
+}
+
+const HEADER_ALIASES: Record<string, string[]> = {
+  building: ['building', 'project', 'property', 'title', 'name', 'unit', 'tower', 'development'],
+  area: ['area', 'community', 'location', 'district', 'neighbourhood', 'neighborhood'],
+  beds: ['beds', 'bedrooms', 'bedroom', 'br', 'type', 'unit type', 'configuration'],
+  priceAED: ['price', 'price aed', 'asking price', 'amount', 'sale price', 'rent', 'annual rent'],
+  status: ['status', 'availability', 'vacant', 'tenancy', 'occupancy'],
+  sizeSqft: ['size', 'sqft', 'sq ft', 'area sqft', 'bua', 'size sqft'],
+  notes: ['notes', 'note', 'remarks', 'comment', 'description'],
+};
+
+export function unitsFromCsv(text: string, userId: string): { units: Unit[]; skipped: number } {
+  const rows = parseCsv(text);
+  if (rows.length < 2) return { units: [], skipped: 0 };
+  const headers = rows[0].map((h) => h.trim().toLowerCase());
+  const col = (key: string) => headers.findIndex((h) => HEADER_ALIASES[key].includes(h));
+  const idx = { building: col('building'), area: col('area'), beds: col('beds'),
+    priceAED: col('priceAED'), status: col('status'), sizeSqft: col('sizeSqft'), notes: col('notes') };
+  // No recognisable header row: assume building,area,beds,price,status order.
+  const hasHeader = Object.values(idx).some((i) => i >= 0);
+  const dataRows = hasHeader ? rows.slice(1) : rows;
+  if (!hasHeader) Object.assign(idx, { building: 0, area: 1, beds: 2, priceAED: 3, status: 4, sizeSqft: 5, notes: 6 });
+  const units: Unit[] = []; let skipped = 0;
+  for (const r of dataRows.slice(0, 2000)) {
+    const building = str(r[idx.building] ?? '', 200);
+    if (!building) { skipped++; continue; }
+    units.push({
+      id: crypto.randomUUID(), userId, building,
+      area: idx.area >= 0 ? str(r[idx.area], 120) : undefined,
+      beds: idx.beds >= 0 ? parseBeds(r[idx.beds]) : undefined,
+      priceAED: idx.priceAED >= 0 ? num(r[idx.priceAED]) : undefined,
+      status: idx.status >= 0 ? str(r[idx.status], 60) : undefined,
+      sizeSqft: idx.sizeSqft >= 0 ? num(r[idx.sizeSqft]) : undefined,
+      notes: idx.notes >= 0 ? str(r[idx.notes], 500) : undefined,
+      createdAt: new Date().toISOString(),
+    });
+  }
+  return { units, skipped };
+}
+
+function matchUnits(units: Unit[], c: { budgetAED?: number; area?: string; beds?: number }) {
+  return units
+    .map((u) => {
+      let score = 0; const reasons: string[] = [];
+      if (c.budgetAED && u.priceAED) {
+        if (u.priceAED <= c.budgetAED) { score += 40; reasons.push('within budget'); }
+        else if (u.priceAED <= c.budgetAED * 1.1) { score += 20; reasons.push('within 10% of budget'); }
+        else return null;
+      }
+      if (c.area && u.area) {
+        const a = c.area.toLowerCase(), b = u.area.toLowerCase();
+        if (a.includes(b) || b.includes(a)) { score += 35; reasons.push(`in ${u.area}`); }
+      }
+      if (c.beds !== undefined && u.beds !== undefined) {
+        if (u.beds === c.beds) { score += 25; reasons.push(`${u.beds === 0 ? 'Studio' : `${u.beds}BR`} match`); }
+        else if (Math.abs(u.beds - c.beds) === 1) { score += 10; reasons.push('one bed difference'); }
+        else return null;
+      }
+      if (u.status && /vacant|available|ready/i.test(u.status)) { score += 5; reasons.push(u.status); }
+      return { unit: u, score, reasons };
+    })
+    .filter(Boolean)
+    .sort((x: any, y: any) => y.score - x.score)
+    .slice(0, 20);
+}
+
+async function fetchCsvUrl(url: string): Promise<string> {
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { throw new Error('That does not look like a valid URL.'); }
+  if (parsed.protocol !== 'https:') throw new Error('Only https:// CSV links are accepted.');
+  const host = parsed.hostname.toLowerCase();
+  if (host === 'localhost' || host.endsWith('.local') || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.)/.test(host) || host === '::1') {
+    throw new Error('That URL points to a private address and cannot be imported.');
+  }
+  // Turn a normal Google Sheets link into its CSV export.
+  const sheet = parsed.href.match(/docs\.google\.com\/spreadsheets\/d\/([\w-]+)/);
+  if (sheet) {
+    const gid = parsed.searchParams.get('gid') || parsed.hash.match(/gid=(\d+)/)?.[1] || '0';
+    parsed = new URL(`https://docs.google.com/spreadsheets/d/${sheet[1]}/export?format=csv&gid=${gid}`);
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 10_000);
+  try {
+    const res = await fetch(parsed, { signal: ctrl.signal, redirect: 'follow' });
+    if (!res.ok) throw new Error(`Could not fetch that sheet (HTTP ${res.status}). Make sure link sharing is on.`);
+    const text = await res.text();
+    if (text.length > 2_000_000) throw new Error('That CSV is too large (2MB limit).');
+    if (/^\s*<!doctype html/i.test(text)) throw new Error('That link returned a web page, not CSV. Share the sheet as "anyone with link" or paste the CSV instead.');
+    return text;
+  } finally { clearTimeout(timer); }
+}
+
+export function registerCrmRoutes(app: express.Express) {
+  const r = express.Router();
+  const pub = ({ userId, ...rest }: any) => rest;
+
+  // ---- Leads (Starter) ----
+  r.get('/leads', requireAuth, requireSubscription(false), (req, res) => {
+    const { status, q } = req.query as Record<string, string>;
+    let leads = load().leads.filter((l) => l.userId === req.user!.id);
+    if (status && LEAD_STATUSES.includes(status as LeadStatus)) leads = leads.filter((l) => l.status === status);
+    if (q) { const s = q.toLowerCase(); leads = leads.filter((l) => [l.name, l.contact, l.area, l.notes].join(' ').toLowerCase().includes(s)); }
+    leads.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    res.json({ leads: leads.map(pub), counts: Object.fromEntries(LEAD_STATUSES.map((s) => [s, load().leads.filter((l) => l.userId === req.user!.id && l.status === s).length])) });
+  });
+
+  r.post('/leads', requireAuth, requireSubscription(false), (req, res) => {
+    const b = req.body ?? {};
+    const name = str(b.name, 120);
+    if (!name) return res.status(400).json({ error: 'Lead name is required.' });
+    const now = new Date().toISOString();
+    const lead: Lead = {
+      id: crypto.randomUUID(), userId: req.user!.id, name,
+      contact: str(b.contact, 120), budgetAED: num(b.budgetAED), area: str(b.area, 120),
+      beds: parseBeds(b.beds), notes: str(b.notes, 2000), source: str(b.source, 60),
+      status: LEAD_STATUSES.includes(b.status) ? b.status : 'new',
+      createdAt: now, updatedAt: now,
+    };
+    const store = load(); store.leads.push(lead); save(store);
+    res.status(201).json({ lead: pub(lead) });
+  });
+
+  r.patch('/leads/:id', requireAuth, requireSubscription(false), (req, res) => {
+    const store = load();
+    const lead = store.leads.find((l) => l.id === req.params.id && l.userId === req.user!.id);
+    if (!lead) return res.status(404).json({ error: 'Lead not found.' });
+    const b = req.body ?? {};
+    if (b.name !== undefined) lead.name = str(b.name, 120) ?? lead.name;
+    if (b.contact !== undefined) lead.contact = str(b.contact, 120);
+    if (b.budgetAED !== undefined) lead.budgetAED = num(b.budgetAED);
+    if (b.area !== undefined) lead.area = str(b.area, 120);
+    if (b.beds !== undefined) lead.beds = parseBeds(b.beds);
+    if (b.notes !== undefined) lead.notes = str(b.notes, 2000);
+    if (b.status !== undefined) {
+      if (!LEAD_STATUSES.includes(b.status)) return res.status(400).json({ error: `Status must be one of: ${LEAD_STATUSES.join(', ')}` });
+      lead.status = b.status;
+    }
+    lead.updatedAt = new Date().toISOString();
+    save(store);
+    res.json({ lead: pub(lead) });
+  });
+
+  r.delete('/leads/:id', requireAuth, requireSubscription(false), (req, res) => {
+    const store = load();
+    const before = store.leads.length;
+    store.leads = store.leads.filter((l) => !(l.id === req.params.id && l.userId === req.user!.id));
+    if (store.leads.length === before) return res.status(404).json({ error: 'Lead not found.' });
+    save(store); res.json({ deleted: true });
+  });
+
+  // ---- Inventory (Pro) ----
+  r.get('/inventory', requireAuth, requireSubscription(true), (req, res) => {
+    const q = String(req.query.q || '').toLowerCase();
+    let units = load().units.filter((u) => u.userId === req.user!.id);
+    if (q) units = units.filter((u) => [u.building, u.area, u.status].join(' ').toLowerCase().includes(q));
+    units.sort((a, b) => (a.priceAED ?? Infinity) - (b.priceAED ?? Infinity));
+    res.json({ units: units.map(pub), total: units.length });
+  });
+
+  r.post('/inventory/import', requireAuth, requireSubscription(true), async (req, res) => {
+    try {
+      let csv = typeof req.body?.csv === 'string' ? req.body.csv : '';
+      if (!csv && typeof req.body?.url === 'string') csv = await fetchCsvUrl(req.body.url);
+      if (!csv.trim()) return res.status(400).json({ error: 'Paste CSV text, upload a CSV file, or give a Google Sheets / CSV link.' });
+      if (csv.length > 2_000_000) return res.status(400).json({ error: 'That CSV is too large (2MB limit).' });
+      const { units, skipped } = unitsFromCsv(csv, req.user!.id);
+      if (!units.length) return res.status(400).json({ error: 'No units found. Expected a header row like: Building, Area, Beds, Price, Status — or paste rows in that order.' });
+      const store = load();
+      if (req.body?.replace) store.units = store.units.filter((u) => u.userId !== req.user!.id);
+      store.units.push(...units); save(store);
+      res.status(201).json({ imported: units.length, skipped, total: store.units.filter((u) => u.userId === req.user!.id).length });
+    } catch (err: any) {
+      res.status(400).json({ error: err.message || 'Import failed.' });
+    }
+  });
+
+  r.delete('/inventory/:id', requireAuth, requireSubscription(true), (req, res) => {
+    const store = load();
+    const before = store.units.length;
+    store.units = store.units.filter((u) => !(u.id === req.params.id && u.userId === req.user!.id));
+    if (store.units.length === before) return res.status(404).json({ error: 'Unit not found.' });
+    save(store); res.json({ deleted: true });
+  });
+
+  r.post('/inventory/match', requireAuth, requireSubscription(true), (req, res) => {
+    const store = load();
+    let criteria = { budgetAED: num(req.body?.budgetAED), area: str(req.body?.area, 120), beds: parseBeds(req.body?.beds) };
+    if (req.body?.leadId) {
+      const lead = store.leads.find((l) => l.id === req.body.leadId && l.userId === req.user!.id);
+      if (!lead) return res.status(404).json({ error: 'Lead not found.' });
+      criteria = { budgetAED: lead.budgetAED, area: lead.area, beds: lead.beds };
+    }
+    const matches = matchUnits(store.units.filter((u) => u.userId === req.user!.id), criteria)
+      .map((m: any) => ({ ...m, unit: pub(m.unit) }));
+    res.json({ criteria, matches });
+  });
+
+  app.use('/api', r);
+}

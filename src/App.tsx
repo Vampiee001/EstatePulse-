@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { LandingPage } from './components/LandingPage';
+import { clearToken, fetchMe, openBillingPortal, startCheckout, type AccountUser } from './lib/auth';
 import { Header } from './components/Header';
 import { LeadGenSection } from './components/LeadGenSection';
 import { BuyerQualificationSection } from './components/BuyerQualificationSection';
@@ -6,6 +8,7 @@ import { WhatsAppExtractorSection } from './components/WhatsAppExtractorSection'
 import { MilestoneReminderSection } from './components/MilestoneReminderSection';
 import { RoiCalculatorSection } from './components/RoiCalculatorSection';
 import { BrokerDatabaseSection } from './components/BrokerDatabaseSection';
+import { PipelineSection, InventorySection, ListingPackSection } from './components/CrmSections';
 import { CopilotAssistantDrawer } from './components/CopilotAssistantDrawer';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { INITIAL_INVENTORY } from './data/mockInventory';
@@ -25,7 +28,31 @@ import {
 } from 'lucide-react';
 
 export default function App() {
+  const [account, setAccount] = useState<AccountUser | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [billingNotice, setBillingNotice] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<string>('portfolio');
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const billing = params.get('billing');
+    if (billing === 'success') {
+      setBillingNotice('Payment received — welcome to EstatePulse! Your subscription activates within a few seconds.');
+    } else if (billing === 'cancelled') {
+      setBillingNotice('Checkout cancelled — no charge was made. Pick a plan whenever you are ready.');
+    }
+    if (billing) window.history.replaceState({}, '', window.location.pathname);
+    fetchMe().then((user) => {
+      setAccount(user);
+      setAuthChecked(true);
+    });
+  }, []);
+
+  const handleLogout = () => {
+    clearToken();
+    setAccount(null);
+  };
+
   const [inventory, setInventory] = useState<InventoryProperty[]>(INITIAL_INVENTORY);
   const [notification, setNotification] = useState<string | null>(null);
 
@@ -86,8 +113,52 @@ export default function App() {
     setTimeout(() => setNotification(null), 3500);
   };
 
+  if (!authChecked) {
+    return <div className="min-h-screen bg-slate-950" />;
+  }
+
+  if (!account) {
+    return <LandingPage onAuthenticated={setAccount} billingNotice={billingNotice} />;
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-amber-500 selection:text-slate-950">
+      {/* Account bar */}
+      <div className="bg-slate-900 border-b border-slate-800 px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+        <span className="text-slate-300">
+          {account.email}
+          {account.plan && account.subscriptionStatus && (
+            <span className="ml-2 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/40 text-amber-300 font-semibold uppercase">
+              {account.plan} · {account.subscriptionStatus}
+            </span>
+          )}
+          {!account.billingConfigured && (
+            <span className="ml-2 text-slate-500">(demo mode — billing not configured yet)</span>
+          )}
+        </span>
+        <span className="flex items-center gap-2">
+          {account.billingConfigured && account.plan !== 'pro' && (
+            <button onClick={() => startCheckout('pro').catch((e) => setNotification(e.message))}
+              className="px-2.5 py-1 rounded bg-amber-500 text-slate-950 font-bold">
+              Upgrade to Pro
+            </button>
+          )}
+          {account.billingConfigured && account.plan && (
+            <button onClick={() => openBillingPortal().catch((e) => setNotification(e.message))}
+              className="px-2.5 py-1 rounded border border-slate-700 text-slate-200">
+              Manage billing
+            </button>
+          )}
+          <button onClick={handleLogout} className="px-2.5 py-1 rounded border border-slate-700 text-slate-200">
+            Log out
+          </button>
+        </span>
+      </div>
+      {billingNotice && (
+        <div className="bg-amber-950/40 border-b border-amber-500/40 text-amber-200 text-xs px-4 py-2">
+          {billingNotice}
+        </div>
+      )}
       {/* Global Toast Notification */}
       {notification && (
         <div className="fixed top-14 right-6 z-50 bg-emerald-950 border border-emerald-500/60 text-emerald-300 text-xs px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2 animate-bounce">
@@ -117,6 +188,9 @@ export default function App() {
                 {activeTab === 'whatsapp' && 'Function C • WhatsApp Stream Extractor'}
                 {activeTab === 'milestone' && 'Function D • Escrow Payment Notices'}
                 {activeTab === 'calculator' && 'Financial Tool • Dubai Yield Simulator'}
+                {activeTab === 'pipeline' && 'CRM • Lead Pipeline'}
+                {activeTab === 'inventory' && 'Pro • Inventory Import & Matching'}
+                {activeTab === 'listingpack' && 'Marketing • Listing Pack Generator'}
               </span>
               <span className="text-slate-600">•</span>
               <span className="text-xs text-slate-400">Dubai & Sharjah Freehold Hub</span>
@@ -128,6 +202,9 @@ export default function App() {
               {activeTab === 'whatsapp' && 'WhatsApp Group Chat Listing & WTB Parser'}
               {activeTab === 'milestone' && 'Off-Plan Landlord Payment Milestones & Escrow Notices'}
               {activeTab === 'calculator' && 'Dubai Net ROI, Closing Costs & Holiday Home Comparison'}
+              {activeTab === 'pipeline' && 'Your Leads: New → Contacted → Viewing → Offer → Closed'}
+              {activeTab === 'inventory' && 'Import Your Sheet, Match Every Lead to Units'}
+              {activeTab === 'listingpack' && 'One Brief → Marketplace, Bayut, WhatsApp & Instagram Copy'}
             </h2>
           </div>
 
@@ -188,6 +265,12 @@ export default function App() {
             >
               Fn D
             </button>
+            {[['pipeline','Pipeline'],['inventory','Inventory'],['listingpack','Listing Pack']].map(([tab,label]) => (
+              <button key={tab} onClick={() => setActiveTab(tab)}
+                className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all whitespace-nowrap ${activeTab === tab ? 'bg-amber-500/10 border-amber-500 text-amber-300' : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'}`}>
+                {label}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -220,6 +303,10 @@ export default function App() {
         {activeTab === 'calculator' && (
           <RoiCalculatorSection />
         )}
+
+        {activeTab === 'pipeline' && <PipelineSection />}
+        {activeTab === 'inventory' && <InventorySection />}
+        {activeTab === 'listingpack' && <ListingPackSection />}
       </main>
 
       {/* Footer */}
