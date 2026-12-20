@@ -18,6 +18,7 @@ interface Lead {
   id: string; userId: string; name: string; contact?: string;
   budgetAED?: number; area?: string; beds?: number;
   status: LeadStatus; notes?: string; source?: string;
+  priority?: 'hot' | 'warm' | 'cold'; interest?: string; sourceKey?: string;
   createdAt: string; updatedAt: string;
 }
 interface Unit {
@@ -282,6 +283,57 @@ export function registerCrmRoutes(app: express.Express) {
     const matches = matchUnits(store.units.filter((u) => u.userId === req.user!.id), criteria)
       .map((m: any) => ({ ...m, unit: pub(m.unit) }));
     res.json({ criteria, matches });
+  });
+
+
+  // ---- Public lead intake (Off-plan Concierge -> EstatePulse CRM) ----
+  // Protected by LEAD_INTAKE_KEY (server-to-server only). Leads land in the
+  // account named by LEAD_INTAKE_OWNER_EMAIL. Unconfigured = 503, never open.
+  const intakeHits = new Map<string, number[]>();
+  r.post('/public/leads', (req, res) => {
+    if (Number(req.header('content-length') || 0) > 16384) return res.status(413).json({ error: 'Inquiry too large.' });
+    const configured = process.env.LEAD_INTAKE_KEY || '';
+    const ownerEmail = (process.env.LEAD_INTAKE_OWNER_EMAIL || '').toLowerCase();
+    if (!configured || configured.length < 24 || !ownerEmail) {
+      return res.status(503).json({ error: 'Lead intake is not configured on this server.' });
+    }
+    const given = String(req.header('x-lead-intake-key') || '');
+    const a = crypto.createHash('sha256').update(given).digest();
+    const b = crypto.createHash('sha256').update(configured).digest();
+    if (!crypto.timingSafeEqual(a, b)) return res.status(401).json({ error: 'Invalid intake key.' });
+    const ip = req.ip || 'unknown'; const nowMs = Date.now();
+    const hits = (intakeHits.get(ip) || []).filter((t) => nowMs - t < 60_000);
+    if (hits.length >= 20) return res.status(429).json({ error: 'Too many inquiries. Please try again shortly.' });
+    hits.push(nowMs); intakeHits.set(ip, hits);
+    const body = req.body ?? {};
+    const name = str(body.name, 120);
+    const contact = str(body.contact, 200) || [str(body.phone, 60), str(body.email, 120)].filter(Boolean).join(' · ') || undefined;
+    if (!name || !contact) return res.status(400).json({ error: 'Name and a phone or email contact are required.' });
+    let ownerId: string | undefined;
+    try {
+      const users = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'users.json'), 'utf8'));
+      ownerId = (Array.isArray(users) ? users : []).find((u: any) => String(u.email).toLowerCase() === ownerEmail)?.id;
+    } catch { /* owner not found below */ }
+    if (!ownerId) return res.status(503).json({ error: 'Lead intake owner account not found. Sign up in EstatePulse with LEAD_INTAKE_OWNER_EMAIL first.' });
+    const interest = str(body.interest, 300) || str(body.propertyTitle, 300) || str(body.propertyInterestId, 120);
+    const sourceKey = 'concierge:' + crypto.createHash('sha256')
+      .update(contact.toLowerCase().replace(/[^a-z0-9@.]/g, '') + '|' + (interest || '').toLowerCase()).digest('hex').slice(0, 32);
+    const store = load();
+    const existing = store.leads.find((l) => l.userId === ownerId && l.sourceKey === sourceKey);
+    if (existing) return res.status(200).json({ ok: true, duplicate: true, leadId: existing.id });
+    const now = new Date().toISOString();
+    const lead: Lead = {
+      id: crypto.randomUUID(), userId: ownerId, name, contact,
+      budgetAED: num(body.budgetAED ?? body.budgetRangeAED), area: str(body.area, 120),
+      beds: parseBeds(body.beds), interest,
+      notes: [str(body.notes, 1500), str(body.message, 1500), interest ? `Interest: ${interest}` : undefined]
+        .filter(Boolean).join('\n') || undefined,
+      source: str(body.source, 60) || 'off-plan-concierge',
+      priority: ['hot', 'warm', 'cold'].includes(body.priority) ? body.priority : 'warm',
+      sourceKey, status: 'new', createdAt: now, updatedAt: now,
+    };
+    store.leads.push(lead); save(store);
+    res.status(201).json({ ok: true, duplicate: false, leadId: lead.id });
   });
 
   app.use('/api', r);

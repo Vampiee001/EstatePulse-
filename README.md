@@ -124,3 +124,6 @@ See [`.env.example`](.env.example). Summary:
   Gemini costs).
 - Add Terms/Privacy pages and confirm UAE VAT treatment of subscriptions
   with an accountant before charging live customers.
+
+## Off-plan Concierge integration
+See [INTEGRATION.md](./INTEGRATION.md): Concierge inquiries post to `POST /api/public/leads` (LEAD_INTAKE_KEY + LEAD_INTAKE_OWNER_EMAIL) and land in the Pipeline.
