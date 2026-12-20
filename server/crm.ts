@@ -10,6 +10,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { requireAuth, requireSubscription } from './accounts';
+import { qualifyLead, buildAutoReply, buildSubmissionSummary, DEFAULT_AUTO_REPLY_TEMPLATE } from './leadflow';
 
 export type LeadStatus = 'new' | 'contacted' | 'viewing' | 'offer' | 'closed' | 'lost';
 const LEAD_STATUSES: LeadStatus[] = ['new', 'contacted', 'viewing', 'offer', 'closed', 'lost'];
@@ -19,6 +20,10 @@ interface Lead {
   budgetAED?: number; area?: string; beds?: number;
   status: LeadStatus; notes?: string; source?: string;
   priority?: 'hot' | 'warm' | 'cold'; interest?: string; sourceKey?: string;
+  // Off-plan lead flow (optional, backwards compatible)
+  whatsapp?: string; timeline?: string; finance?: string; buyerType?: string;
+  viewingIntent?: string; submittedTo?: string; submittedProject?: string;
+  submittedAt?: string; submissionSummary?: string; agentName?: string; agentCode?: string;
   createdAt: string; updatedAt: string;
 }
 interface Unit {
@@ -26,7 +31,8 @@ interface Unit {
   beds?: number; priceAED?: number; status?: string; sizeSqft?: number;
   notes?: string; createdAt: string;
 }
-interface CrmStore { leads: Lead[]; units: Unit[] }
+interface UserSettings { autoReplyTemplate?: string; agentName?: string; agentCode?: string }
+interface CrmStore { leads: Lead[]; units: Unit[]; settings?: Record<string, UserSettings> }
 
 const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
 const CRM_FILE = path.join(DATA_DIR, 'crm.json');
@@ -34,7 +40,7 @@ const CRM_FILE = path.join(DATA_DIR, 'crm.json');
 function load(): CrmStore {
   try {
     const p = JSON.parse(fs.readFileSync(CRM_FILE, 'utf8'));
-    return { leads: Array.isArray(p.leads) ? p.leads : [], units: Array.isArray(p.units) ? p.units : [] };
+    return { leads: Array.isArray(p.leads) ? p.leads : [], units: Array.isArray(p.units) ? p.units : [], settings: p.settings && typeof p.settings === 'object' ? p.settings : {} };
   } catch { return { leads: [], units: [] }; }
 }
 function save(store: CrmStore) {
@@ -183,15 +189,24 @@ async function fetchCsvUrl(url: string): Promise<string> {
 export function registerCrmRoutes(app: express.Express) {
   const r = express.Router();
   const pub = ({ userId, ...rest }: any) => rest;
+  const enrich = (l: Lead) => ({ ...pub(l), qualification: qualifyLead(l) });
+  const qualFields = (b: any) => ({
+    whatsapp: str(b.whatsapp, 60), timeline: str(b.timeline, 120),
+    finance: str(b.finance, 60), buyerType: str(b.buyerType, 60),
+    viewingIntent: str(b.viewingIntent, 120), interest: str(b.interest, 300),
+  });
 
   // ---- Leads (Starter) ----
   r.get('/leads', requireAuth, requireSubscription(false), (req, res) => {
-    const { status, q } = req.query as Record<string, string>;
+    const { status, q, submitted, priority } = req.query as Record<string, string>;
     let leads = load().leads.filter((l) => l.userId === req.user!.id);
     if (status && LEAD_STATUSES.includes(status as LeadStatus)) leads = leads.filter((l) => l.status === status);
     if (q) { const s = q.toLowerCase(); leads = leads.filter((l) => [l.name, l.contact, l.area, l.notes].join(' ').toLowerCase().includes(s)); }
+    if (submitted === 'true') leads = leads.filter((l) => l.submittedAt);
+    if (submitted === 'false') leads = leads.filter((l) => !l.submittedAt);
+    if (priority) leads = leads.filter((l) => qualifyLead(l).priority === priority);
     leads.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    res.json({ leads: leads.map(pub), counts: Object.fromEntries(LEAD_STATUSES.map((s) => [s, load().leads.filter((l) => l.userId === req.user!.id && l.status === s).length])) });
+    res.json({ leads: leads.map(enrich), counts: Object.fromEntries(LEAD_STATUSES.map((s) => [s, load().leads.filter((l) => l.userId === req.user!.id && l.status === s).length])) });
   });
 
   r.post('/leads', requireAuth, requireSubscription(false), (req, res) => {
@@ -203,11 +218,13 @@ export function registerCrmRoutes(app: express.Express) {
       id: crypto.randomUUID(), userId: req.user!.id, name,
       contact: str(b.contact, 120), budgetAED: num(b.budgetAED), area: str(b.area, 120),
       beds: parseBeds(b.beds), notes: str(b.notes, 2000), source: str(b.source, 60),
+      ...qualFields(b),
       status: LEAD_STATUSES.includes(b.status) ? b.status : 'new',
       createdAt: now, updatedAt: now,
     };
+    lead.priority = qualifyLead(lead).priority;
     const store = load(); store.leads.push(lead); save(store);
-    res.status(201).json({ lead: pub(lead) });
+    res.status(201).json({ lead: enrich(lead) });
   });
 
   r.patch('/leads/:id', requireAuth, requireSubscription(false), (req, res) => {
@@ -221,13 +238,65 @@ export function registerCrmRoutes(app: express.Express) {
     if (b.area !== undefined) lead.area = str(b.area, 120);
     if (b.beds !== undefined) lead.beds = parseBeds(b.beds);
     if (b.notes !== undefined) lead.notes = str(b.notes, 2000);
+    for (const k of ['whatsapp','timeline','finance','buyerType','viewingIntent','interest'] as const) {
+      if (b[k] !== undefined) (lead as any)[k] = str(b[k], 300);
+    }
     if (b.status !== undefined) {
       if (!LEAD_STATUSES.includes(b.status)) return res.status(400).json({ error: `Status must be one of: ${LEAD_STATUSES.join(', ')}` });
       lead.status = b.status;
     }
+    lead.priority = qualifyLead(lead).priority;
     lead.updatedAt = new Date().toISOString();
     save(store);
-    res.json({ lead: pub(lead) });
+    res.json({ lead: enrich(lead) });
+  });
+
+  // ---- Auto-reply template (generation only, never sends) ----
+  r.get('/settings/auto-reply', requireAuth, requireSubscription(false), (req, res) => {
+    const s = load().settings?.[req.user!.id] || {};
+    res.json({ template: s.autoReplyTemplate || DEFAULT_AUTO_REPLY_TEMPLATE, agentName: s.agentName || 'Mark Stephen, Master Dubai Realtor', agentCode: s.agentCode || '' });
+  });
+  r.put('/settings/auto-reply', requireAuth, requireSubscription(false), (req, res) => {
+    const store = load(); store.settings = store.settings || {};
+    store.settings[req.user!.id] = {
+      autoReplyTemplate: str(req.body?.template, 2000) || DEFAULT_AUTO_REPLY_TEMPLATE,
+      agentName: str(req.body?.agentName, 120), agentCode: str(req.body?.agentCode, 60),
+    };
+    save(store); res.json(store.settings[req.user!.id]);
+  });
+  r.post('/leads/:id/auto-reply', requireAuth, requireSubscription(false), (req, res) => {
+    const store = load();
+    const lead = store.leads.find((l) => l.id === req.params.id && l.userId === req.user!.id);
+    if (!lead) return res.status(404).json({ error: 'Lead not found.' });
+    const template = str(req.body?.template, 2000) || store.settings?.[req.user!.id]?.autoReplyTemplate || DEFAULT_AUTO_REPLY_TEMPLATE;
+    res.json({ text: buildAutoReply(lead, template), qualification: qualifyLead(lead), note: 'Template only — copy and send manually; nothing was sent.' });
+  });
+
+  // ---- Submit qualified lead to developer ----
+  r.post('/leads/:id/submit-developer', requireAuth, requireSubscription(false), (req, res) => {
+    const store = load();
+    const lead = store.leads.find((l) => l.id === req.params.id && l.userId === req.user!.id);
+    if (!lead) return res.status(404).json({ error: 'Lead not found.' });
+    const developer = str(req.body?.developer, 160);
+    const project = str(req.body?.project, 200) || lead.interest;
+    if (!developer) return res.status(400).json({ error: 'Developer name/company is required.' });
+    if (!project) return res.status(400).json({ error: 'Project is required (lead has no interest/project set).' });
+    if (!lead.contact && !lead.whatsapp) return res.status(400).json({ error: 'Lead has no contact/WhatsApp — add it before submitting to a developer.' });
+    const q = qualifyLead(lead);
+    if (q.priority === 'cold' && req.body?.overrideCold !== true) {
+      return res.status(409).json({ error: `Lead is COLD (${q.score}/100, missing: ${q.missing.join(', ')}). Qualify first, or resend with overrideCold:true to submit anyway.`, qualification: q });
+    }
+    const settings = store.settings?.[req.user!.id] || {};
+    const agentName = str(req.body?.agentName, 120) || settings.agentName || 'Mark Stephen, Master Dubai Realtor';
+    const agentCode = str(req.body?.agentCode, 60) || settings.agentCode;
+    const summary = buildSubmissionSummary(lead, { developer, project, agentName, agentCode });
+    lead.submittedTo = developer; lead.submittedProject = project;
+    lead.submittedAt = new Date().toISOString(); lead.submissionSummary = summary;
+    lead.agentName = agentName; lead.agentCode = agentCode; lead.priority = q.priority;
+    if (lead.status === 'new' || lead.status === 'contacted' || lead.status === 'viewing') lead.status = 'offer';
+    lead.updatedAt = lead.submittedAt;
+    save(store);
+    res.json({ lead: enrich(lead), summary, note: 'Recorded in CRM. Copy the summary to send to the developer — nothing was sent automatically.' });
   });
 
   r.delete('/leads/:id', requireAuth, requireSubscription(false), (req, res) => {
@@ -329,11 +398,15 @@ export function registerCrmRoutes(app: express.Express) {
       notes: [str(body.notes, 1500), str(body.message, 1500), interest ? `Interest: ${interest}` : undefined]
         .filter(Boolean).join('\n') || undefined,
       source: str(body.source, 60) || 'off-plan-concierge',
-      priority: ['hot', 'warm', 'cold'].includes(body.priority) ? body.priority : 'warm',
+      whatsapp: str(body.whatsapp, 60), timeline: str(body.timeline, 120),
+      finance: str(body.finance, 60), buyerType: str(body.buyerType, 60),
+      viewingIntent: str(body.viewingIntent, 120),
+      priority: 'warm',
       sourceKey, status: 'new', createdAt: now, updatedAt: now,
     };
+    lead.priority = qualifyLead(lead).priority;
     store.leads.push(lead); save(store);
-    res.status(201).json({ ok: true, duplicate: false, leadId: lead.id });
+    res.status(201).json({ ok: true, duplicate: false, leadId: lead.id, priority: lead.priority });
   });
 
   app.use('/api', r);

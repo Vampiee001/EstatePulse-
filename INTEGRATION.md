@@ -50,3 +50,22 @@ Submit the Concierge contact form; the lead appears in EstatePulse Pipeline.
 4. Sign up on deployed EstatePulse with `LEAD_INTAKE_OWNER_EMAIL`, submit a
    test inquiry on Concierge, confirm it lands in Pipeline, then test a real
    Stripe purchase in test mode before charging.
+
+## Off-plan lead flow (broker: Mark Stephen, Master Dubai Realtor)
+Mark's flow: **boost himself → lead generation → qualify → auto-reply →
+submit qualified leads to developer.**
+1. Boosted ads / Off-plan Concierge inquiries land in the Pipeline
+   (intake above), or add leads manually with project, timeline, finance
+   (cash/mortgage/pre-approved), end-user/investor and viewing intent.
+2. Every lead is auto-scored Hot/Warm/Cold (0–100) with known/missing:
+   budget, phone/WhatsApp, timeline, finance, buyer type, viewing intent.
+3. "Generate auto-reply" fills the saved acknowledgement template
+   (default signed "Mark, Master Dubai Realtor") asking only missing
+   questions. Template generation/copy only — EstatePulse never sends it.
+4. "Submit to developer": developer + project + broker code (optional).
+   Blocked without contact/project; cold leads require confirmation.
+   Generates a WhatsApp-ready summary ("Submitting broker: Mark Stephen,
+   Master Dubai Realtor") for commission protection, records
+   submittedTo/submittedAt/summary on the lead, moves stage to `offer`,
+   and the Pipeline "Submitted to developer" filter lists them.
+   Copy and send the summary yourself — nothing is sent automatically.

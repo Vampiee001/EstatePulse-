@@ -127,3 +127,9 @@ See [`.env.example`](.env.example). Summary:
 
 ## Off-plan Concierge integration
 See [INTEGRATION.md](./INTEGRATION.md): Concierge inquiries post to `POST /api/public/leads` (LEAD_INTAKE_KEY + LEAD_INTAKE_OWNER_EMAIL) and land in the Pipeline.
+
+## Off-plan lead flow
+Boost → generate → qualify (Hot/Warm/Cold score with known/missing) →
+auto-reply template (copy only, never auto-sent) → submit qualified leads
+to developer with a WhatsApp-ready summary naming the submitting broker
+(Mark Stephen, Master Dubai Realtor). See INTEGRATION.md.
