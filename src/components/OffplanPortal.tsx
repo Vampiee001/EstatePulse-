@@ -8,101 +8,90 @@ import {
  * Public UAE off-plan portal (Master Dubai Realtor), served at /offplan by
  * the same EstatePulse service — no login. Enquiries POST to
  * /api/public/offplan-enquiry and land in Mark's Pipeline.
- * Prices/permits/ROI/handover dates are never invented: price and details
- * are on enquiry, photos are indicative.
+ * Real projects researched Dec 2026; each card cites its source/date and prices
+ * are labelled indicative — verify availability. Photos are indicative of area.
  */
 
 const img = (id: string) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=1400&q=80`;
 const HERO = img('1512453979798-5ea266f8880c'); // Dubai skyline / Burj Khalifa sunset
 
 interface Project {
-  id: string; name: string; emirate: string; area: string; photo: string;
-  usp: string; highlights: string[]; goldenVisa: boolean;
-  beds: number[]; budgetBands: string[]; planStyles: string[]; handover: string[];
+  id: string; name: string; developer: string; emirate: string; area: string; photo: string;
+  usp: string; highlights: string[]; goldenVisa: boolean; gvLabel?: string;
+  beds: number[]; bedsLabel: string; priceFrom: string; planLabel: string; handoverLabel: string;
+  source: string; sourceUrl: string; sourceDate: string;
+  budgetBands: string[]; planStyles: string[]; handover: string[];
 }
 
+
 const PROJECTS: Project[] = [
-  {
-    id: 'dubai-marina-launch', name: 'Dubai Marina New Launch — Register Interest',
-    emirate: 'Dubai', area: 'Dubai Marina', photo: img('1518684079-3c830dcef090'),
-    usp: 'Waterfront living in Dubai’s most in-demand rental district',
-    highlights: ['Marina promenade, beach and tram on your doorstep', 'Strong tenant demand from professionals and holiday lets', 'Register early for launch allocation and best stacks'],
-    goldenVisa: true, beds: [1, 2, 3], budgetBands: ['1-2m', '2m+'],
-    planStyles: ['Construction-linked', 'Post-handover'], handover: ['2-3 years', '3+ years'],
-  },
-  {
-    id: 'arjan-launch', name: 'Arjan New Launch — Register Interest',
-    emirate: 'Dubai', area: 'Arjan', photo: img('1545324418-cc1a3fa10c00'),
-    usp: 'Entry-price off-plan in a fast-growing family community',
-    highlights: ['Near Dubai Miracle Garden and major schools', 'Flexible payment plans usually offered at launch', 'Good first investment or end-use starter home'],
-    goldenVisa: false, beds: [0, 1, 2], budgetBands: ['under-1m', '1-2m'],
-    planStyles: ['Construction-linked', '1% monthly style', 'Post-handover'], handover: ['1-2 years', '2-3 years'],
-  },
-  {
-    id: 'downtown-launch', name: 'Downtown Dubai New Launch — Register Interest',
-    emirate: 'Dubai', area: 'Downtown Dubai', photo: img('1512453979798-5ea266f8880c'),
-    usp: 'Burj Khalifa district — trophy address, Golden Visa territory',
-    highlights: ['Walk to Dubai Mall and the fountains', 'Premium resale and rental positioning', 'Units at AED 2M+ can support Golden Visa applications'],
-    goldenVisa: true, beds: [1, 2, 3], budgetBands: ['2m+'],
-    planStyles: ['Construction-linked'], handover: ['3+ years'],
-  },
-  {
-    id: 'dubai-south-launch', name: 'Dubai South New Launch — Register Interest',
-    emirate: 'Dubai', area: 'Dubai South', photo: img('1541888946425-d81bb19240f5'),
-    usp: 'Airport-city growth story at early-cycle prices',
-    highlights: ['Next to Al Maktoum International Airport expansion', 'Expo City legacy community nearby', 'Lower entry point than central Dubai'],
-    goldenVisa: false, beds: [0, 1, 2, 3], budgetBands: ['under-1m', '1-2m'],
-    planStyles: ['Construction-linked', '1% monthly style', 'Post-handover'], handover: ['2-3 years', '3+ years'],
-  },
-  {
-    id: 'yas-island-launch', name: 'Yas Island, Abu Dhabi — Register Interest',
-    emirate: 'Abu Dhabi', area: 'Yas Island', photo: img('1512632578888-169bbbc64f33'),
-    usp: 'Entertainment-island living with Abu Dhabi stability',
-    highlights: ['Theme parks, marina, mall and F1 circuit nearby', 'Popular with families and holiday-let investors', 'Abu Dhabi freehold zones for expat buyers'],
-    goldenVisa: true, beds: [1, 2, 3], budgetBands: ['1-2m', '2m+'],
-    planStyles: ['Construction-linked', 'Post-handover'], handover: ['2-3 years', '3+ years'],
-  },
-  {
-    id: 'saadiyat-launch', name: 'Saadiyat Island, Abu Dhabi — Register Interest',
-    emirate: 'Abu Dhabi', area: 'Saadiyat Island', photo: img('1600596542815-ffad4c1539a9'),
-    usp: 'Cultural-district beachfront — Louvre Abu Dhabi neighbourhood',
-    highlights: ['Natural beach and museum district', 'Premium, low-density master community', 'Strong long-term capital story'],
-    goldenVisa: true, beds: [2, 3], budgetBands: ['2m+'],
-    planStyles: ['Construction-linked'], handover: ['3+ years'],
-  },
-  {
-    id: 'aljada-sharjah-launch', name: 'Aljada, Sharjah — Register Interest',
-    emirate: 'Sharjah', area: 'Aljada', photo: img('1486406146926-c627a92ad1ab'),
-    usp: 'Sharjah’s flagship mega-community, Dubai-border convenience',
-    highlights: ['Master-planned community with retail and parks', 'More space per dirham than Dubai', 'Popular with families working in Dubai'],
-    goldenVisa: false, beds: [0, 1, 2, 3], budgetBands: ['under-1m', '1-2m'],
-    planStyles: ['Construction-linked', 'Post-handover'], handover: ['1-2 years', '2-3 years'],
-  },
-  {
-    id: 'maryam-island-launch', name: 'Maryam Island, Sharjah — Register Interest',
-    emirate: 'Sharjah', area: 'Maryam Island', photo: img('1522708323590-d24dbb6b0267'),
-    usp: 'Waterfront island living in the heart of Sharjah',
-    highlights: ['Beachfront promenade and marina views', 'Waterfront units without Dubai waterfront prices', 'Freehold for all nationalities in this zone'],
-    goldenVisa: false, beds: [0, 1, 2], budgetBands: ['under-1m', '1-2m'],
-    planStyles: ['Construction-linked', 'Post-handover'], handover: ['1-2 years', '2-3 years'],
-  },
-  {
-    id: 'al-marjan-rak-launch', name: 'Al Marjan Island, Ras Al Khaimah — Register Interest',
-    emirate: 'Ras Al Khaimah', area: 'Al Marjan Island', photo: img('1600585154340-be6161a56a0c'),
-    usp: 'Resort-island off-plan beside the upcoming Wynn resort',
-    highlights: ['Beachfront island with major resort investment', 'Holiday-let and second-home demand', 'Earlier price cycle than Dubai beachfront'],
-    goldenVisa: true, beds: [0, 1, 2, 3], budgetBands: ['under-1m', '1-2m', '2m+'],
-    planStyles: ['Construction-linked', 'Post-handover'], handover: ['2-3 years', '3+ years'],
-  },
-  {
-    id: 'mina-alarab-rak-launch', name: 'Mina Al Arab, Ras Al Khaimah — Register Interest',
-    emirate: 'Ras Al Khaimah', area: 'Mina Al Arab', photo: img('1460317442991-0ec209397118'),
-    usp: 'Lagoon-and-beach community living, relaxed pace',
-    highlights: ['Beaches, lagoons and nature reserve setting', 'Family villas and apartments in one community', 'Good value versus Dubai coastal areas'],
-    goldenVisa: false, beds: [1, 2, 3], budgetBands: ['under-1m', '1-2m'],
-    planStyles: ['Construction-linked'], handover: ['1-2 years', '2-3 years'],
-  },
+  { id:'arts-district-binghatti', name:'The Arts District by Binghatti', developer:'Binghatti Developers', emirate:'Dubai', area:'Academic City / Al Warsan', photo:img('1545324418-cc1a3fa10c00'),
+    usp:'Lowest entry ticket among December 2026 Dubai launches', highlights:['Studio entry point in Academic City corridor','Staged payment plan published at launch','Verify live availability — launch phases sell through'],
+    goldenVisa:false, beds:[0], bedsLabel:'Studio (entry)', priceFrom:'AED 510,000', planLabel:'Staged plan (published 20/9/5/10/10/6/40)', handoverLabel:'Q2 2029',
+    source:'OffPlan Insider, Dubai Dec 2026 launches', sourceUrl:'https://offplaninsider.com/guides/dubai-off-plan-launches-december-2026/', sourceDate:'Dec 2026',
+    budgetBands:['under-1m'], planStyles:['Construction-linked'], handover:['2-3 years'] },
+  { id:'vincitore-dolce-vita-2', name:'Vincitore Dolce Vita II', developer:'Vincitore', emirate:'Dubai', area:'Arjan', photo:img('1522708323590-d24dbb6b0267'),
+    usp:'Arjan entry price with a back-ended 60% on handover', highlights:['Near Dubai Miracle Garden and schools','Only 40% due before handover on published plan','Good first investment / starter-home bracket'],
+    goldenVisa:false, beds:[], bedsLabel:'On enquiry', priceFrom:'AED 702,000', planLabel:'20/20/60', handoverLabel:'Q1 2028',
+    source:'OffPlan Insider, Dubai Dec 2026 launches', sourceUrl:'https://offplaninsider.com/guides/dubai-off-plan-launches-december-2026/', sourceDate:'14 Dec 2026',
+    budgetBands:['under-1m'], planStyles:['Construction-linked','Post-handover'], handover:['1-2 years'] },
+  { id:'sparklz-danube', name:'Sparklz by Danube', developer:'Danube Properties', emirate:'Dubai', area:'Al Furjan', photo:img('1486406146926-c627a92ad1ab'),
+    usp:'Al Furjan — metro-served, family community, sub-AED 1M entry', highlights:['Al Furjan metro and community retail nearby','Danube flexible-plan reputation — confirm current plan','Popular with end-users working in Jebel Ali / Marina'],
+    goldenVisa:false, beds:[], bedsLabel:'On enquiry', priceFrom:'AED 900,000', planLabel:'On enquiry', handoverLabel:'Q2 2028',
+    source:'Ahyan Real Estate, Best Off-Plan Dubai Dec 2026', sourceUrl:'https://ahyanrealestate.com/blogs/best-off-plan-projects-in-dubai-december-2026', sourceDate:'Dec 2026',
+    budgetBands:['under-1m','1-2m'], planStyles:['Construction-linked','1% monthly style'], handover:['1-2 years'] },
+  { id:'fior-1-emaar', name:'Fior 1 at Rashid Yachts & Marina', developer:'Emaar', emirate:'Dubai', area:'Rashid Yachts & Marina', photo:img('1518684079-3c830dcef090'),
+    usp:'Emaar waterfront marina living — Golden Visa from entry price', highlights:['Yacht marina master community by Emaar','Entry price already above AED 2M Golden Visa threshold','10/70/20 plan published at launch'],
+    goldenVisa:true, gvLabel:'Golden Visa AED 2M+', beds:[], bedsLabel:'On enquiry', priceFrom:'AED 2,210,000', planLabel:'10/70/20', handoverLabel:'Jun 2030',
+    source:'Dubai Unpacked, New Launches Dec 2026 (checked 10–20 Dec)', sourceUrl:'https://dubaiunpacked.com/articles/new-property-launches-dubai-december-2026', sourceDate:'20 Dec 2026',
+    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['3+ years'] },
+  { id:'yas-park-place-aldar', name:'Yas Park Place', developer:'Aldar', emirate:'Abu Dhabi', area:'Yas Island', photo:img('1512632578888-169bbbc64f33'),
+    usp:'Aldar on Yas Island — 5% down, 50/50 plan', highlights:['Theme parks, marina, mall and F1 circuit on Yas','Studio to 3-bed range in one release','Larger units can reach Golden Visa value'],
+    goldenVisa:true, gvLabel:'Golden Visa possible (2M+ units)', beds:[0,1,2,3], bedsLabel:'Studio – 3 BR', priceFrom:'AED 1,390,000', planLabel:'5% down · 50/50', handoverLabel:'Q1 2030',
+    source:'Zone Immo, Abu Dhabi off-plan catalogue', sourceUrl:'https://zoneimmo.ae/en/research/best-off-plan-projects-abu-dhabi', sourceDate:'20 Dec 2026',
+    budgetBands:['1-2m','2m+'], planStyles:['Construction-linked','Post-handover'], handover:['3+ years'] },
+  { id:'yas-beach-residence', name:'Yas Beach Residence', developer:'Siadah Development', emirate:'Abu Dhabi', area:'Yas Island', photo:img('1600585154340-be6161a56a0c'),
+    usp:'Near-handover Yas Island entry under AED 1M', highlights:['Q1 2027 handover — shortest wait on this page','65% due on/after handover on published plan','Studio and larger family layouts published'],
+    goldenVisa:false, beds:[0,2,3], bedsLabel:'Studio, 2–4 BR', priceFrom:'AED 900,000', planLabel:'10% down · 35/65', handoverLabel:'Q1 2027',
+    source:'Zone Immo, Abu Dhabi off-plan catalogue', sourceUrl:'https://zoneimmo.ae/en/research/best-off-plan-projects-abu-dhabi', sourceDate:'20 Dec 2026',
+    budgetBands:['under-1m','1-2m'], planStyles:['Construction-linked','Post-handover'], handover:['1-2 years'] },
+  { id:'sei-saadiyat-aldar', name:'Sei Saadiyat', developer:'Aldar', emirate:'Abu Dhabi', area:'Saadiyat Island', photo:img('1600596542815-ffad4c1539a9'),
+    usp:'Saadiyat cultural-district beachfront — Golden Visa entry', highlights:['Louvre Abu Dhabi neighbourhood, natural beach','Aldar premium low-density release','Entry price above AED 2M Golden Visa threshold'],
+    goldenVisa:true, gvLabel:'Golden Visa AED 2M+', beds:[1,2,3], bedsLabel:'1 – 3 BR', priceFrom:'AED 2,910,000', planLabel:'5% down · 50/50', handoverLabel:'Q2 2031 (verify in SPA)',
+    source:'Zone Immo, Abu Dhabi off-plan catalogue', sourceUrl:'https://zoneimmo.ae/en/research/best-off-plan-projects-abu-dhabi', sourceDate:'20 Dec 2026',
+    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['3+ years'] },
+  { id:'safa-aljada-arada', name:'Safa at Aljada', developer:'Arada', emirate:'Sharjah', area:'Aljada', photo:img('1460317442991-0ec209397118'),
+    usp:'Sharjah flagship mega-community, more space per dirham', highlights:['Master-planned Aljada retail, parks and boulevard','Popular with families working in Dubai','Arada phased community — later phases reprice'],
+    goldenVisa:false, beds:[], bedsLabel:'On enquiry', priceFrom:'AED 1,064,000', planLabel:'On enquiry', handoverLabel:'Q3 2027',
+    source:'Emarat Offplan, Sharjah apartments', sourceUrl:'https://emaratoffplan.com/apartments-for-sale-sharjah/', sourceDate:'Dec 2026',
+    budgetBands:['1-2m'], planStyles:['Construction-linked','Post-handover'], handover:['1-2 years'] },
+  { id:'gem-maryam-eagle-hills', name:'GEM Residences, Maryam Island', developer:'Eagle Hills', emirate:'Sharjah', area:'Maryam Island', photo:img('1507525428034-b723cf961d3e'),
+    usp:'Waterfront island living without Dubai waterfront prices', highlights:['Beachfront promenade between Al Khan and Al Mamzar','1–4 bed range published','Freehold zone — confirm eligibility for your nationality'],
+    goldenVisa:false, beds:[1,2,3], bedsLabel:'1 – 4 BR', priceFrom:'AED 879,000', planLabel:'10% down (confirm plan)', handoverLabel:'Q4 2027',
+    source:'Asset Homez, Sharjah apartments', sourceUrl:'https://assethomez.ae/apartments-for-sale-in-sharjah/', sourceDate:'Dec 2026',
+    budgetBands:['under-1m','1-2m'], planStyles:['Construction-linked','Post-handover'], handover:['1-2 years'] },
+  { id:'azizi-florence-sharjah', name:'Azizi Florence', developer:'Azizi Developments', emirate:'Sharjah', area:'Um Fanain', photo:img('1560448204-e02f11c3d0e2'),
+    usp:'2026 Sharjah launch — large family homes, 30/70 plan', highlights:['Family homes from roughly 2,220 sq ft reported','Only 30% before handover on published plan','Close to Golden Visa value — larger units may qualify'],
+    goldenVisa:true, gvLabel:'Golden Visa possible (2M+ units)', beds:[], bedsLabel:'Family homes — on enquiry', priceFrom:'AED 1,890,000', planLabel:'10% down · 30/70', handoverLabel:'Q3 2029',
+    source:'Haven Homes, New Projects in Sharjah', sourceUrl:'https://mail.havenhomesuae.com/en/new-projects/sharjah/', sourceDate:'2026 launch',
+    budgetBands:['1-2m','2m+'], planStyles:['Construction-linked','Post-handover'], handover:['2-3 years'] },
+  { id:'manta-bay-rak', name:'Manta Bay', developer:'Major Developers', emirate:'Ras Al Khaimah', area:'Al Marjan Island', photo:img('1573843981267-be1999ff37cd'),
+    usp:'Al Marjan resort-island entry beside Wynn development', highlights:['Beachfront island with major resort investment','Studio to 2.5-bed layouts reported','Handover imminent on published date — verify status first'],
+    goldenVisa:false, beds:[0,1,2], bedsLabel:'Studio – 2.5 BR', priceFrom:'AED 1,200,000', planLabel:'5/55/40', handoverLabel:'Dec 2026 (verify)',
+    source:'Homes.me, Al Marjan Island catalogue', sourceUrl:'https://homes.me/ras-al-khaimah/al-marjan-island', sourceDate:'21 Dec 2026',
+    budgetBands:['1-2m'], planStyles:['Construction-linked'], handover:['1-2 years'] },
+  { id:'address-al-marjan-emaar', name:'Address Residences Al Marjan Island', developer:'Emaar', emirate:'Ras Al Khaimah', area:'Al Marjan Island', photo:img('1540541338287-41700207dee6'),
+    usp:'Emaar branded residences on Al Marjan Island', highlights:['1–4 bed apartments, penthouses, townhouses and villas reported','Branded-residence positioning for holiday lets','Larger units can reach Golden Visa value'],
+    goldenVisa:true, gvLabel:'Golden Visa possible (2M+ units)', beds:[1,2,3], bedsLabel:'1 – 4 BR + villas', priceFrom:'AED 1,800,000', planLabel:'80/20 · 20% down', handoverLabel:'Mar 2028',
+    source:'OPPS, Al Marjan Island broker guide', sourceUrl:'https://opps.ae/blog/al-marjan-island-off-plan-guide', sourceDate:'Nov 2026',
+    budgetBands:['1-2m','2m+'], planStyles:['Construction-linked'], handover:['1-2 years'] },
+  { id:'costa-mare-ellington', name:'Costa Mare', developer:'Ellington Properties', emirate:'Ras Al Khaimah', area:'Al Marjan Island', photo:img('1520250497591-112f2f40a3f4'),
+    usp:'Ellington beachfront design — Golden Visa from entry', highlights:['Private-beach access reported for the project','Entry price above AED 2M Golden Visa threshold','Design-led developer with Dubai track record'],
+    goldenVisa:true, gvLabel:'Golden Visa AED 2M+', beds:[], bedsLabel:'On enquiry', priceFrom:'AED 2,100,000', planLabel:'70/30', handoverLabel:'Q3 2028',
+    source:'RFR Real Estate, RAK price guide 2026', sourceUrl:'https://www.rfrrealestate.com/ras-al-khaimah-property-prices', sourceDate:'Dec 2026',
+    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['1-2 years','2-3 years'] },
 ];
+
 
 const EMIRATES = ['All UAE', 'Dubai', 'Abu Dhabi', 'Sharjah', 'Ras Al Khaimah'];
 const BUDGETS = [
@@ -111,7 +100,6 @@ const BUDGETS = [
   { value: '1-2m', label: 'AED 1M – 2M' },
   { value: '2m+', label: 'AED 2M+ (Golden Visa)' },
 ];
-const bedLabel = (b: number) => (b === 0 ? 'Studio' : `${b} BR`);
 
 const inputCls = 'w-full rounded-xl border border-emerald-900/15 bg-white px-3.5 py-3 text-slate-800 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20';
 const labelCls = 'mb-1 block text-[13px] font-semibold text-slate-700';
@@ -150,7 +138,7 @@ export function OffplanPortal() {
     (emirate === 'All UAE' || p.emirate === emirate) &&
     (!area || p.area === area) &&
     (!budget || p.budgetBands.includes(budget)) &&
-    (!beds || p.beds.includes(Number(beds))) &&
+    (!beds || p.beds.length === 0 || p.beds.includes(Number(beds))) &&
     (!plan || p.planStyles.includes(plan)) &&
     (!handover || p.handover.includes(handover)),
   );
@@ -242,8 +230,8 @@ export function OffplanPortal() {
 
       {/* Filters */}
       <section id="projects" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-8">
-        <h2 className="text-2xl font-black text-slate-900">Off-plan collections</h2>
-        <p className="mt-1 text-sm text-slate-500">Price &amp; details on enquiry — confirmed by Mark before you book. Photos are indicative of the area.</p>
+        <h2 className="text-2xl font-black text-slate-900">Real off-plan projects</h2>
+        <p className="mt-1 text-sm text-slate-500">Starting prices are indicative, sourced Dec 2026 (source on each card) — Mark confirms live price &amp; availability before you book. Photos are indicative of the area, not the project.</p>
         <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
           {EMIRATES.map((e) => (
             <button key={e} onClick={() => { setEmirate(e); setArea(''); }}
@@ -273,7 +261,7 @@ export function OffplanPortal() {
         {/* Cards */}
         {filtered.length === 0 && (
           <div className="mt-8 rounded-3xl bg-white p-8 text-center text-slate-500">
-            No collections match those filters yet — <button className="font-bold text-emerald-700 underline" onClick={() => enquire(null)}>register your requirement</button> and Mark will source it.
+            No projects match those filters yet — <button className="font-bold text-emerald-700 underline" onClick={() => enquire(null)}>register your requirement</button> and Mark will source it.
           </div>
         )}
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -283,7 +271,7 @@ export function OffplanPortal() {
                 <img src={p.photo} alt={p.area} loading="lazy" className="h-52 w-full object-cover" />
                 <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-white backdrop-blur">{p.emirate}</span>
                 {p.goldenVisa && (
-                  <span className="absolute right-3 top-3 rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-amber-950">Golden Visa</span>
+                  <span className="absolute right-3 top-3 rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-amber-950">{p.gvLabel || 'Golden Visa'}</span>
                 )}
               </button>
               <div className="p-5">
@@ -295,7 +283,10 @@ export function OffplanPortal() {
                     <li key={h} className="flex gap-2 text-[13px] text-slate-600"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />{h}</li>
                   ))}
                 </ul>
-                <p className="mt-3 text-[13px] text-slate-500">{p.beds.map(bedLabel).join(' · ')} · Price on enquiry</p>
+                <p className="mt-3 text-[13px] text-slate-500">{p.developer} · {p.bedsLabel}</p>
+                <p className="mt-1 text-base font-black text-slate-900">From {p.priceFrom} <span className="text-xs font-semibold text-slate-400">indicative</span></p>
+                <p className="text-[13px] text-slate-500">Plan {p.planLabel} · Handover {p.handoverLabel}</p>
+                <p className="mt-1 text-[11px] text-slate-400">Source: {p.source}, {p.sourceDate}. Verify availability.</p>
                 <div className="mt-4 flex gap-2">
                   <button onClick={() => enquire(p)} className="flex-1 rounded-full bg-emerald-700 py-3 text-sm font-bold text-white">Book / Enquire</button>
                   <button onClick={() => setDetail(p)} className="rounded-full border border-emerald-700/30 px-4 py-3 text-sm font-bold text-emerald-800">Details</button>
@@ -422,7 +413,7 @@ export function OffplanPortal() {
             <div className="relative">
               <img src={detail.photo} alt={detail.area} className="h-64 w-full object-cover sm:h-80" />
               <button onClick={() => setDetail(null)} aria-label="Close" className="absolute right-3 top-3 rounded-full bg-black/55 p-2 text-white"><X className="h-5 w-5" /></button>
-              {detail.goldenVisa && <span className="absolute left-3 top-3 rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-black uppercase text-amber-950">Golden Visa eligible range</span>}
+              {detail.goldenVisa && <span className="absolute left-3 top-3 rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-black uppercase text-amber-950">{detail.gvLabel || 'Golden Visa eligible range'}</span>}
             </div>
             <div className="p-6">
               <p className="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-emerald-700"><MapPin className="h-3.5 w-3.5" />{detail.area} · {detail.emirate}</p>
@@ -434,18 +425,21 @@ export function OffplanPortal() {
                 ))}
               </ul>
               <dl className="mt-5 grid grid-cols-2 gap-3 text-sm">
-                <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Unit types</dt><dd className="mt-0.5 font-semibold text-slate-800">{detail.beds.map(bedLabel).join(', ')}</dd></div>
-                <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Price</dt><dd className="mt-0.5 font-semibold text-slate-800">On enquiry</dd></div>
-                <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Payment plans to discuss</dt><dd className="mt-0.5 font-semibold text-slate-800">{detail.planStyles.join(', ')}</dd></div>
-                <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Handover horizon</dt><dd className="mt-0.5 font-semibold text-slate-800">{detail.handover.join(' / ')}</dd></div>
+                <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Developer</dt><dd className="mt-0.5 font-semibold text-slate-800">{detail.developer}</dd></div>
+                <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Unit types</dt><dd className="mt-0.5 font-semibold text-slate-800">{detail.bedsLabel}</dd></div>
+                <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Starting price (indicative)</dt><dd className="mt-0.5 font-semibold text-slate-800">From {detail.priceFrom}</dd></div>
+                <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Payment plan</dt><dd className="mt-0.5 font-semibold text-slate-800">{detail.planLabel}</dd></div>
+                <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Handover</dt><dd className="mt-0.5 font-semibold text-slate-800">{detail.handoverLabel}</dd></div>
+                <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Source</dt><dd className="mt-0.5 font-semibold text-slate-800"><a href={detail.sourceUrl} target="_blank" rel="noreferrer" className="text-emerald-700 underline">{detail.source}</a>, {detail.sourceDate}</dd></div>
               </dl>
               <p className="mt-4 text-xs text-slate-400">
-                Register-interest collection: exact project, price, payment plan, permit and handover date are
-                confirmed by Mark with the developer before booking. Photo is indicative of the area.
+                Starting price, plan and handover are indicative from the source above and change by phase/unit.
+                Mark confirms live price, availability, permit and SPA dates with the developer before booking.
+                Photo is indicative of the area, not the project.
               </p>
               <button onClick={() => enquire(detail)} className="mt-5 w-full rounded-full bg-emerald-700 py-3.5 font-bold text-white">Book / Enquire</button>
               <button onClick={() => setDetail(null)} className="mt-2 flex w-full items-center justify-center gap-1 py-2 text-sm font-semibold text-slate-500">
-                <ChevronDown className="h-4 w-4" /> Back to collections
+                <ChevronDown className="h-4 w-4" /> Back to projects
               </button>
             </div>
           </div>
