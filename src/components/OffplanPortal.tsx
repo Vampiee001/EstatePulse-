@@ -372,7 +372,7 @@ export function OffplanPortal() {
 
       {/* Hero */}
       <section className="relative overflow-hidden bg-emerald-950">
-        <img decoding="async" src={HERO} alt="" aria-hidden="true" onError={(e)=>{(e.target as HTMLImageElement).style.display='none';}} className="absolute inset-0 h-full w-full object-cover" fetchPriority="high" />
+        <img decoding="async" src={HERO} alt="Dubai skyline and Burj Khalifa at sunset — UAE off-plan properties" onError={(e)=>{(e.target as HTMLImageElement).style.display='none';}} className="absolute inset-0 h-full w-full object-cover" fetchPriority="high" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/35 to-black/20" />
         <div className="relative mx-auto max-w-6xl px-4 pb-14 pt-10 sm:py-24">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-white backdrop-blur">
@@ -471,7 +471,7 @@ export function OffplanPortal() {
           {filtered.map((p) => (
             <article key={p.id} className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-emerald-900/10">
               <button onClick={() => setDetail(p)} className="relative block w-full text-left">
-                <img src={p.photo} alt={p.name} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="ep-img w-full" />
+                <img src={p.photo} alt={`${p.name} by ${p.developer} in ${p.area}, ${p.emirate} — off-plan project`} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="ep-img w-full" />
                 <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-white backdrop-blur">{p.emirate}</span>
                 <span className={`absolute bottom-3 left-3 rounded-full px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-white ${p.inventoryStatus === 'Available' ? 'bg-[#087A52]' : p.inventoryStatus === 'Limited' ? 'bg-[#B45309]' : 'bg-[#475569]'}`}>● {p.inventoryStatus}</span>
                 {p.goldenVisa && (
@@ -480,7 +480,7 @@ export function OffplanPortal() {
               </button>
               <div className="p-4 sm:p-5">
                 <p className="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-emerald-700"><MapPin className="h-3.5 w-3.5" />{p.area}</p>
-                <h3 className="mt-1 text-lg font-black leading-snug text-slate-900">{p.name}</h3>
+                <h3 className="mt-1 text-lg font-black leading-snug text-slate-900"><a href={`/property/${p.id}`} className="hover:underline">{p.name}</a></h3>
                 <p className="mt-1.5 text-sm font-semibold text-emerald-800">{p.usp}</p>
                 <ul className="mt-3 space-y-1.5">
                   {p.highlights.map((h) => (
@@ -505,7 +505,7 @@ export function OffplanPortal() {
       {/* Social proof: honest placeholder until real reviews supplied */}
       <section className="mx-auto max-w-6xl px-3 pt-8 sm:px-4">
         <div className="rounded-3xl bg-white p-5 text-center ring-1 ring-[#E7E0D2] sm:p-6">
-          <h3 className="text-lg font-black text-[#0F2A44]">Client stories coming soon</h3>
+          <h2 className="text-lg font-black text-[#0F2A44]">Client stories coming soon</h2>
           <p className="mx-auto mt-1 max-w-xl text-sm text-[#52606D]">No fake reviews here. Ask Mark on WhatsApp for references and recent buyer experiences before you book.</p>
           <a href="/agent/mark" className="mt-3 inline-block rounded-full border-2 border-[#0F2A44] px-4 py-2 text-sm font-black text-[#0F2A44]">About Mark Stephen</a>
         </div>
@@ -515,12 +515,12 @@ export function OffplanPortal() {
       <section className="mx-auto max-w-6xl px-3 py-8 sm:px-4 sm:py-10">
         <div className="grid gap-5 md:grid-cols-2">
           <div className="relative overflow-hidden rounded-3xl bg-emerald-900 p-6 text-white">
-            <img decoding="async" loading="lazy" src={img('1518684079-3c830dcef090')} alt="" aria-hidden="true"
+            <img decoding="async" loading="lazy" src={img('1518684079-3c830dcef090')} alt="Burj Al Arab, Dubai — UAE Golden Visa property"
               onError={(e)=>{(e.target as HTMLImageElement).style.display='none';}}
               className="absolute inset-0 h-full w-full object-cover object-[center_40%]" />
             <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/85 via-[#06231A]/70 to-black/30" />
             <div className="relative [text-shadow:0_1px_8px_rgba(0,0,0,.55)]">
-            <h3 className="flex items-center gap-2 text-xl font-black"><ShieldCheck className="h-5 w-5 text-amber-300" /> UAE Golden Visa — AED 2M+</h3>
+            <h2 className="flex items-center gap-2 text-xl font-black"><ShieldCheck className="h-5 w-5 text-amber-300" /> UAE Golden Visa — AED 2M+</h2>
             <ul className="mt-3 space-y-2 text-sm text-emerald-50">
               <li>10-year renewable residence for you and your family.</li>
               <li>Property worth AED 2,000,000+ — one unit or several combined.</li>
@@ -531,7 +531,7 @@ export function OffplanPortal() {
             </div>
           </div>
           <div className="rounded-3xl bg-white p-6 ring-1 ring-emerald-900/10">
-            <h3 className="text-xl font-black text-slate-900">How off-plan payment works</h3>
+            <h2 className="text-xl font-black text-slate-900">How off-plan payment works</h2>
             <ul className="mt-3 space-y-2 text-sm text-slate-600">
               <li><strong className="text-slate-800">Developer payment plan</strong> — instalments during construction, balance at handover. Most buyers start here.</li>
               <li><strong className="text-slate-800">Off-plan mortgage</strong> — UAE Central Bank caps lending at <strong className="text-slate-800">50% of value during construction</strong>, on bank-approved projects, usually after ~50% is paid.</li>
@@ -540,6 +540,27 @@ export function OffplanPortal() {
             <p className="mt-3 text-xs text-slate-400">All finance is subject to bank approval and valuation. Mark will walk you through the right route for your budget.</p>
           </div>
         </div>
+      </section>
+
+      
+      {/* FAQ — Golden Visa / payment / mortgage (also FAQPage schema server-side) */}
+      <section aria-label="Off-plan frequently asked questions" className="mx-auto max-w-3xl px-3 pb-10 sm:px-4">
+        <h2 className="text-2xl font-black text-[#0F2A44]">UAE off-plan questions, answered</h2>
+        <div className="mt-4 space-y-3">
+          {[
+            ['Can I get a UAE Golden Visa by buying off-plan property?', 'Yes — property worth AED 2,000,000 or more can qualify for the 10-year Golden Visa, including off-plan bought from an approved developer and registered (Oqood in Dubai). Mortgaged property may qualify with a bank no-objection letter. Eligibility is confirmed with DLD/GDRFA at application.'],
+            ['How do off-plan payment plans work in the UAE?', 'You pay a booking/down payment, then construction-linked instalments to the developer, with the balance at handover. Plans here range from 5–20% down to 30–70% on handover depending on the project; Mark confirms the live plan before booking.'],
+            ['Can I get a mortgage for an off-plan property?', 'Yes, on bank-approved projects, but UAE Central Bank rules cap lending at 50% of the property value during construction, usually after about 50% is paid. At handover, ready-property mortgage limits apply. All finance is subject to bank approval and valuation.'],
+            ['Are the prices on this page final?', 'Starting prices are indicative and change by phase and unit. Mark confirms live price, availability, payment plan and handover with the developer before any booking.'],
+            ['How do I book a meeting, site visit or Zoom call?', 'Use the booking page or WhatsApp Mark — he replies personally and submits qualified buyers direct to developers.'],
+          ].map(([q, a]) => (
+            <details key={q} className="rounded-3xl bg-white p-5 ring-1 ring-[#E7E0D2]">
+              <summary className="cursor-pointer text-[15px] font-black text-[#0F2A44]">{q}</summary>
+              <p className="mt-2 text-sm leading-relaxed text-[#52606D]">{a}</p>
+            </details>
+          ))}
+        </div>
+        <p className="mt-4 text-sm text-[#52606D]">More: <a href="/agent/mark" className="font-bold text-[#087A52] underline">about Mark Stephen</a> · <a href="/book/mark" className="font-bold text-[#087A52] underline">book a meeting / site visit / Zoom</a> · <a href="#projects" className="font-bold text-[#087A52] underline">browse projects with inventory</a></p>
       </section>
 
       {/* Enquiry form */}
@@ -629,7 +650,7 @@ export function OffplanPortal() {
       <footer className="border-t border-emerald-900/10 bg-white py-6">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-center text-xs text-slate-500 sm:flex-row sm:text-left">
           <p><strong className="text-slate-700">Mark Stephen</strong> · Master Dubai Realtor (broker) · UAE off-plan specialist</p>
-          <p>Photos: developer marketing images · <a href="/" className="font-semibold text-emerald-700">EstatePulse for brokers</a></p>
+          <nav aria-label="Site" className="flex flex-wrap justify-center gap-x-3 gap-y-1"><a href="/offplan" className="font-semibold text-emerald-700">Off-plan projects</a><a href="/agent/mark" className="font-semibold text-emerald-700">About Mark</a><a href="/book/mark" className="font-semibold text-emerald-700">Book a meeting</a><a href="/" className="font-semibold text-emerald-700">EstatePulse for brokers</a></nav>
         </div>
       </footer>
 
@@ -638,7 +659,7 @@ export function OffplanPortal() {
         <div className="fixed inset-0 z-50 flex items-end bg-black/60 sm:items-center sm:justify-center" onClick={() => setDetail(null)}>
           <div className="max-h-[94dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
             <div className="relative">
-              <img src={detail.photo} alt={detail.name} decoding="async" referrerPolicy="no-referrer" className="ep-img-hero w-full" />
+              <img src={detail.photo} alt={`${detail.name} by ${detail.developer} in ${detail.area}, ${detail.emirate} — off-plan project`} decoding="async" referrerPolicy="no-referrer" className="ep-img-hero w-full" />
               <button onClick={() => setDetail(null)} aria-label="Close" className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white"><X className="h-5 w-5" /></button>
               {detail.goldenVisa && <span className="absolute left-3 top-3 rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-black uppercase text-amber-950">{detail.gvLabel || 'Golden Visa eligible range'}</span>}
             </div>

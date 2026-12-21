@@ -24,7 +24,7 @@ function AgentFooter({ agent }: { agent: any }) {
     <HeroBackdrop />
     <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center">
       <div className="flex min-w-0 flex-1 items-center gap-4">
-        {a.photo ? <img decoding="async" src={a.photo} alt={a.name} className="h-16 w-16 shrink-0 aspect-square rounded-full border-2 border-white/70 object-cover shadow-lg" />
+        {a.photo ? <img decoding="async" src={a.photo} alt={`${a.name}, Master Dubai Realtor`} className="h-16 w-16 shrink-0 aspect-square rounded-full border-2 border-white/70 object-cover shadow-lg" />
           : <span className="flex h-16 w-16 shrink-0 aspect-square items-center justify-center rounded-full bg-emerald-600 text-xl font-extrabold text-white">MS</span>}
         <div className="min-w-0 flex-1 basis-0 [overflow-wrap:break-word] [text-shadow:0_1px_8px_rgba(0,0,0,.55)] print:[text-shadow:none]">
           <p className="font-extrabold">{a.name}</p><p className="text-sm opacity-90">{a.title}{a.company ? ` · ${a.company}` : ''}</p>
@@ -51,7 +51,7 @@ export const AgentBioPage: React.FC = () => {
       <div className="relative overflow-hidden bg-[#0B3B2E] px-5 pb-6 pt-10 text-white sm:p-8 sm:pt-14">
         <HeroBackdrop />
         <div className="relative [text-shadow:0_1px_10px_rgba(0,0,0,.6)]">
-          {agent.photo ? <img decoding="async" src={agent.photo} alt={agent.name} className="h-24 w-24 shrink-0 aspect-square rounded-full border-4 border-white/80 object-cover shadow-2xl" />
+          {agent.photo ? <img decoding="async" src={agent.photo} alt={`${agent.name}, Master Dubai Realtor — UAE off-plan broker`} className="h-24 w-24 shrink-0 aspect-square rounded-full border-4 border-white/80 object-cover shadow-2xl" />
             : <span className="flex h-24 w-24 shrink-0 aspect-square items-center justify-center rounded-full border-4 border-white/80 bg-emerald-600 text-3xl font-extrabold shadow-2xl">MS</span>}
           <h1 className="mt-4 text-[28px] font-extrabold leading-tight sm:text-3xl">{agent.name}</h1>
           <p className="font-semibold text-emerald-200">{agent.title}</p>
@@ -68,6 +68,7 @@ export const AgentBioPage: React.FC = () => {
         <div className="mt-5 grid gap-2 min-[430px]:flex min-[430px]:flex-wrap sm:gap-3">
           <a href={wa(agent.whatsappNumber || agent.phone, 'Hi Mark, please send me UAE off-plan options.')} target="_blank" rel="noreferrer" className="rounded-full bg-emerald-700 px-5 py-3 font-bold text-white">WhatsApp Mark</a>
           <a href="/offplan" className="rounded-full border border-emerald-700 px-5 py-3 font-bold text-emerald-800">View off-plan projects</a>
+          <a href="/book/mark" className="rounded-full border border-slate-900 px-5 py-3 font-bold text-slate-900">Book meeting / Zoom</a>
           <button onClick={() => navigator.clipboard?.writeText(window.location.href)} className="rounded-full border px-5 py-3 font-bold">Copy bio link</button>
         </div>
       </div>
@@ -75,7 +76,7 @@ export const AgentBioPage: React.FC = () => {
     <h2 className="mb-3 mt-8 text-xl font-extrabold">Projects with inventory</h2>
     <div className="grid gap-3 sm:grid-cols-2">
       {featured.map(p => <a key={p.id} href={`/property/${p.id}`} className="overflow-hidden rounded-3xl bg-white shadow-sm">
-        <img src={p.photo} alt={p.name} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="ep-img w-full" />
+        <img src={p.photo} alt={`${p.name} by ${p.developer} in ${p.area}, ${p.emirate} — off-plan project`} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="ep-img w-full" />
         <div className="p-4"><p className="font-bold">{p.name}</p><p className="text-sm text-slate-500">{p.area}, {p.emirate} · from {p.priceFrom}</p>
         <p className="mt-1 text-xs font-bold text-emerald-700">{p.inventoryStatus}</p></div></a>)}
     </div>
@@ -94,7 +95,7 @@ export const PropertySharePage: React.FC<{ id: string }> = ({ id }) => {
   const share = `Hi, sharing this UAE off-plan project: ${p.name}, ${p.area} — from ${p.priceFrom}. ${window.location.href} — Mark, Master Dubai Realtor`;
   return <Shell>
     <article className="overflow-hidden rounded-[28px] bg-white shadow-sm print:shadow-none">
-      <img src={p.photo} alt={p.name} decoding="async" referrerPolicy="no-referrer" className="ep-img-hero w-full" />
+      <img src={p.photo} alt={`${p.name} by ${p.developer} in ${p.area}, ${p.emirate} — off-plan project`} decoding="async" referrerPolicy="no-referrer" className="ep-img-hero w-full" />
       <p className="px-6 pt-2 text-[11px] text-slate-400">{cleanCredit(p.photoCredit)}</p>
       <div className="p-5 sm:p-8">
         <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">{p.developer} · {p.inventoryStatus}</p>

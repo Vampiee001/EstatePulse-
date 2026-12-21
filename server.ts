@@ -16,6 +16,8 @@ import { registerWorkspaceRoutes } from './server/workspace';
 import { registerWhatsAppRoutes, initWhatsApp } from './server/whatsapp';
 import { registerAutoReplyRoutes } from './server/autoreplies';
 import { registerCalendarRoutes } from './server/calendar';
+import { registerSeoRoutes, injectSeo, loadProjects } from './server/seo';
+import fs from 'fs';
 
 dotenv.config();
 
@@ -38,6 +40,7 @@ registerCrmRoutes(app);
 registerWorkspaceRoutes(app);
 registerAutoReplyRoutes(app);
 registerCalendarRoutes(app);
+registerSeoRoutes(app, __dirname);
 // WhatsApp QR linked-device connect (/api/whatsapp/*, lazy Baileys sessions)
 registerWhatsAppRoutes(app);
 initWhatsApp();
@@ -813,9 +816,11 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(path.resolve(__dirname, 'dist')));
+    app.use(express.static(path.resolve(__dirname, 'dist'), { index: false }));
+    const indexHtml = fs.readFileSync(path.resolve(__dirname, 'dist', 'index.html'), 'utf8');
     app.get('*', (req, res) => {
-      res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
+      // Per-route SEO/AI meta + JSON-LD injected server-side for crawlers.
+      res.type('html').send(injectSeo(indexHtml, req.path, loadProjects(__dirname)));
     });
   }
 
