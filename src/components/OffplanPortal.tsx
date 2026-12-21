@@ -218,7 +218,16 @@ export function OffplanPortal() {
   const [error, setError] = useState('');
   const [result, setResult] = useState<{ acknowledgement: string; questions: string[]; priority: string } | null>(null);
 
+  const utm = useMemo(() => {
+    if (typeof window === 'undefined') return '';
+    const q = new URLSearchParams(window.location.search);
+    const parts = ['utm_source','utm_medium','utm_campaign','utm_content'].map(k=>q.get(k)?`${k}=${q.get(k)}`:'').filter(Boolean);
+    return parts.join(' ');
+  }, []);
   useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const proj = PROJECTS.find((x) => x.id === q.get('project'));
+    if (proj) setSelected(proj);
     document.title = 'UAE Off-Plan Properties — Master Dubai Realtor';
     document.body.style.backgroundColor = '#F4F7F5';
   }, []);
@@ -263,7 +272,7 @@ export function OffplanPortal() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...form,
-          project: selected?.name || 'UAE off-plan (general enquiry)',
+          project: selected?.name || 'UAE off-plan (general enquiry)', message: [form.message, utm ? `[Ad tracking: ${utm}]` : ''].filter(Boolean).join(' '),
           emirate: selected?.emirate, area: selected?.area,
           beds: beds || undefined,
         }),
@@ -318,7 +327,12 @@ export function OffplanPortal() {
             Dubai, Abu Dhabi, Sharjah &amp; Ras Al Khaimah off-plan — register your interest and
             Mark will confirm price, payment plan and availability for you personally.
           </p>
-          <div className="mt-6 flex flex-wrap gap-2">
+          <p className="mt-4 inline-block rounded-2xl bg-white px-4 py-3 text-sm font-black text-emerald-900 shadow">Dubai studios from AED 510,000 indicative · Golden Visa projects AED 2M+</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button onClick={() => enquire(PROJECTS[0])} className="rounded-full bg-emerald-600 px-5 py-3 text-sm font-black text-white shadow">Enquire — Arts District from AED 510K</button>
+            <a href="https://wa.me/971585538382?text=Hi%20Mark%2C%20I%27m%20interested%20in%20UAE%20off-plan.%20Please%20share%20available%20projects." target="_blank" rel="noreferrer" className="rounded-full bg-white px-5 py-3 text-sm font-black text-emerald-900 shadow">WhatsApp Mark</a>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
             {EMIRATES.slice(1).map((e) => (
               <button key={e} onClick={() => { setEmirate(e); setArea(''); document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth' }); }}
                 className="rounded-full bg-white px-4 py-2 text-sm font-bold text-emerald-900 shadow">
@@ -439,7 +453,7 @@ export function OffplanPortal() {
       </section>
 
       {/* Enquiry form */}
-      <section ref={formRef} className="mx-auto max-w-3xl scroll-mt-20 px-4 pb-14">
+      <section ref={formRef} className="mx-auto max-w-3xl scroll-mt-20 px-4 pb-24 sm:pb-14">
         <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-emerald-900/10 sm:p-8">
           <h2 className="text-2xl font-black text-slate-900">Book / Enquire</h2>
           <p className="mt-1 text-sm text-slate-500">
@@ -515,6 +529,10 @@ export function OffplanPortal() {
         </div>
       </section>
 
+      <div className="fixed inset-x-3 bottom-3 z-40 flex gap-2 sm:hidden">
+        <a href="https://wa.me/971585538382?text=Hi%20Mark%2C%20I%27m%20interested%20in%20UAE%20off-plan." target="_blank" rel="noreferrer" className="flex-1 rounded-full bg-emerald-700 py-3.5 text-center text-sm font-black text-white shadow-lg">WhatsApp Mark</a>
+        <button onClick={() => enquire(selected)} className="flex-1 rounded-full bg-slate-900 py-3.5 text-sm font-black text-white shadow-lg">Enquire now</button>
+      </div>
       <footer className="border-t border-emerald-900/10 bg-white py-6">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-center text-xs text-slate-500 sm:flex-row sm:text-left">
           <p><strong className="text-slate-700">Mark Stephen</strong> · Master Dubai Realtor (broker) · UAE off-plan specialist</p>
