@@ -54,7 +54,7 @@ interface Meta { title: string; description: string; canonical: string; image: s
 function metaFor(pathname: string, projects: SeoProject[]): Meta {
   const faqLd = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQS.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) };
   if (/^\/(offplan|off-plan)\/?$/.test(pathname)) return {
-    title: 'UAE Off-Plan Properties with Inventory | Dubai, Abu Dhabi, Sharjah, RAK — Master Dubai Realtor',
+    title: 'UAE Off-Plan Properties from AED 510K | Master Dubai Realtor',
     description: `${projects.length} off-plan projects still selling in Dubai, Abu Dhabi, Sharjah and Ras Al Khaimah — from AED 510,000, payment plans, Golden Visa AED 2M+ options. Mark Stephen confirms live price and availability personally.`,
     canonical: `${BASE}/offplan`, image: HERO, type: 'website',
     jsonLd: [{ '@context': 'https://schema.org', '@type': 'ItemList', name: 'UAE off-plan projects with inventory', numberOfItems: projects.length,
