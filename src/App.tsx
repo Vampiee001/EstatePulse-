@@ -24,6 +24,9 @@ const WhatsAppConnectSection = lazySection(() => import('./components/WorkspaceS
 const ReportsSection = lazySection(() => import('./components/WorkspaceSections'), 'ReportsSection');
 const SupportSection = lazySection(() => import('./components/WorkspaceSections'), 'SupportSection');
 const SettingsSection = lazySection(() => import('./components/WorkspaceSections'), 'SettingsSection');
+const AutoRepliesSection = lazySection(() => import('./components/AutoRepliesSection'), 'AutoRepliesSection');
+const CalendarSection = lazySection(() => import('./components/CalendarSection'), 'CalendarSection');
+const PublicBookingPage = lazySection(() => import('./components/CalendarSection'), 'PublicBookingPage');
 const BusinessSection = lazySection(() => import('./components/WorkspaceSections'), 'BusinessSection');
 const CopilotAssistantDrawer = lazySection(() => import('./components/CopilotAssistantDrawer'), 'CopilotAssistantDrawer');
 const PageFallback = () => <div className="min-h-[60vh] bg-[#F4F7F5]" aria-label="Loading" />;
@@ -49,6 +52,7 @@ export default function App() {
   if (typeof window !== 'undefined') {
     const path = window.location.pathname;
     if (/^\/(offplan|off-plan)\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><OffplanPortal /></React.Suspense>;
+    if (/^\/book\/mark\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><PublicBookingPage /></React.Suspense>;
     if (/^\/agent\/mark\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><AgentBioPage /></React.Suspense>;
     const prop = path.match(/^\/property\/([a-z0-9-]+)\/?$/); if (prop) return <React.Suspense fallback={<PageFallback />}><PropertySharePage id={prop[1]} /></React.Suspense>;
     const offer = path.match(/^\/offer\/([a-z0-9-]+)\/?$/i); if (offer) return <React.Suspense fallback={<PageFallback />}><OfferPage id={offer[1]} /></React.Suspense>;
@@ -213,6 +217,8 @@ function BrokerApp() {
                 {activeTab === 'connect' && 'WhatsApp'}
                 {activeTab === 'publish' && 'Publish Requests'}
                 {activeTab === 'offer' && 'Sales Offer'}
+                {activeTab === 'autoreplies' && 'Auto-Replies'}
+                {activeTab === 'calendar' && 'Calendar & Booking'}
               </span>
               <span className="hidden text-slate-600 sm:inline">•</span>
               <span className="hidden truncate text-xs text-slate-400 sm:inline">Dubai & Sharjah Freehold Hub</span>
@@ -235,6 +241,8 @@ function BrokerApp() {
               {activeTab === 'connect' && 'Connect your number, chat from lead cards'}
               {activeTab === 'publish' && 'Listings waiting for portals & our website'}
               {activeTab === 'offer' && 'Bio page, property share & PDF sales offers'}
+              {activeTab === 'autoreplies' && 'Ready client scripts for WhatsApp, Messenger & Instagram'}
+              {activeTab === 'calendar' && 'Availability, meeting / site visit / Zoom requests'}
             </h2>
           </div>
 
@@ -326,6 +334,8 @@ function BrokerApp() {
         {activeTab === 'publish' && <PublishSection />}
         {activeTab === 'offer' && <OfferBuilderSection />}
         {activeTab === 'connect' && <WhatsAppConnectSection />}
+        {activeTab === 'autoreplies' && <AutoRepliesSection />}
+        {activeTab === 'calendar' && <CalendarSection />}
         {activeTab === 'reports' && <ReportsSection />}
         {activeTab === 'business' && <BusinessSection />}
         {activeTab === 'support' && <SupportSection />}

@@ -8,9 +8,9 @@ import {
  * Public UAE off-plan portal (Master Dubai Realtor), served at /offplan by
  * the same EstatePulse service — no login. Enquiries POST to
  * /api/public/offplan-enquiry and land in Mark's Pipeline.
- * Real projects researched Dec 2026; each card cites its source/date and prices
- * are labelled indicative — verify availability. Photos are developer marketing
- * images (credit + source link on each card) except where labelled indicative.
+ * Real projects researched Dec 2026. Internal source data stays in code/README
+ * only — never shown in ads or on public pages (Mark's instruction). Public
+ * cards show indicative price + checked date + developer image credit name only.
  * Inventory focus (21 Dec 2026): only projects still selling; each has inventoryStatus
  * Available/Limited/Verify availability + evidence note + lastChecked. Sold-out/completed removed.
  */
@@ -28,6 +28,13 @@ export interface Project {
   inventoryStatus: 'Available' | 'Limited' | 'Verify availability'; inventoryNote: string; lastChecked: string;
 }
 
+/** Public credit: developer name only — strip any source website mention. */
+export const cleanCredit = (credit: string) => credit
+  .replace(/, via [^—]+$/, '').replace(/ \(Unsplash\)/, '')
+  .replace(/ — official .*$/, '').replace(/ — developer render not published yet$/, '');
+/** Public inventory note: strip source website mentions. */
+export const cleanNote = (note: string) => note
+  .replace(/ \(OffPlan Insider\)/g, '').replace(/^DXBoffplan-listed — /, 'Listed — ');
 
 export const PROJECTS: Project[] = [
   { id:'arts-district-binghatti', name:'The Arts District by Binghatti', developer:'Binghatti Developers', emirate:'Dubai', area:'Academic City / Al Warsan', photo:'https://binghatti.salescentre.com/_astro/the-arts-district-by-binghatti.DAMdKnex_Utss6.webp',
@@ -347,7 +354,7 @@ export function OffplanPortal() {
       {/* Filters */}
       <section id="projects" className="mx-auto max-w-6xl scroll-mt-20 px-3 pt-7 sm:px-4 sm:pt-8">
         <h2 className="text-2xl font-black text-slate-900">Off-plan projects with inventory</h2>
-        <p className="mt-1 text-sm text-slate-500">Only projects still selling — {availableCount} Available, plus Limited / Verify-availability stock, checked 21 Dec 2026. Sold-out and completed projects are removed. Starting prices are indicative (source on each card); Mark confirms live units before you book. Photos are developer marketing images (credit on each card) unless labelled indicative.</p>
+        <p className="mt-1 text-sm text-slate-500">Only projects still selling — {availableCount} Available, plus Limited / Verify-availability stock, checked 21 Dec 2026. Sold-out and completed projects are removed. Starting prices are indicative; Mark confirms live units before you book. Photos are developer marketing images unless labelled indicative.</p>
         <div className="ep-scroll -mx-3 mt-4 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
           {EMIRATES.map((e) => (
             <button key={e} onClick={() => { setEmirate(e); setArea(''); }}
@@ -415,9 +422,8 @@ export function OffplanPortal() {
                 <p className="mt-3 text-[13px] text-slate-500">{p.developer} · {p.bedsLabel}</p>
                 <p className="mt-1 text-base font-black text-slate-900">From {p.priceFrom} <span className="text-xs font-semibold text-slate-400">indicative</span></p>
                 <p className="text-[13px] text-slate-500">Plan {p.planLabel} · Handover {p.handoverLabel}</p>
-                <p className="mt-2 text-[12px] font-semibold text-emerald-800">{p.inventoryNote} · Checked {p.lastChecked}</p>
-                <p className="mt-1 text-[11px] text-slate-400">Source: {p.source}, {p.sourceDate}.</p>
-                <p className="text-[11px] text-slate-400"><a href={p.photoSourceUrl} target="_blank" rel="noreferrer" className="inline-block py-1 underline">{p.photoCredit}</a></p>
+                <p className="mt-2 text-[12px] font-semibold text-emerald-800">{cleanNote(p.inventoryNote)} · Checked {p.lastChecked}</p>
+                <p className="mt-1 text-[11px] text-slate-400">{cleanCredit(p.photoCredit)}</p>
                 <div className="mt-4 flex gap-2">
                   <button onClick={() => enquire(p)} className="flex-1 rounded-full bg-emerald-700 py-3 text-sm font-bold text-white">Book / Enquire</button>
                   <button onClick={() => setDetail(p)} className="rounded-full border border-emerald-700/30 px-4 py-3 text-sm font-bold text-emerald-800">Details</button>
@@ -540,7 +546,7 @@ export function OffplanPortal() {
       <footer className="border-t border-emerald-900/10 bg-white py-6">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-center text-xs text-slate-500 sm:flex-row sm:text-left">
           <p><strong className="text-slate-700">Mark Stephen</strong> · Master Dubai Realtor (broker) · UAE off-plan specialist</p>
-          <p>Photos: developer marketing images, credited per project · Extra projects via DXBoffplan · <a href="/" className="font-semibold text-emerald-700">EstatePulse for brokers</a></p>
+          <p>Photos: developer marketing images · <a href="/" className="font-semibold text-emerald-700">EstatePulse for brokers</a></p>
         </div>
       </footer>
 
@@ -568,12 +574,12 @@ export function OffplanPortal() {
                 <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Starting price (indicative)</dt><dd className="mt-0.5 font-semibold text-slate-800">From {detail.priceFrom}</dd></div>
                 <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Payment plan</dt><dd className="mt-0.5 font-semibold text-slate-800">{detail.planLabel}</dd></div>
                 <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Handover</dt><dd className="mt-0.5 font-semibold text-slate-800">{detail.handoverLabel}</dd></div>
-                <div className="rounded-2xl bg-emerald-50 p-3 ring-1 ring-emerald-600/20"><dt className="text-xs font-bold uppercase text-emerald-700">Inventory — checked {detail.lastChecked}</dt><dd className="mt-0.5 font-semibold text-slate-800">● {detail.inventoryStatus} — {detail.inventoryNote}</dd></div>
-                <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Source</dt><dd className="mt-0.5 font-semibold text-slate-800"><a href={detail.sourceUrl} target="_blank" rel="noreferrer" className="text-emerald-700 underline">{detail.source}</a>, {detail.sourceDate}</dd></div>
+                <div className="rounded-2xl bg-emerald-50 p-3 ring-1 ring-emerald-600/20"><dt className="text-xs font-bold uppercase text-emerald-700">Inventory — checked {detail.lastChecked}</dt><dd className="mt-0.5 font-semibold text-slate-800">● {detail.inventoryStatus} — {cleanNote(detail.inventoryNote)}</dd></div>
+                <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Checked</dt><dd className="mt-0.5 font-semibold text-slate-800">{detail.lastChecked} · indicative price</dd></div>
               </dl>
               <p className="mt-4 text-xs text-slate-400">
-                Starting price, plan and handover are indicative from the source above and change by phase/unit.
-                Mark confirms live price, availability, permit and SPA dates with the developer before booking. <a href={detail.photoSourceUrl} target="_blank" rel="noreferrer" className="underline">{detail.photoCredit}</a>.
+                Starting price, plan and handover are indicative and change by phase/unit.
+                Mark confirms live price, availability, permit and SPA dates with the developer before booking. {cleanCredit(detail.photoCredit)}.
                 Photo credit is shown on the card; renders are illustrative and final finishes may vary.
               </p>
               <button onClick={() => enquire(detail)} className="mt-5 w-full rounded-full bg-emerald-700 py-3.5 font-bold text-white">Book / Enquire</button>

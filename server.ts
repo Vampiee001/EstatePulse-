@@ -14,6 +14,8 @@ import {
 import { registerCrmRoutes } from './server/crm';
 import { registerWorkspaceRoutes } from './server/workspace';
 import { registerWhatsAppRoutes, initWhatsApp } from './server/whatsapp';
+import { registerAutoReplyRoutes } from './server/autoreplies';
+import { registerCalendarRoutes } from './server/calendar';
 
 dotenv.config();
 
@@ -34,6 +36,8 @@ registerAuthedRoutes(app);
 // Lead pipeline + inventory import/matching (/api/leads, /api/inventory)
 registerCrmRoutes(app);
 registerWorkspaceRoutes(app);
+registerAutoReplyRoutes(app);
+registerCalendarRoutes(app);
 // WhatsApp QR linked-device connect (/api/whatsapp/*, lazy Baileys sessions)
 registerWhatsAppRoutes(app);
 initWhatsApp();

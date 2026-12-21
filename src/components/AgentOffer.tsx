@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Building2, Copy, Download, MessageCircle, Share2 } from 'lucide-react';
-import { PROJECTS } from './OffplanPortal';
+import { PROJECTS, cleanCredit } from './OffplanPortal';
 
 const aed = (n?: number) => n ? `AED ${Math.round(n).toLocaleString()}` : 'Price on enquiry';
 const wa = (num: string, text: string) => { const d = (num || '').replace(/[^0-9]/g, ''); return d ? `https://wa.me/${d}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`; };
@@ -79,7 +79,7 @@ export const PropertySharePage: React.FC<{ id: string }> = ({ id }) => {
   return <Shell>
     <article className="overflow-hidden rounded-[28px] bg-white shadow-sm print:shadow-none">
       <img src={p.photo} alt={p.name} decoding="async" referrerPolicy="no-referrer" className="ep-img-hero w-full" />
-      <p className="px-6 pt-2 text-[11px] text-slate-400">{p.photoCredit}</p>
+      <p className="px-6 pt-2 text-[11px] text-slate-400">{cleanCredit(p.photoCredit)}</p>
       <div className="p-5 sm:p-8">
         <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">{p.developer} · {p.inventoryStatus}</p>
         <h1 className="mt-1 text-[27px] font-extrabold leading-tight sm:text-3xl">{p.name}</h1>
@@ -97,7 +97,7 @@ export const PropertySharePage: React.FC<{ id: string }> = ({ id }) => {
           <button onClick={() => window.print()} className="rounded-full border px-5 py-3 font-bold">Download PDF</button>
           <button onClick={() => navigator.clipboard?.writeText(window.location.href)} className="rounded-full border px-5 py-3 font-bold">Copy link</button>
         </div>
-        <p className="mt-5 text-xs text-slate-400">Indicative price/plan ({p.source}, {p.sourceDate}). Verify availability, unit and final terms with developer before booking. Off-plan mortgage during construction is capped at 50% LTV, bank-approved.</p>
+        <p className="mt-5 text-xs text-slate-400">Indicative price/plan, checked {p.lastChecked}. Verify availability, unit and final terms with developer before booking. Off-plan mortgage during construction is capped at 50% LTV, bank-approved.</p>
       </div>
     </article>
     <AgentFooter agent={agent} />
@@ -118,7 +118,7 @@ export const OfferPage: React.FC<{ id: string }> = ({ id }) => {
   return <Shell>
     <article className="offer-print overflow-hidden rounded-[28px] bg-white shadow-sm print:rounded-none print:shadow-none">
       {o.photo && <img src={o.photo} alt={o.projectName} decoding="async" referrerPolicy="no-referrer" className="ep-img-hero w-full" />}
-      {o.photoCredit && <p className="px-6 pt-2 text-[11px] text-slate-400">{o.photoCredit}</p>}
+      {o.photoCredit && <p className="px-6 pt-2 text-[11px] text-slate-400">{cleanCredit(o.photoCredit)}</p>}
       <div className="p-5 sm:p-8">
         <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Sales Offer{o.clientName ? ` · Prepared for ${o.clientName}` : ''}</p>
         <h1 className="mt-1 text-[27px] font-extrabold leading-tight sm:text-3xl">{o.projectName}</h1>
@@ -161,7 +161,7 @@ export const OfferBuilderSection: React.FC = () => {
   const pick = (id: string) => {
     const p = PROJECTS.find(x => x.id === id);
     if (!p) return set('projectId', '');
-    setF((x: any) => ({ ...x, projectId: id, projectName: p.name, developer: p.developer, area: p.area, emirate: p.emirate, photo: p.photo, photoCredit: p.photoCredit, usp: p.usp, highlights: p.highlights.join('\n'), planLabel: p.planLabel, handoverLabel: p.handoverLabel, bedsLabel: p.bedsLabel, goldenVisa: p.goldenVisa, priceAED: '' }));
+    setF((x: any) => ({ ...x, projectId: id, projectName: p.name, developer: p.developer, area: p.area, emirate: p.emirate, photo: p.photo, photoCredit: cleanCredit(p.photoCredit), usp: p.usp, highlights: p.highlights.join('\n'), planLabel: p.planLabel, handoverLabel: p.handoverLabel, bedsLabel: p.bedsLabel, goldenVisa: p.goldenVisa, priceAED: '' }));
   };
   const create = async () => {
     setBusy(true); setErr('');
