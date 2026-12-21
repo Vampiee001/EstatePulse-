@@ -11,7 +11,9 @@ async function api(path: string, init?: RequestInit) {
 }
 const inputCls = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-amber-500 outline-none';
 const btnCls = 'px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm disabled:opacity-60';
-const cardCls = 'bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3';
+const cardCls = 'bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-3';
+const stageLabel = (s:string)=>({new:'New',contacted:'Contacted',no_answer:'No Answer',viewing:'Viewing',offer:'Offer',closed:'Closed',lost:'Lost',all:'All'} as Record<string,string>)[s]||s;
+const initials=(n:string)=>n.trim().split(/\s+/).slice(0,2).map(w=>w[0]?.toUpperCase()).join('')||'?';
 export const fmtAED = (n?: number) => (n ? `AED ${n.toLocaleString()}` : '—');
 export const bedLabel = (b?: number) => (b === undefined ? '—' : b === 0 ? 'Studio' : `${b}BR`);
 
@@ -130,30 +132,33 @@ export const PipelineSection: React.FC<{ initialQuery?: string }> = ({ initialQu
     : p === 'warm' ? 'bg-amber-500/20 text-amber-300 border-amber-500/50' : 'bg-slate-700/40 text-slate-300 border-slate-600';
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap gap-2">
-        {['all', ...STATUSES].map((s) => (
-          <button key={s} onClick={() => setFilter(s)} className={`px-3 py-1.5 rounded-lg border text-xs font-semibold capitalize ${filter === s ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'}`}>
-            {s}{s !== 'all' && counts[s] ? ` (${counts[s]})` : ''}
-          </button>
-        ))}
-        <button onClick={() => setSubmittedOnly(!submittedOnly)} className={`px-3 py-1.5 rounded-lg border text-xs font-semibold ${submittedOnly ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'}`}>Submitted to developer</button>
-        <span className="relative ml-auto">
-          <Search className="w-4 h-4 absolute left-2.5 top-2.5 text-slate-500" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search leads…" className={`${inputCls} pl-8 w-52`} />
-        </span>
-      </div>
-      <div className="flex gap-3 overflow-x-auto pb-1">
+    <div className="space-y-4">
+      {/* Stage KPI row — horizontal scroll */}
+      <div className="ep-scroll -mx-3 flex snap-x gap-2.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
         {STATUSES.map(s=>(
-          <button key={s} onClick={()=>setFilter(s)} className={`min-w-36 rounded-2xl p-4 text-left text-white ${STAGE_CLS[s]} ${filter===s?'ring-2 ring-white/70':''}`}>
-            <span className="block text-[11px] font-bold uppercase tracking-wide opacity-90">● {s.replace('_',' ')}</span>
-            <span className="block text-3xl font-bold mt-2">{counts[s]||0}</span>
+          <button key={s} onClick={()=>setFilter(filter===s?'all':s)} aria-pressed={filter===s}
+            className={`w-32 shrink-0 snap-start rounded-3xl p-3.5 text-left text-white transition ${STAGE_CLS[s]} ${filter===s?'ring-2 ring-emerald-600 ring-offset-2 ring-offset-transparent':''}`}>
+            <span className="block truncate text-[11px] font-bold uppercase tracking-wide opacity-90">● {stageLabel(s)}</span>
+            <span className="mt-1 block text-[28px] font-extrabold leading-none">{counts[s]||0}</span>
           </button>))}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {[['all',`All ${leads.length}`],['unread','Unread'],['hot','🔥 Hot'],['overdue','Overdue']].map(([k,label])=>(
-          <button key={k} onClick={()=>setChip(k)} className={`px-3.5 py-1.5 rounded-full border text-xs font-bold ${chip===k?'bg-white text-slate-950 border-white':'border-slate-700 text-slate-300'}`}>{label}</button>))}
-        <button onClick={markAllRead} className="px-3.5 py-1.5 rounded-full border border-slate-700 text-slate-300 text-xs font-bold">✓ Mark all read</button>
+      {/* Stage chips — single scroll row */}
+      <div className="ep-scroll -mx-3 flex gap-2 overflow-x-auto px-3 pb-0.5 sm:mx-0 sm:px-0">
+        {['all', ...STATUSES].map((s) => (
+          <button key={s} onClick={() => setFilter(s)} className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-bold ${filter === s ? 'border-amber-500 bg-amber-500 text-white' : 'border-slate-800 bg-slate-950 text-slate-400'}`}>
+            {stageLabel(s)}{s !== 'all' && counts[s] ? ` (${counts[s]})` : s==='all' ? ` (${Object.values(counts).reduce((a,b)=>a+b,0)||leads.length})` : ''}
+          </button>
+        ))}
+        <button onClick={() => setSubmittedOnly(!submittedOnly)} className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-bold ${submittedOnly ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-800 bg-slate-950 text-slate-400'}`}>Submitted to developer</button>
+      </div>
+      <span className="relative block">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search leads…" className={`${inputCls} !rounded-full py-2.5 pl-9`} />
+      </span>
+      <div className="ep-scroll -mx-3 flex items-center gap-2 overflow-x-auto px-3 pb-0.5 sm:mx-0 sm:px-0">
+        {[['all',`All ${shownLeads.length}`],['unread','Unread'],['hot','🔥 Hot'],['overdue','Overdue']].map(([k,label])=>(
+          <button key={k} onClick={()=>setChip(k)} className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-bold ${chip===k?'border-amber-500 bg-amber-500 text-white':'border-slate-700 text-slate-300'}`}>{label}</button>))}
+        <button onClick={markAllRead} className="shrink-0 whitespace-nowrap rounded-full border border-slate-700 px-3.5 py-2 text-xs font-bold text-slate-300">✓ Mark all read</button>
       </div>
       <details className={cardCls}>
         <summary className="text-sm font-bold text-white cursor-pointer">Filters</summary>
@@ -225,18 +230,22 @@ export const PipelineSection: React.FC<{ initialQuery?: string }> = ({ initialQu
       </div>
 
       {shownLeads.length === 0 && <p className="text-slate-400 text-sm flex items-center gap-2"><Users className="w-4 h-4" /> No leads here yet. Add one above, or qualify a buyer in Qualify and save them.</p>}
-      <div className="grid md:grid-cols-2 gap-4">
+      <div className="grid gap-3 lg:grid-cols-2">
         {shownLeads.map((lead) => (
           <div key={lead.id} className={cardCls}>
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="font-bold text-white">{lead.name}</p>
+            <div className="flex items-start gap-3">
+              <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-950 text-sm font-extrabold text-emerald-300">
+                {initials(lead.name)}
+                <span title={lead.qualification?.priority||'cold'} className={`absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white ${lead.qualification?.priority==='hot'?'bg-rose-500':lead.qualification?.priority==='warm'?'bg-amber-400':'bg-slate-400'}`} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-bold text-white">{lead.name}{!lead.readAt && <span className="ml-2 rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-300">Unread</span>}</p>
                 <p className="text-xs text-slate-400">{[lead.contact, lead.area, bedLabel(lead.beds), fmtAED(lead.budgetAED)].filter((x) => x && x !== '—').join(' · ')}</p>
-                {lead.notes && <p className="text-xs text-slate-500 mt-1">{lead.notes}</p>}
+                {(lead.interest||lead.source) && <p className="truncate text-xs font-medium text-slate-400 mt-0.5">{[lead.interest,lead.source].filter(Boolean).join(' · ')}</p>}
+                {lead.notes && <p className="text-xs text-slate-500 mt-1 line-clamp-2">{lead.notes}</p>}
                 <p className="text-xs text-slate-400 mt-1 flex flex-wrap gap-2">
                   {flagFor(lead) && <span>{flagFor(lead)}</span>}
                   {(lead.whatsapp||lead.contact) && <span className="rounded bg-emerald-500/20 text-emerald-300 px-1.5 font-bold">WA</span>}
-                  {!lead.readAt && <span className="rounded bg-sky-500/20 text-sky-300 px-1.5 font-bold">Unread</span>}
                   {lead.tags && <span>🏷 {lead.tags}</span>}
                   {lead.rating ? <span>{'★'.repeat(Math.min(5,lead.rating))}</span> : null}
                   {lead.nextFollowUp ? <span className={isOverdue(lead)?'text-rose-300 font-bold':'text-slate-400'}>Follow-up {lead.nextFollowUp}{isOverdue(lead)?' · overdue':''}</span>
@@ -247,7 +256,7 @@ export const PipelineSection: React.FC<{ initialQuery?: string }> = ({ initialQu
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <select value={lead.status} onChange={(e) => setStatus(lead, e.target.value)} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-white capitalize">
-                {STATUSES.map((s) => <option key={s} value={s}>{s.replace('_',' ')}</option>)}
+                {STATUSES.map((s) => <option key={s} value={s}>{stageLabel(s)}</option>)}
               </select>
               {waLink(lead.whatsapp||lead.contact, `Hi ${lead.name.split(' ')[0]}, thanks for your enquiry${lead.interest?` about ${lead.interest}`:''}. — Mark, Master Dubai Realtor`) &&
               <a href={waLink(lead.whatsapp||lead.contact, `Hi ${lead.name.split(' ')[0]}, thanks for your enquiry${lead.interest?` about ${lead.interest}`:''}. — Mark, Master Dubai Realtor`)!} target="_blank" rel="noreferrer" className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center gap-1"><MessageSquare className="w-3.5 h-3.5"/>WhatsApp</a>}

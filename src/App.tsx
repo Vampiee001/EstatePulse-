@@ -171,9 +171,9 @@ function BrokerApp() {
         theme={theme} onTheme={applyTheme} />
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-28 md:pb-8 space-y-5">
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-3 py-4 pb-36 sm:px-6 sm:py-5 md:pb-10 lg:px-8">
         {/* Dynamic Context Header */}
-        <div className="bg-[#111B2E] p-5 rounded-3xl border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-end justify-between gap-3 px-1 pt-1">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400 font-mono">
@@ -194,10 +194,10 @@ function BrokerApp() {
                 {activeTab === 'connect' && 'WhatsApp'}
                 {activeTab === 'publish' && 'Publish Requests'}
               </span>
-              <span className="text-slate-600">•</span>
-              <span className="text-xs text-slate-400">Dubai & Sharjah Freehold Hub</span>
+              <span className="hidden text-slate-600 sm:inline">•</span>
+              <span className="hidden truncate text-xs text-slate-400 sm:inline">Dubai & Sharjah Freehold Hub</span>
             </div>
-            <h2 className="text-lg sm:text-xl font-black text-white tracking-tight">
+            <h2 className="truncate text-xl font-extrabold tracking-tight text-white sm:text-2xl">
               {activeTab === 'home' && 'Good day, Mark'}
               {activeTab === 'portfolio' && 'My Listings, Tenancies & Rent Radar'}
               {activeTab === 'leadgen' && 'Lead Generation & Multi-Channel Marketing'}
@@ -205,7 +205,7 @@ function BrokerApp() {
               {activeTab === 'whatsapp' && 'WhatsApp Group Chat Listing & WTB Parser'}
               {activeTab === 'milestone' && 'Off-Plan Landlord Payment Milestones & Escrow Notices'}
               {activeTab === 'calculator' && 'Dubai Net ROI, Closing Costs & Holiday Home Comparison'}
-              {activeTab === 'pipeline' && 'Your Leads: New → Contacted → Viewing → Offer → Closed'}
+              {activeTab === 'pipeline' && 'Lead Pipeline'}
               {activeTab === 'inventory' && 'Import Your Sheet, Match Every Lead to Units'}
               {activeTab === 'listingpack' && 'One Brief → Marketplace, Bayut, WhatsApp & Instagram Copy'}
               {activeTab === 'settings' && 'Profile, security, look & notifications'}
@@ -222,14 +222,14 @@ function BrokerApp() {
         {/* Section View Switching */}
         {activeTab === 'home' && (
           <div className="space-y-5">
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="ep-scroll -mx-3 flex snap-x gap-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0">
               {[
                 {label:'Total leads', value:leadStats.total, icon:Users, tab:'pipeline', cls:'text-white'},
                 {label:'Hot leads', value:leadStats.hot, icon:Flame, tab:'pipeline', cls:'text-[#E8C97E]'},
                 {label:'New / follow-up', value:leadStats.fresh, icon:Clock, tab:'pipeline', cls:'text-emerald-300'},
                 {label:'Inventory units', value:inventory.length, icon:Package, tab:'inventory', cls:'text-white'},
               ].map(k=>(
-                <button key={k.label} onClick={()=>setActiveTab(k.tab)} className="rounded-3xl border border-white/10 bg-[#111B2E] p-5 text-left">
+                <button key={k.label} onClick={()=>setActiveTab(k.tab)} className="w-[42%] min-w-36 shrink-0 snap-start rounded-3xl border border-white/10 bg-[#111B2E] p-4 text-left sm:w-auto sm:p-5">
                   <k.icon className="mb-3 h-5 w-5 text-[#C99B3F]" />
                   <span className={`block text-3xl font-bold ${k.cls}`}>{k.value}</span>
                   <span className="text-sm text-slate-400">{k.label}</span>
@@ -313,7 +313,7 @@ function BrokerApp() {
       {moreOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 md:hidden" onClick={()=>setMoreOpen(false)}>
           <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-3xl bg-[#111B2E] p-5 pb-[calc(6rem+env(safe-area-inset-bottom))]" onClick={e=>e.stopPropagation()}>
-            <div className="mb-4 flex items-center justify-between"><h3 className="font-bold text-white">All tools</h3><button onClick={()=>setMoreOpen(false)} aria-label="Close"><X className="h-5 w-5 text-slate-300"/></button></div>
+            <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-600" /><div className="mb-4 flex items-center justify-between"><h3 className="font-bold text-white">All tools</h3><button onClick={()=>setMoreOpen(false)} aria-label="Close"><X className="h-5 w-5 text-slate-300"/></button></div>
             <a href="/offplan" className="mb-3 flex items-center justify-between rounded-2xl border border-emerald-500/40 bg-emerald-950/40 p-4">
               <span><span className="block text-sm font-bold text-white">UAE Off-Plan Portal</span>
               <span className="block text-xs text-slate-400">Public client page — share /offplan, enquiries land in Pipeline</span></span>
@@ -331,11 +331,11 @@ function BrokerApp() {
       <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-[#0B1220]/95 backdrop-blur-xl md:hidden" style={{paddingBottom:'env(safe-area-inset-bottom)'}}>
         <div className="grid grid-cols-5">
           {[{tab:'home',label:'Home',icon:Home},{tab:'pipeline',label:'Pipeline',icon:Users},{tab:'buyer',label:'Qualify',icon:UserCheck},{tab:'portfolio',label:'Listings',icon:Building2}].map(({tab,label,icon:Icon})=>(
-            <button key={tab} onClick={()=>setActiveTab(tab)} className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${activeTab===tab?'text-[#E8C97E]':'text-slate-400'}`}>
-              <Icon className="h-5 w-5"/>{label}
+            <button key={tab} onClick={()=>setActiveTab(tab)} className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${activeTab===tab?'text-[#E8C97E]':'text-slate-400'}`}>
+              <span className={`flex h-7 w-12 items-center justify-center rounded-full ${activeTab===tab?'bg-amber-950':''}`}><Icon className="h-5 w-5"/></span>{label}
             </button>))}
-          <button onClick={()=>setMoreOpen(true)} className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${moreOpen?'text-[#E8C97E]':'text-slate-400'}`}>
-            <LayoutGrid className="h-5 w-5"/>More
+          <button onClick={()=>setMoreOpen(true)} className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${moreOpen?'text-[#E8C97E]':'text-slate-400'}`}>
+            <span className={`flex h-7 w-12 items-center justify-center rounded-full ${moreOpen?'bg-amber-950':''}`}><LayoutGrid className="h-5 w-5"/></span>More
           </button>
         </div>
       </nav>
