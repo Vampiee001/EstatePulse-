@@ -37,7 +37,7 @@ export const NAV = [
   { tab: 'settings', label: 'Settings', icon: Settings },
 ];
 
-export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab, inventoryCount, alertCount, email, planLabel, onLogout, onUpgrade, onBilling, notifyCount = 0, onSearch, theme = 'dark', onTheme }) => {
+export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab, inventoryCount, alertCount, email, planLabel, onLogout, onUpgrade, onBilling, notifyCount = 0, onSearch, theme = 'light', onTheme }) => {
   const [q, setQ] = useState('');
   const [addOpen, setAddOpen] = useState(false);
   const [arabic, setArabic] = useState(false);

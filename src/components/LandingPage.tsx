@@ -185,7 +185,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
   };
 
   return (
-    <div className="min-h-screen bg-[#04101f] text-slate-100 font-sans">
+    <div className="ep-light min-h-screen bg-[#04101f] text-slate-100 font-sans">
       <header className="border-b border-amber-500/20 sticky top-0 z-40 bg-[#04101f]/90 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -209,7 +209,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
         </div>
       </header>
 
-      <div className="relative overflow-hidden">
+      <div className="ep-hero relative overflow-hidden">
         <img src="/images/hero-dubai.svg" alt="Dubai skyline at dusk" className="absolute inset-0 w-full h-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#04101f]/70 via-[#04101f]/55 to-[#04101f]" />
         <div className="absolute inset-0 bg-gradient-to-r from-[#04101f]/85 via-transparent to-transparent" />

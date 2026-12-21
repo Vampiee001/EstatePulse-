@@ -501,9 +501,9 @@ export const SettingsSection: React.FC<{ email?: string; name?: string | null; o
     {tab === 'look' && <div className={cardCls}>
       <h3 className="font-bold text-white">Look</h3>
       <div className="flex gap-2">
-        <button className={prefs.theme !== 'light' ? btnCls : ghostCls} onClick={() => { savePrefs({ theme: 'dark' }); onTheme?.('dark'); }}>
+        <button className={prefs.theme === 'dark' ? btnCls : ghostCls} onClick={() => { savePrefs({ theme: 'dark' }); onTheme?.('dark'); }}>
           <span className="flex items-center gap-1.5"><Moon className="w-4 h-4" /> Dark</span></button>
-        <button className={prefs.theme === 'light' ? btnCls : ghostCls} onClick={() => { savePrefs({ theme: 'light' }); onTheme?.('light'); }}>
+        <button className={prefs.theme !== 'dark' ? btnCls : ghostCls} onClick={() => { savePrefs({ theme: 'light' }); onTheme?.('light'); }}>
           <span className="flex items-center gap-1.5"><Sun className="w-4 h-4" /> Light</span></button>
         <button className={ghostCls} onClick={() => savePrefs({ language: prefs.language === 'ar' ? 'en' : 'ar' })}>
           {prefs.language === 'ar' ? 'English' : 'عربي (soon)'}</button>

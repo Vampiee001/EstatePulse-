@@ -2,9 +2,9 @@
 
 @theme {
   --font-sans: ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  /* Premium navy / warm gold / teal system (recolors slate+amber utilities app-wide) */
+  /* Dark theme palette: premium navy / warm gold / teal (recolors slate+amber utilities app-wide) */
   --color-slate-950:#0B1220; --color-slate-900:#111B2E; --color-slate-850:#162238;
-  --color-slate-800:#22304D; --color-slate-700:#33415E; --color-slate-600:#4B5A75;
+  --color-slate-800:#22304D; --color-slate-750:#2A3854; --color-slate-700:#33415E; --color-slate-600:#4B5A75;
   --color-slate-500:#7C8AA5; --color-slate-400:#A8B4C8; --color-slate-300:#CBD5E6;
   --color-slate-200:#E2E8F5; --color-slate-100:#F1F5FB;
   --color-amber-200:#F0DCA8; --color-amber-300:#E8C97E; --color-amber-400:#DDB45F;
@@ -18,7 +18,7 @@ html {
 }
 
 body {
-  background-color: #0B1220; color:#F1F5FB;
+  background-color: #F4F7F5; color:#14261F;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -30,26 +30,120 @@ body {
 }
 
 ::selection {
-  background: rgba(245, 200, 107, 0.35);
-  color: #fff;
+  background: rgba(11, 138, 95, 0.25);
 }
 
 img {
   user-select: none;
 }
 
-/* Softer premium surfaces */
+/* Softer surfaces */
 main section, main .rounded-2xl { box-shadow: 0 10px 30px rgba(0,0,0,.22); }
 button { -webkit-tap-highlight-color: transparent; }
 input, select, textarea { font-size: 16px; } /* prevents iOS zoom on focus */
 @media (min-width:640px){ input,select,textarea{font-size:14px} }
 
-/* Light look (Account settings → Look / top-bar toggle) */
-.ep-light { background:#EEF2F7 !important; color:#0F172A; }
-.ep-light .bg-slate-950, .ep-light [class~="bg-[#0B1220]"] { background-color:#FFFFFF !important; }
-.ep-light .bg-slate-900, .ep-light [class~="bg-[#111B2E]"] { background-color:#FFFFFF !important; }
-.ep-light .text-white { color:#0F172A !important; }
-.ep-light .text-slate-100, .ep-light .text-slate-200, .ep-light .text-slate-300 { color:#334155 !important; }
-.ep-light .text-slate-400, .ep-light .text-slate-500 { color:#64748B !important; }
-.ep-light .border-slate-800, .ep-light .border-slate-900 { border-color:#E2E8F0 !important; }
-.ep-light input, .ep-light select, .ep-light textarea { background:#F8FAFC !important; color:#0F172A !important; }
+/* ============================================================
+   LIGHT CLEAN PORTAL THEME (default)
+   White/off-white, dark slate text, teal/emerald primary.
+   Implemented by remapping the slate/amber CSS variables that
+   Tailwind utilities reference, so every section (CRM, publish,
+   reports, WhatsApp QR, settings) flips together. Dark theme is
+   the un-remapped palette above; toggle adds/removes .ep-light.
+   ============================================================ */
+.ep-light {
+  background:#F4F7F5; color:#14261F; color-scheme:light;
+  /* slate: dark surfaces -> light surfaces, light text -> dark text */
+  --color-slate-950:#F4F7F5; --color-slate-900:#FFFFFF; --color-slate-850:#FFFFFF;
+  --color-slate-800:#E4EDE8; --color-slate-750:#EDF3F0; --color-slate-700:#D3E0D9;
+  --color-slate-600:#8AA39A; --color-slate-500:#64796F; --color-slate-400:#54685F;
+  --color-slate-300:#385046; --color-slate-200:#22382F; --color-slate-100:#14261F;
+  /* amber (gold accent/CTA) -> teal/emerald primary */
+  --color-amber-200:#0B6B4F; --color-amber-300:#0B7A55; --color-amber-400:#0E9F6E;
+  --color-amber-500:#0B8A5F; --color-amber-600:#087A52; --color-amber-800:#0B4F38;
+  --color-amber-950:#E3F2EA;
+  /* emerald text shades darken for white backgrounds */
+  --color-emerald-300:#0B7A55; --color-emerald-400:#0E9F6E; --color-emerald-500:#0B8A5F;
+  --color-emerald-600:#087A52; --color-emerald-800:#0B4F38; --color-emerald-950:#E3F2EA;
+  /* other accent text shades darken for white backgrounds */
+  --color-rose-200:#9F2447; --color-rose-300:#BE3455; --color-rose-400:#D93A5B; --color-rose-950:#FDECEF;
+  --color-sky-300:#0369A1; --color-sky-400:#0284C7; --color-sky-950:#E0F2FE;
+  --color-indigo-300:#4338CA; --color-indigo-400:#4F46E5; --color-indigo-950:#E0E7FF;
+  --color-violet-300:#6D28D9; --color-violet-400:#7C3AED;
+  --color-orange-300:#C2410C; --color-orange-400:#EA580C;
+  --color-yellow-300:#A16207; --color-yellow-400:#CA8A04;
+}
+/* Headings were text-white on navy; on white they become dark slate.
+   Solid-colour buttons keep white text (exceptions below). */
+.ep-light .text-white { color:#14261F; }
+.ep-light .hover\:text-white:hover { color:#0B3B2E; }
+.ep-light .bg-emerald-600.text-white, .ep-light .bg-emerald-500.text-white,
+.ep-light .bg-rose-600.text-white, .ep-light .bg-rose-500.text-white,
+.ep-light .bg-indigo-600.text-white, .ep-light .bg-indigo-500.text-white,
+.ep-light .bg-amber-500.text-white, .ep-light .bg-amber-600.text-white { color:#FFFFFF; }
+/* White-alpha borders/fills become light green-grey */
+.ep-light .border-white\/10, .ep-light .border-white\/15, .ep-light .border-white\/20 { border-color:#DFE9E3; }
+.ep-light .bg-white\/5 { background-color:#F0F5F2; }
+.ep-light .hover\:bg-white\/5:hover { background-color:#EAF2ED; }
+.ep-light .ring-white\/70 { --tw-ring-color:#0B8A5F; }
+.ep-light .bg-black\/60 { background-color:rgba(255,255,255,.92); }
+/* Clean cards: subtle border + soft shadow */
+.ep-light main section, .ep-light main .rounded-2xl, .ep-light main .rounded-3xl {
+  box-shadow:0 1px 3px rgba(20,60,45,.07), 0 8px 24px rgba(20,60,45,.05);
+}
+/* Light inputs */
+.ep-light input, .ep-light select, .ep-light textarea {
+  background-color:#FFFFFF; color:#14261F; border-color:#D3E0D9;
+}
+.ep-light input::placeholder, .ep-light textarea::placeholder { color:#8AA39A; }
+.ep-light input:focus, .ep-light select:focus, .ep-light textarea:focus {
+  border-color:#0B8A5F; outline:2px solid rgba(11,138,95,.18); outline-offset:0;
+}
+/* Arbitrary navy/gold hex utilities -> light portal equivalents */
+.ep-light [class~="bg-[#111B2E]"] { background-color:#FFFFFF; }
+.ep-light [class~="bg-[#0B1220]"] { background-color:#F4F7F5; }
+.ep-light [class~="bg-[#0B1220]/95"] { background-color:rgba(255,255,255,.97); }
+.ep-light [class~="bg-[#0B1220]/92"] { background-color:rgba(255,255,255,.94); }
+.ep-light [class~="bg-[#04101f]"] { background-color:#F4F7F5; }
+.ep-light [class~="bg-[#04101f]/90"] { background-color:rgba(255,255,255,.94); }
+.ep-light [class~="bg-[#07182e]/90"] { background-color:#FFFFFF; }
+.ep-light [class~="bg-[#0b141a]"] { background-color:#E9F5EE; }
+.ep-light [class~="bg-[#005c4b]"] { color:#FFFFFF; }
+.ep-light [class~="bg-[#C99B3F]"] { background-color:#0B8A5F; }
+.ep-light [class~="text-[#E8C97E]"] { color:#0B8A5F; }
+.ep-light [class~="text-[#C99B3F]"] { color:#0B8A5F; }
+.ep-light [class~="text-[#0B1220]"] { color:#FFFFFF; }
+.ep-light [class~="border-[#C99B3F]"] { border-color:#0B8A5F; }
+.ep-light [class~="hover:border-[#C99B3F]/50"]:hover { border-color:rgba(11,138,95,.5); }
+.ep-light [class~="from-[#E8C97E]"] { --tw-gradient-from:#12B981; }
+.ep-light [class~="to-[#B3862F]"] { --tw-gradient-to:#087A52; }
+.ep-light [class~="to-[#07182e]"] { --tw-gradient-to:#EFF6F2; }
+.ep-light [class~="from-[#0d2547]"] { --tw-gradient-from:#E3F2EA; }
+/* Pipeline stage cards: soft pastel with dark text */
+.ep-light .bg-sky-600 { background-color:#E0F2FE; color:#075985; }
+.ep-light .bg-blue-600 { background-color:#DBEAFE; color:#1E40AF; }
+.ep-light .bg-yellow-600 { background-color:#FEF3C7; color:#92400E; }
+.ep-light .bg-violet-600 { background-color:#EDE9FE; color:#5B21B6; }
+.ep-light .bg-orange-600 { background-color:#FFEDD5; color:#9A3412; }
+.ep-light .bg-slate-600 { background-color:#E8EEEB; color:#3D554D; }
+/* Landing hero stays premium dark photo: restore dark palette inside it */
+.ep-light .ep-hero {
+  --color-slate-950:#0B1220; --color-slate-900:#111B2E; --color-slate-850:#162238;
+  --color-slate-800:#22304D; --color-slate-750:#2A3854; --color-slate-700:#33415E;
+  --color-slate-600:#4B5A75; --color-slate-500:#7C8AA5; --color-slate-400:#A8B4C8;
+  --color-slate-300:#CBD5E6; --color-slate-200:#E2E8F5; --color-slate-100:#F1F5FB;
+  --color-amber-200:#F0DCA8; --color-amber-300:#E8C97E; --color-amber-400:#DDB45F;
+  --color-amber-500:#C99B3F; --color-amber-600:#B3862F; --color-amber-800:#5C4718;
+  --color-amber-950:#2A2110;
+  --color-emerald-300:#5EEAD4; --color-emerald-400:#2DD4BF; --color-emerald-500:#14B8A6;
+  --color-emerald-600:#0D9488; --color-emerald-950:#0A2E2A;
+  --color-rose-300:#FDA4AF; --color-rose-400:#FB7185;
+  color:#F1F5FB; color-scheme:dark;
+}
+.ep-light .ep-hero .text-white { color:#FFFFFF; }
+.ep-light .ep-hero .hover\:text-white:hover { color:#FFFFFF; }
+.ep-light .ep-hero .border-white\/15 { border-color:rgba(255,255,255,.15); }
+.ep-light .ep-hero .bg-white\/5 { background-color:rgba(255,255,255,.05); }
+.ep-light .ep-hero [class~="bg-[#07182e]/90"] { background-color:rgba(7,24,46,.9); }
+.ep-light .ep-hero input { background-color:#0B1220; color:#FFFFFF; border-color:#22304D; }
+.ep-light .ep-hero input::placeholder { color:#7C8AA5; }

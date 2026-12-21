@@ -56,11 +56,14 @@ export default function App() {
 
   const [moreOpen, setMoreOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [theme, setTheme] = useState(() => localStorage.getItem('estatepulse_theme') || 'dark');
+  // Light clean portal style is the default; dark stays available via toggle.
+  // v2 key so the new default applies once even if dark was stored before.
+  const [theme, setTheme] = useState(() => localStorage.getItem('estatepulse_theme_v2') || 'light');
   const [summary, setSummary] = useState<any>({});
-  const applyTheme = (t: string) => { setTheme(t); localStorage.setItem('estatepulse_theme', t); };
+  const applyTheme = (t: string) => { setTheme(t); localStorage.setItem('estatepulse_theme_v2', t); };
+  useEffect(()=>{ document.body.style.backgroundColor = theme==='light' ? '#F4F7F5' : '#0B1220'; },[theme]);
   useEffect(()=>{ if(!account) return;
-    fetch('/api/workspace/prefs').then(r=>r.json()).then(d=>{ if(d.prefs?.theme) applyTheme(d.prefs.theme); }).catch(()=>{});
+    fetch('/api/workspace/prefs').then(r=>r.json()).then(d=>{ if(d.prefs?.theme && localStorage.getItem('estatepulse_theme_v2')) applyTheme(d.prefs.theme); }).catch(()=>{});
     fetch('/api/workspace/summary').then(r=>r.json()).then(setSummary).catch(()=>{});
   },[account,activeTab]);
   const [leadStats, setLeadStats] = useState<{total:number;hot:number;fresh:number;unread:number;overdue:number}>({total:0,hot:0,fresh:0,unread:0,overdue:0});
@@ -126,7 +129,7 @@ export default function App() {
   };
 
   if (!authChecked) {
-    return <div className="min-h-screen bg-slate-950" />;
+    return <div className={`min-h-screen ${theme==='light' ? 'bg-[#F4F7F5]' : 'bg-slate-950'}`} />;
   }
 
   if (!account) {
