@@ -68,12 +68,41 @@ const FEATURES = [
   },
 ];
 
+// Real photos via Unsplash CDN (license-safe, stable photo IDs).
+// Each keeps its local SVG artwork underneath as a load-failure fallback.
+const HERO_PHOTO =
+  'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=1600&q=80';
+
 const SHOWCASE = [
-  { img: '/images/feature-listing.svg', tag: 'Listings', title: 'Listing packs that look premium', text: 'All channels, one brief.' },
-  { img: '/images/feature-leads.svg', tag: 'Leads & CRM', title: 'Reply first, qualify fast', text: 'Qualify fast. Pipeline New → Closed.' },
-  { img: '/images/feature-offplan.svg', tag: 'Off-plan', title: 'Off-plan books, handled compliantly', text: 'Notices + developer-ready submissions.' },
-  { img: '/images/feature-golden-visa.svg', tag: 'Golden Visa', title: 'AED 2M+ Golden Visa angles', text: 'Pitch property + 10-year residency.' },
+  {
+    img: 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=1600&q=80',
+    fallback: '/images/feature-listing.svg',
+    alt: 'Luxury villa with pool',
+    tag: 'Listings', title: 'Listing packs that look premium', text: 'All channels, one brief.',
+  },
+  {
+    img: 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=1600&q=80',
+    fallback: '/images/feature-leads.svg',
+    alt: 'House keys ready for a buyer',
+    tag: 'Leads & CRM', title: 'Reply first, qualify fast', text: 'Qualify fast. Pipeline New → Closed.',
+  },
+  {
+    img: 'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=1600&q=80',
+    fallback: '/images/feature-offplan.svg',
+    alt: 'Off-plan construction site',
+    tag: 'Off-plan', title: 'Off-plan books, handled compliantly', text: 'Notices + developer-ready submissions.',
+  },
+  {
+    img: 'https://images.unsplash.com/photo-1518684079-3c830dcef090?auto=format&fit=crop&w=1600&q=80',
+    fallback: '/images/feature-golden-visa.svg',
+    alt: 'Burj Al Arab and the Dubai coast from above',
+    tag: 'Golden Visa', title: 'AED 2M+ Golden Visa angles', text: 'Pitch property + 10-year residency.',
+  },
 ];
+
+const hideOnError = (e: React.SyntheticEvent<HTMLImageElement>) => {
+  e.currentTarget.style.display = 'none';
+};
 
 const STATS = [
   { value: 'AED 99', label: 'Starter / month' },
@@ -209,10 +238,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
         </div>
       </header>
 
-      <div className="ep-hero relative overflow-hidden">
-        <img src="/images/hero-dubai.svg" alt="Dubai skyline at dusk" className="absolute inset-0 w-full h-full object-cover" />
+      <div className="ep-hero relative overflow-hidden bg-[#04101f]">
+        {/* Fallback artwork, revealed if the photo fails to load */}
+        <img src="/images/hero-dubai.svg" alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover" />
+        <img
+          src={HERO_PHOTO}
+          alt="Dubai skyline and Burj Khalifa at sunset"
+          loading="eager"
+          fetchPriority="high"
+          onError={hideOnError}
+          className="absolute inset-0 w-full h-full object-cover"
+        />
         <div className="absolute inset-0 bg-gradient-to-b from-[#04101f]/70 via-[#04101f]/55 to-[#04101f]" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#04101f]/85 via-transparent to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#04101f]/85 via-[#04101f]/35 to-transparent" />
       <main className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {billingNotice && (
           <div className="mt-6 rounded-xl border border-amber-500/50 bg-amber-950/40 text-amber-200 text-sm px-4 py-3">
@@ -378,8 +416,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-10">
             {SHOWCASE.map((c) => (
               <article key={c.title} className="group rounded-3xl overflow-hidden border border-slate-800 bg-slate-900 shadow-xl shadow-black/40 hover:border-amber-500/50 transition">
-                <div className="relative h-44 overflow-hidden">
-                  <img src={c.img} alt={c.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+                <div className="relative h-44 overflow-hidden bg-slate-800">
+                  <img src={c.fallback} alt="" aria-hidden="true" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+                  <img
+                    src={c.img}
+                    alt={c.alt}
+                    loading="lazy"
+                    onError={hideOnError}
+                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/10 pointer-events-none" />
                   <span className="absolute top-3 left-3 text-[10px] font-bold uppercase tracking-wider bg-black/60 backdrop-blur text-amber-300 border border-amber-500/40 rounded-full px-2.5 py-1">{c.tag}</span>
                 </div>
                 <div className="p-5">
@@ -458,7 +504,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
       <footer className="border-t border-slate-900 py-6 text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between gap-3">
           <span>EstatePulse UAE — Mark Stephen, Master Dubai Realtor (broker).</span>
-          <span>Verify permits and prices before sending.</span>
+          <span>
+            Verify permits and prices before sending. Photos:{' '}
+            <a href="https://unsplash.com" target="_blank" rel="noreferrer" className="underline hover:text-amber-400">Unsplash</a>
+          </span>
         </div>
       </footer>
     </div>
