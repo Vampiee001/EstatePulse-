@@ -105,10 +105,10 @@ const hideOnError = (e: React.SyntheticEvent<HTMLImageElement>) => {
 };
 
 const STATS = [
-  { value: 'AED 99', label: 'Starter / month' },
-  { value: '9 tools', label: 'In one broker copilot' },
-  { value: 'DLD · RERA', label: 'UAE rules baked in' },
-  { value: '24/7', label: 'On your phone, installable' },
+  { value: '32', label: 'Projects with inventory' },
+  { value: 'AED 510K+', label: 'Indicative entry prices' },
+  { value: 'AED 2M+', label: 'Golden Visa options' },
+  { value: '1-to-1', label: 'Personal broker guidance' },
 ];
 
 const PLANS = [
@@ -225,7 +225,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
           </div>
           <div className="flex items-center gap-2 text-sm sm:gap-3">
             <a href="/offplan" className="inline-flex min-h-11 items-center font-semibold text-emerald-300 hover:text-emerald-200">UAE Off-Plan</a>
-            <a href="#pricing" className="hidden min-h-11 items-center text-slate-300 hover:text-white min-[430px]:inline-flex">Pricing</a>
+            <a href="/book/mark" className="hidden min-h-11 items-center text-slate-300 hover:text-white min-[430px]:inline-flex">Book a meeting</a>
             <button
               onClick={() => {
                 switchMode('login');
@@ -263,19 +263,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
         <section className="py-9 sm:py-24 grid lg:grid-cols-2 gap-8 sm:gap-10 items-start">
           <div className="space-y-5">
             <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-amber-400 border border-amber-500/40 bg-amber-500/10 rounded px-2 py-1">
-              For UAE property brokers
+              UAE off-plan · Mark Stephen, Master Dubai Realtor
             </span>
             <h1 className="font-display text-[38px] sm:text-6xl font-black tracking-tight text-white leading-[1.08] drop-shadow-lg">
-              List faster. Reply first. <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-amber-600">Close more deals.</span>
+              Find your UAE off-plan home. <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-amber-600">Book with confidence.</span>
             </h1>
             <p className="text-slate-200 text-base sm:text-lg leading-relaxed max-w-xl">
-              AI copilot for UAE brokers: listings, lead replies, qualification and notices — DLD, RERA and Golden Visa built in.
+              Compare projects still having inventory across Dubai, Abu Dhabi, Sharjah and Ras Al Khaimah — payment plans, handover and Golden Visa options explained personally.
             </p>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <a href="/offplan" className="inline-flex min-h-12 items-center justify-center rounded-full bg-emerald-600 px-6 font-bold text-white hover:bg-emerald-500">View projects with inventory</a>
+              <a href="https://wa.me/971585538382?text=Hi%20Mark%2C%20I%20want%20UAE%20off-plan%20options" target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center justify-center rounded-full border border-white/40 bg-white/10 px-6 font-bold text-white hover:bg-white/20">WhatsApp Mark</a>
+            </div>
             <ul className="space-y-2 text-sm text-slate-300">
               {[
-                'One closed deal pays for years of EstatePulse',
-                'Cancel anytime from your billing portal',
-                'Works on your phone — installable as an app',
+                'Live availability confirmed before booking',
+                'No obligation — shortlist first, decide later',
+                'Meeting, site visit or Zoom at your pace',
               ].map((line) => (
                 <li key={line} className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-400" /> {line}
@@ -454,9 +458,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
 
         {/* Pricing */}
         <section id="pricing" className="scroll-mt-20 py-10 sm:py-14">
-          <h2 className="font-display text-3xl sm:text-4xl font-black text-white text-center">Simple pricing, in dirhams</h2>
+          <h2 className="font-display text-3xl sm:text-4xl font-black text-white text-center">Broker plans — coming soon</h2>
           <p className="text-slate-400 text-center mt-2 text-sm">
-            Less than one boosted Marketplace listing. Cancel anytime.
+            EstatePulse is currently Mark&apos;s own broker system. Other-broker subscriptions are not open yet.
           </p>
           <div className="grid md:grid-cols-2 gap-5 max-w-3xl mx-auto mt-8">
             {PLANS.map((plan) => (
@@ -494,7 +498,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
                       : 'bg-slate-800 hover:bg-slate-700 text-white'
                   }`}
                 >
-                  Subscribe to {plan.name}
+                  Join the waitlist
                 </button>
               </div>
             ))}
@@ -504,9 +508,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
 
       <footer className="border-t border-slate-900 py-6 text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between gap-3">
-          <span>EstatePulse UAE — Mark Stephen, Master Dubai Realtor (broker).</span>
+          <span>EstatePulse UAE — Mark Stephen, Master Dubai Realtor (broker). <a href="/agent/mark" className="underline hover:text-amber-400">About Mark</a> · <a href="/book/mark" className="underline hover:text-amber-400">Book a meeting</a></span>
           <span>
-            Verify permits and prices before sending. Photos:{' '}
+            Prices indicative; verify live availability before booking. Photos:{' '}
             <a href="https://unsplash.com" target="_blank" rel="noreferrer" className="underline hover:text-amber-400">Unsplash</a>
           </span>
         </div>
