@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Copy, Check, Plus, Search, Trash2, Globe2, Home, MessageSquare, BarChart3, LifeBuoy,
   Settings, Target, Wallet, Trophy, Clock, Package, Pin, Download, ShieldCheck, Bell, Moon, Sun } from 'lucide-react';
+import { PasswordInput } from './PasswordInput';
 
 export async function wapi(path: string, init?: RequestInit) {
   const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...init });
@@ -370,15 +371,25 @@ export const SettingsSection: React.FC<{ email?: string; name?: string | null; o
       <div className={cardCls}>
         <h3 className="font-bold text-white">Change password</h3>
         <p className="text-xs text-slate-400">Use one you do not use anywhere else.</p>
-        <input type="password" className={inputCls} placeholder="Current password" value={pw.current} onChange={e => setPw({ ...pw, current: e.target.value })} />
-        <input type="password" className={inputCls} placeholder="New password (8+ chars, letters + number)" value={pw.next} onChange={e => setPw({ ...pw, next: e.target.value })} />
-        <input type="password" className={inputCls} placeholder="New password again" value={pw.again} onChange={e => setPw({ ...pw, again: e.target.value })} />
-        <button className={btnCls} disabled={!pw.current || pw.next !== pw.again} onClick={async () => {
+        <PasswordInput className={inputCls} placeholder="Current password" autoComplete="current-password"
+          value={pw.current} onChange={v => { setPw({ ...pw, current: v }); setError(null); }} />
+        <PasswordInput className={inputCls} placeholder="New password (8+ chars, letters + number)" autoComplete="new-password"
+          value={pw.next} onChange={v => { setPw({ ...pw, next: v }); setError(null); }} />
+        <PasswordInput placeholder="Confirm new password (type it again)" autoComplete="new-password" ariaLabel="Confirm new password"
+          className={`${inputCls} ${pw.again && pw.next !== pw.again ? '!border-rose-500' : pw.again && pw.next === pw.again ? '!border-emerald-500' : ''}`}
+          value={pw.again} onChange={v => { setPw({ ...pw, again: v }); setError(null); }} />
+        {pw.next && (pw.next.length < 8 || !/[A-Za-z]/.test(pw.next) || !/[0-9]/.test(pw.next)) &&
+          <p className="text-xs text-rose-400">New password must be 8+ characters with letters and a number.</p>}
+        {pw.next && pw.again && pw.next !== pw.again && <p className="text-xs text-rose-400" role="alert">Passwords do not match.</p>}
+        {pw.next && pw.again && pw.next === pw.again && pw.next.length >= 8 &&
+          <p className="text-xs text-emerald-400 flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Passwords match.</p>}
+        <button className={btnCls}
+          disabled={!pw.current || pw.next.length < 8 || !/[A-Za-z]/.test(pw.next) || !/[0-9]/.test(pw.next) || pw.next !== pw.again}
+          onClick={async () => {
           try { await wapi('/api/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword: pw.current, newPassword: pw.next }) });
             setPw({ current: '', next: '', again: '' }); setMsg('Password changed.'); setError(null); }
           catch (e: any) { setError(e.message); }
         }}>Save new password</button>
-        {pw.next && pw.again && pw.next !== pw.again && <p className="text-xs text-rose-400">Passwords do not match.</p>}
       </div>
       <div className={cardCls}>
         <div className="flex items-center justify-between">

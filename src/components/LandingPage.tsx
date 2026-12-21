@@ -13,6 +13,7 @@ import {
   Package,
 } from 'lucide-react';
 import { login, signup, startCheckout, type AccountUser } from '../lib/auth';
+import { PasswordInput } from './PasswordInput';
 
 interface LandingPageProps {
   onAuthenticated: (user: AccountUser) => void;
@@ -120,20 +121,49 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [pendingPlan, setPendingPlan] = useState<'starter' | 'pro' | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const passwordTooShort = password.length > 0 && password.length < 8;
+  const passwordsMismatch =
+    mode === 'signup' && confirmPassword.length > 0 && confirmPassword !== password;
+  const passwordsMatch =
+    mode === 'signup' && confirmPassword.length > 0 && confirmPassword === password && password.length >= 8;
+  const canSubmit =
+    !busy &&
+    email.trim().length > 0 &&
+    password.length >= 8 &&
+    (mode === 'login' || confirmPassword === password);
+
+  const switchMode = (m: 'signup' | 'login') => {
+    setMode(m);
+    setError(null);
+    setNotice(null);
+    setConfirmPassword('');
+  };
 
   const choosePlan = (plan: 'starter' | 'pro') => {
     setPendingPlan(plan);
-    setMode('signup');
+    switchMode('signup');
     document.getElementById('auth-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true);
     setError(null);
+    setNotice(null);
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters.');
+      return;
+    }
+    if (mode === 'signup' && confirmPassword !== password) {
+      setError('Passwords do not match. Please re-enter the same password in both fields.');
+      return;
+    }
+    setBusy(true);
     try {
       const user =
         mode === 'signup' ? await signup(email, password, name || undefined) : await login(email, password);
@@ -168,7 +198,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
             <a href="#pricing" className="text-slate-300 hover:text-white">Pricing</a>
             <button
               onClick={() => {
-                setMode('login');
+                switchMode('login');
                 document.getElementById('auth-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
               }}
               className="px-3 py-1.5 rounded-lg border border-slate-700 text-slate-200 hover:border-amber-500"
@@ -228,7 +258,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
               {(['signup', 'login'] as const).map((m) => (
                 <button
                   key={m}
-                  onClick={() => setMode(m)}
+                  onClick={() => switchMode(m)}
                   className={`flex-1 py-2 rounded-md font-semibold ${
                     mode === m ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
                   }`}
@@ -249,30 +279,78 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Your name (e.g. Mark Stephen)"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-amber-500 outline-none"
+                  autoComplete="name"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-base sm:text-sm text-white placeholder:text-slate-500 focus:border-amber-500 outline-none"
                 />
               )}
               <input
                 type="email"
                 required
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => { setEmail(e.target.value); setError(null); }}
                 placeholder="Work email"
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-amber-500 outline-none"
+                autoComplete="email"
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-base sm:text-sm text-white placeholder:text-slate-500 focus:border-amber-500 outline-none"
               />
-              <input
-                type="password"
+              <PasswordInput
                 required
                 minLength={8}
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(v) => { setPassword(v); setError(null); }}
                 placeholder="Password (8+ characters)"
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-amber-500 outline-none"
+                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-base sm:text-sm text-white placeholder:text-slate-500 focus:border-amber-500 outline-none"
               />
-              {error && <p className="text-sm text-rose-400">{error}</p>}
+              {passwordTooShort && (
+                <p className="text-xs text-rose-400">Password must be at least 8 characters.</p>
+              )}
+              {mode === 'signup' && (
+                <>
+                  <PasswordInput
+                    required
+                    minLength={8}
+                    value={confirmPassword}
+                    onChange={(v) => { setConfirmPassword(v); setError(null); }}
+                    placeholder="Confirm password (type it again)"
+                    autoComplete="new-password"
+                    ariaLabel="Confirm password"
+                    className={`w-full bg-slate-950 border rounded-lg px-3 py-2.5 text-base sm:text-sm text-white placeholder:text-slate-500 outline-none ${
+                      passwordsMismatch
+                        ? 'border-rose-500 focus:border-rose-400'
+                        : passwordsMatch
+                          ? 'border-emerald-500 focus:border-emerald-400'
+                          : 'border-slate-800 focus:border-amber-500'
+                    }`}
+                  />
+                  {passwordsMismatch && (
+                    <p className="text-xs text-rose-400" role="alert">Passwords do not match.</p>
+                  )}
+                  {passwordsMatch && (
+                    <p className="text-xs text-emerald-400 flex items-center gap-1">
+                      <Check className="w-3.5 h-3.5" /> Passwords match.
+                    </p>
+                  )}
+                </>
+              )}
+              {mode === 'login' && (
+                <div className="text-right">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError(null);
+                      setNotice('Password reset by email is not live yet. If you are still logged in on another device, change it in Account settings → Security. Otherwise contact support.');
+                    }}
+                    className="text-xs font-semibold text-amber-300 hover:text-amber-200"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+              )}
+              {notice && <p className="text-xs text-amber-200">{notice}</p>}
+              {error && <p className="text-sm text-rose-400" role="alert">{error}</p>}
               <button
                 type="submit"
-                disabled={busy}
+                disabled={!canSubmit}
                 className="w-full bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-950 font-bold rounded-lg py-2.5 text-sm flex items-center justify-center gap-2"
               >
                 {busy && <Loader2 className="w-4 h-4 animate-spin" />}
