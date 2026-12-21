@@ -9,3 +9,7 @@ coverage/
 
 # Local user store (contains password hashes)
 data/
+
+# WhatsApp linked-device auth state + conversations (secrets, per user)
+whatsapp/
+**/whatsapp/

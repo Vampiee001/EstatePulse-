@@ -133,3 +133,13 @@ Boost → generate → qualify (Hot/Warm/Cold score with known/missing) →
 auto-reply template (copy only, never auto-sent) → submit qualified leads
 to developer with a WhatsApp-ready summary naming the submitting broker
 (Mark Stephen, Master Dubai Realtor). See INTEGRATION.md.
+
+
+## WhatsApp QR connect (unofficial)
+WhatsApp tab → Connect shows a QR code; scan with WhatsApp Business →
+Settings → Linked devices → Link a device. Sessions (Baileys, no Chromium)
+persist per user under `DATA_DIR/whatsapp/<userId>/` on the Render disk and
+reconnect on restart. This is an unofficial WhatsApp Web connection —
+WhatsApp may restrict numbers sending bulk/automated messages, so sends are
+manual-only and rate-limited (1/3s, 30/hour); the welcome auto-reply is off
+by default. Optional env: `WHATSAPP_MAX_SESSIONS` (default 5).

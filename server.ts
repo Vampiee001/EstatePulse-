@@ -13,6 +13,7 @@ import {
 } from './server/accounts';
 import { registerCrmRoutes } from './server/crm';
 import { registerWorkspaceRoutes } from './server/workspace';
+import { registerWhatsAppRoutes, initWhatsApp } from './server/whatsapp';
 
 dotenv.config();
 
@@ -33,6 +34,9 @@ registerAuthedRoutes(app);
 // Lead pipeline + inventory import/matching (/api/leads, /api/inventory)
 registerCrmRoutes(app);
 registerWorkspaceRoutes(app);
+// WhatsApp QR linked-device connect (/api/whatsapp/*, lazy Baileys sessions)
+registerWhatsAppRoutes(app);
+initWhatsApp();
 
 // Initialize Google GenAI
 const ai = new GoogleGenAI({

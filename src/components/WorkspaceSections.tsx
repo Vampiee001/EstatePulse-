@@ -116,46 +116,146 @@ export const PublishSection: React.FC = () => {
   </div>;
 };
 
-/* ---------------- WhatsApp connect ---------------- */
+/* ---------------- WhatsApp connect (QR linked device) ---------------- */
 export const WhatsAppConnectSection: React.FC = () => {
-  const [prefs, setPrefs] = useState<any>({});
+  const [st, setSt] = useState<any>(null);
+  const [convs, setConvs] = useState<any[]>([]);
+  const [sel, setSel] = useState<string>('');
+  const [phone, setPhone] = useState('');
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  useEffect(() => { wapi('/api/workspace/prefs').then(d => setPrefs(d.prefs)).catch(() => {}); }, []);
-  const save = async (patchObj: any) => {
-    const d = await wapi('/api/workspace/prefs', { method: 'PUT', body: JSON.stringify(patchObj) });
-    setPrefs(d.prefs); setMsg('Saved.'); setTimeout(() => setMsg(null), 2500);
+  const [err, setErr] = useState<string | null>(null);
+  const [tpl, setTpl] = useState('');
+
+  const loadStatus = useCallback(async () => {
+    try { const d = await wapi('/api/whatsapp/status'); setSt(d); if (!tpl) setTpl(d.settings?.autoReplyTemplate || ''); }
+    catch (e: any) { setErr(e.message); }
+  }, [tpl]);
+  const loadConvs = useCallback(async () => {
+    try { const d = await wapi('/api/whatsapp/conversations'); setConvs(d.conversations || []); } catch { /* not fatal */ }
+  }, []);
+  useEffect(() => { loadStatus(); loadConvs(); }, []); // eslint-disable-line
+  // Poll while QR/connecting (QR rotates) and refresh chats when connected.
+  useEffect(() => {
+    if (!st || (st.status !== 'qr' && st.status !== 'connecting' && !st.connected)) return;
+    const t = setInterval(() => { loadStatus(); if (st.connected) loadConvs(); }, 3000);
+    return () => clearInterval(t);
+  }, [st?.status, st?.connected]); // eslint-disable-line
+
+  const act = async (path: string) => {
+    setBusy(true); setErr(null);
+    try { const d = await wapi(path, { method: 'POST', body: '{}' }); setSt(d); }
+    catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   };
-  const link = waLink(prefs.whatsappNumber, 'Hi, this is Mark, Master Dubai Realtor.');
+  const send = async () => {
+    const to = (sel || phone).replace(/[^0-9]/g, '');
+    if (!to || !text.trim()) return;
+    setBusy(true); setErr(null);
+    try {
+      await wapi('/api/whatsapp/send', { method: 'POST', body: JSON.stringify({ phone: to, text: text.trim() }) });
+      setText(''); setSel(to); setMsg('Sent from your WhatsApp.'); setTimeout(() => setMsg(null), 3000);
+      loadConvs();
+    } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const saveSettings = async (patchObj: any) => {
+    try { const d = await wapi('/api/whatsapp/settings', { method: 'PUT', body: JSON.stringify(patchObj) });
+      setSt((p: any) => ({ ...p, settings: d.settings })); setMsg('Saved.'); setTimeout(() => setMsg(null), 2500);
+    } catch (e: any) { setErr(e.message); }
+  };
+  const active = convs.find(c => c.phone === sel);
+  const connected = !!st?.connected;
+
   return <div className="space-y-5">
-    <div className={cardCls}>
-      <div className="flex items-center justify-between">
-        <h3 className="font-bold text-white flex items-center gap-2"><MessageSquare className="w-4 h-4 text-emerald-400" /> My WhatsApp</h3>
-        <span className={`text-xs font-bold ${prefs.whatsappConnected ? 'text-emerald-300' : 'text-slate-400'}`}>
-          {prefs.whatsappConnected ? '● Marked connected' : '○ Not connected'}</span>
-      </div>
-      <p className="text-xs text-slate-400">EstatePulse opens WhatsApp chats from your number with wa.me links. It does not read or auto-send your WhatsApp — that needs the official WhatsApp Business API.</p>
-      <div className="grid sm:grid-cols-2 gap-3">
-        <input className={inputCls} placeholder="Your WhatsApp number (+971…)" value={prefs.whatsappNumber || ''}
-          onChange={e => setPrefs({ ...prefs, whatsappNumber: e.target.value })} />
-        <div className="flex gap-2">
-          <button className={btnCls} onClick={() => save({ whatsappNumber: prefs.whatsappNumber || '' })}>Save number</button>
-          {link && <a className={`${ghostCls} inline-flex items-center`} href={link} target="_blank" rel="noreferrer">Test chat</a>}
-        </div>
-      </div>
-      <label className="flex items-center gap-2 text-sm text-slate-300">
-        <input type="checkbox" checked={!!prefs.whatsappConnected} onChange={e => save({ whatsappConnected: e.target.checked })} />
-        I linked this number (WhatsApp → Settings → Linked devices)
-      </label>
-      {msg && <p className="text-sm text-emerald-400">{msg}</p>}
+    <div className={`${cardCls} border-amber-500/40`}>
+      <p className="text-sm text-amber-200"><strong>Unofficial connection — read first.</strong> This links EstatePulse as a WhatsApp Web device.
+      WhatsApp can restrict numbers that send bulk or automated messages. Use it for normal 1-to-1 chats only:
+      manual sends, no broadcasts. EstatePulse rate-limits sends to protect your number.</p>
     </div>
+
     <div className={cardCls}>
-      <h3 className="font-bold text-white">How linking works</h3>
-      <ol className="text-sm text-slate-300 space-y-2 list-decimal pl-5">
-        <li>Save your number above.</li>
-        <li>On your phone: WhatsApp Business → Settings → Linked devices → Link a device (for WhatsApp Web/CRM tools that show a QR).</li>
-        <li>Every lead card gets a WhatsApp button — tap it, chat opens from your number with a ready message.</li>
-        <li>Replies stay in your WhatsApp. Mark the lead stage in Pipeline after you chat.</li>
-      </ol>
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <h3 className="font-bold text-white flex items-center gap-2"><MessageSquare className="w-4 h-4 text-emerald-400" /> My WhatsApp</h3>
+        <span className={`text-xs font-bold ${connected ? 'text-emerald-300' : 'text-slate-400'}`}>
+          {connected ? `● Connected${st.phone ? ` · +${st.phone}` : ''}${st.name ? ` (${st.name})` : ''}`
+            : st?.status === 'qr' ? '◐ Scan the QR code'
+            : st?.status === 'connecting' ? '◐ Connecting…' : '○ Not connected'}</span>
+      </div>
+      {st?.lastError && <p className="text-sm text-rose-400">{st.lastError}</p>}
+      {err && <p className="text-sm text-rose-400">{err}</p>}
+      {msg && <p className="text-sm text-emerald-400">{msg}</p>}
+
+      {!connected && st?.status !== 'qr' && (
+        <button className={btnCls} disabled={busy} onClick={() => act('/api/whatsapp/connect')}>
+          {busy || st?.status === 'connecting' ? 'Starting…' : 'Connect WhatsApp (show QR)'}</button>
+      )}
+      {st?.status === 'qr' && st.qr && (
+        <div className="flex flex-col sm:flex-row gap-4 items-start">
+          <img src={st.qr} alt="WhatsApp QR code" className="w-64 h-64 rounded-xl bg-white p-2" />
+          <ol className="text-sm text-slate-300 space-y-2 list-decimal pl-5">
+            <li>Open <strong>WhatsApp Business</strong> on your phone.</li>
+            <li><strong>Settings → Linked devices → Link a device.</strong></li>
+            <li>Point the camera at this QR code.</li>
+            <li>QR refreshes automatically — if it expires, a new one appears here.</li>
+          </ol>
+        </div>
+      )}
+      {connected && (
+        <div className="flex flex-wrap gap-2">
+          <button className={ghostCls} disabled={busy} onClick={() => act('/api/whatsapp/disconnect')}>Disconnect / log out device</button>
+          <button className={ghostCls} onClick={() => { loadStatus(); loadConvs(); }}>Refresh chats</button>
+        </div>
+      )}
+      <p className="text-xs text-slate-500">Keep your phone online periodically — WhatsApp logs out linked devices that stay disconnected for about 14 days.
+      You can also remove EstatePulse anytime in WhatsApp → Linked devices.</p>
+    </div>
+
+    <div className={cardCls}>
+      <h3 className="font-bold text-white">Welcome auto-reply</h3>
+      <label className="flex items-center gap-2 text-sm text-slate-300">
+        <input type="checkbox" checked={!!st?.settings?.autoReplyEnabled}
+          onChange={e => saveSettings({ autoReplyEnabled: e.target.checked })} />
+        Send acknowledgement to a new chat (once per contact per 24h) — OFF by default
+      </label>
+      <textarea className={inputCls} rows={2} value={tpl} onChange={e => setTpl(e.target.value)}
+        placeholder="Hi, thanks for your message…" />
+      <button className={ghostCls} onClick={() => saveSettings({ autoReplyTemplate: tpl })}>Save template</button>
+    </div>
+
+    <div className={cardCls}>
+      <h3 className="font-bold text-white">Conversations</h3>
+      {convs.length === 0 && <p className="text-sm text-slate-400">No chats yet. New WhatsApp messages appear here after you connect.</p>}
+      <div className="space-y-2">
+        {convs.map(c => (
+          <button key={c.phone} onClick={() => setSel(c.phone)}
+            className={`w-full text-left rounded-xl border px-3 py-2 ${sel === c.phone ? 'border-amber-500 bg-slate-950' : 'border-slate-800 bg-slate-950/60'}`}>
+            <span className="text-sm font-bold text-white">{c.leadName || c.name || `+${c.phone}`}</span>
+            {c.leadName && <span className="ml-2 text-[11px] font-bold text-emerald-300">CRM LEAD</span>}
+            <span className="block text-xs text-slate-400 truncate">
+              {c.lastMessage?.fromMe ? 'You: ' : ''}{c.lastMessage?.text}</span>
+          </button>
+        ))}
+      </div>
+      {active && (
+        <div className="space-y-2 max-h-72 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-3">
+          {active.messages.map((m: any) => (
+            <div key={m.id} className={`flex ${m.fromMe ? 'justify-end' : 'justify-start'}`}>
+              <p className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${m.fromMe ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-100'}`}>
+                {m.text}
+                <span className="block text-[10px] opacity-70 mt-1">{new Date(m.at).toLocaleString()}</span>
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="grid sm:grid-cols-3 gap-3">
+        <input className={inputCls} placeholder="Lead phone (+971…)" value={sel || phone}
+          onChange={e => { setSel(''); setPhone(e.target.value); }} />
+        <input className={`${inputCls} sm:col-span-2`} placeholder="Type a message (manual send only)…" value={text}
+          onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') send(); }} />
+      </div>
+      <button className={btnCls} disabled={busy || !connected || !text.trim() || !(sel || phone)} onClick={send}>
+        {connected ? 'Send from my WhatsApp' : 'Connect WhatsApp to send'}</button>
     </div>
   </div>;
 };
@@ -248,7 +348,7 @@ export const ReportsSection: React.FC = () => {
 /* ---------------- Support center ---------------- */
 const FAQ: [string, string][] = [
   ['Leads from Meta are not coming in', 'Check the ad is active and messages go to your Page/Instagram. EstatePulse checks Messenger, Instagram and email hourly and alerts you here in chat.'],
-  ['WhatsApp shows "disconnected"', 'Open WhatsApp Business → Settings → Linked devices. Re-link if needed. EstatePulse chat buttons still work — they open WhatsApp directly.'],
+  ['WhatsApp shows "disconnected"', 'Open EstatePulse → WhatsApp → Connect and scan the QR again (WhatsApp Business → Settings → Linked devices → Link a device). Keep your phone online periodically.'],
   ['An agent cannot see a lead', 'Leads are private per account. The agent must log in with the account the lead was saved under.'],
   ['How do I add a new user?', 'They sign up on the EstatePulse home page with their email. Billing/plan is per account.'],
   ['I forgot my password', 'Use Account settings → Security if still logged in. If locked out, contact support — password reset email is not live yet.'],
@@ -488,7 +588,7 @@ export const BusinessSection: React.FC = () => {
         <h3 className="font-bold text-white flex items-center gap-2"><Trophy className="w-4 h-4 text-amber-400" /> Leaderboard</h3>
         <p className="text-sm text-slate-400">Solo workspace for now — team leaderboard appears when agents share a workspace. Your targets above are your scoreboard.</p>
         <h3 className="font-bold text-white flex items-center gap-2 pt-2"><MessageSquare className="w-4 h-4 text-amber-400" /> Conversations</h3>
-        <p className="text-sm text-slate-400">Lead chats open in WhatsApp from Pipeline. In-app inbox needs WhatsApp Business API — placeholder.</p>
+        <p className="text-sm text-slate-400">WhatsApp chats live in the WhatsApp tab (QR linked device). Pipeline lead cards also open wa.me chats.</p>
       </div>
       <div className={cardCls}>
         <h3 className="font-bold text-white flex items-center gap-2"><Clock className="w-4 h-4 text-amber-400" /> My attendance</h3>
