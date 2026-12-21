@@ -47,6 +47,7 @@ export const PipelineSection: React.FC<{ initialQuery?: string }> = ({ initialQu
   const [matches, setMatches] = useState<Record<string, any[]>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [importText,setImportText]=useState(''); const [importName,setImportName]=useState(''); const [importPreview,setImportPreview]=useState<any>(null); const [importMsg,setImportMsg]=useState<string|null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -100,6 +101,8 @@ export const PipelineSection: React.FC<{ initialQuery?: string }> = ({ initialQu
       setReplyText((m) => ({ ...m, [`sub-${lead.id}`]: d.summary })); load();
     } catch (e: any) { setError(e.message); }
   };
+  const previewImport=async(text=importText)=>{ if(!text.trim())return; setBusy(true); try{const isJson=/^\s*[\[{]/.test(text); const d=await api('/api/leads/import',{method:'POST',body:JSON.stringify(isJson?{json:text,dryRun:true}:{csv:text,dryRun:true})}); setImportPreview(d); setImportMsg(null);}catch(e:any){setError(e.message);}finally{setBusy(false);} };
+  const confirmImport=async()=>{ setBusy(true); try{const isJson=/^\s*[\[{]/.test(importText); const d=await api('/api/leads/import',{method:'POST',body:JSON.stringify(isJson?{json:importText}:{csv:importText})}); setImportMsg(`Imported ${d.imported} leads (${d.duplicates} duplicates skipped). Pipeline total: ${d.total}.`); setImportPreview(null); setImportText(''); setImportName(''); load();}catch(e:any){setError(e.message);}finally{setBusy(false);} };
   const today = new Date().toISOString().slice(0,10);
   const isOverdue = (l: Lead) => !!l.nextFollowUp && l.nextFollowUp < today && !['closed','lost'].includes(l.status);
   const shownLeads = leads.filter(l =>
@@ -159,6 +162,20 @@ export const PipelineSection: React.FC<{ initialQuery?: string }> = ({ initialQu
       </details>
       {error && <p className="text-sm text-rose-400">{error}</p>}
 
+
+      <div className={cardCls}>
+        <h3 className="font-bold text-white flex items-center gap-2"><Upload className="w-4 h-4 text-amber-400" /> Import leads (CSV / JSON)</h3>
+        <p className="text-xs text-slate-400">Upload your leads file, preview the count, then import. Duplicates (same contact + interest) are skipped. Hot/Warm/Cold/Dropped map to priority and stage.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className={`${btnCls} cursor-pointer`}>Choose file
+            <input type="file" accept=".csv,.json,text/csv,application/json" className="hidden" onChange={async e=>{const f=e.target.files?.[0]; if(!f)return; const text=await f.text(); setImportText(text); setImportName(f.name); previewImport(text);}} />
+          </label>
+          {importName && <span className="text-xs text-slate-300">{importName}</span>}
+          {importPreview && <span className="text-xs text-emerald-300 font-semibold">Preview: {importPreview.ready} ready · {importPreview.duplicates} duplicates · {importPreview.skipped} skipped · Hot {importPreview.byPriority.hot} / Warm {importPreview.byPriority.warm} / Cold {importPreview.byPriority.cold}</span>}
+          {importPreview && <button className={btnCls} disabled={busy||!importPreview.ready} onClick={confirmImport}>Import {importPreview.ready} leads</button>}
+        </div>
+        {importMsg && <p className="text-sm text-emerald-300 font-semibold">{importMsg}</p>}
+      </div>
       <div className={cardCls}>
         <h3 className="font-bold text-white flex items-center gap-2"><Plus className="w-4 h-4 text-amber-400" /> Add lead</h3>
         <div className="grid sm:grid-cols-3 gap-3">

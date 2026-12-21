@@ -19,7 +19,7 @@ interface Lead {
   id: string; userId: string; name: string; contact?: string;
   budgetAED?: number; area?: string; beds?: number;
   status: LeadStatus; notes?: string; source?: string;
-  priority?: 'hot' | 'warm' | 'cold'; interest?: string; sourceKey?: string;
+  priority?: 'hot' | 'warm' | 'cold'; importedPriority?: 'hot' | 'warm' | 'cold'; interest?: string; sourceKey?: string;
   // Off-plan lead flow (optional, backwards compatible)
   whatsapp?: string; timeline?: string; finance?: string; buyerType?: string;
   viewingIntent?: string; submittedTo?: string; submittedProject?: string;
@@ -189,10 +189,74 @@ async function fetchCsvUrl(url: string): Promise<string> {
   } finally { clearTimeout(timer); }
 }
 
+
+const LEAD_HEADER_ALIASES: Record<string,string[]> = {
+ name:['name','lead name','full name','client','client name'],
+ contact:['contact','phone','mobile','telephone','whatsapp','phone / whatsapp','contact number'],
+ email:['email','e-mail','mail'],
+ status:['status','stage','lead status','pipeline stage'],
+ priority:['priority','temperature'],
+ interest:['interest','inquiry','enquiry','requirement','project','property','listing'],
+ notes:['notes','note','remarks','comment','description','offers','first call'],
+ source:['source','lead source','channel'],
+ budgetAED:['budget','budgetaed','budget aed','amount'],
+ area:['area','community','location'],
+ beds:['beds','bedrooms','bedroom','br'],
+ nextFollowUp:['nextfollowup','next follow up','next follow-up','follow up','follow-up','followup'],
+ tags:['tags','tag'], date:['date','created','createdat','created at'],
+};
+const normKey=(v:unknown)=>String(v??'').trim().toLowerCase().replace(/[^a-z0-9@]/g,'');
+function leadRowsFromInput(body:any): Record<string,any>[] {
+  if (Array.isArray(body?.leads)) return body.leads.slice(0,2000);
+  if (Array.isArray(body)) return body.slice(0,2000);
+  const text = typeof body?.csv==='string' ? body.csv : typeof body?.json==='string' ? body.json : '';
+  if (!text.trim()) return [];
+  if (text.trim().startsWith('[') || text.trim().startsWith('{')) {
+    const parsed=JSON.parse(text); return leadRowsFromInput(Array.isArray(parsed)?parsed:parsed);
+  }
+  const rows=parseCsv(text); if(rows.length<2) return [];
+  const headers=rows[0].map(h=>h.trim().toLowerCase());
+  return rows.slice(1,2001).map(r=>Object.fromEntries(headers.map((h,i)=>[h,r[i]??''])));
+}
+function pick(row:Record<string,any>,key:string){
+  for(const alias of LEAD_HEADER_ALIASES[key]||[key]) {
+    for(const k of Object.keys(row)) if(k.trim().toLowerCase()===alias && String(row[k]??'').trim()) return row[k];
+  }
+  return undefined;
+}
+function mapImportedLead(row:Record<string,any>,userId:string): Lead|null {
+  const name=str(pick(row,'name'),120); if(!name) return null;
+  const rawStatus=String(pick(row,'status')??'').trim().toLowerCase();
+  const rawPriority=String(pick(row,'priority')??'').trim().toLowerCase();
+  let importedPriority: Lead['importedPriority'];
+  let status: LeadStatus='new';
+  if(/drop|lost|dead/.test(rawStatus)){importedPriority='cold';status='lost';}
+  else if(/hot/.test(rawStatus)||rawPriority==='hot'){importedPriority='hot';status='contacted';}
+  else if(/warm/.test(rawStatus)||rawPriority==='warm'){importedPriority='warm';status='contacted';}
+  else if(/cold/.test(rawStatus)||rawPriority==='cold'){importedPriority='cold';status='contacted';}
+  else if((LEAD_STATUSES as string[]).includes(rawStatus.replace(' ','_'))) status=rawStatus.replace(' ','_') as LeadStatus;
+  else if(rawStatus) status='contacted';
+  const phone=str(pick(row,'contact'),120); const email=str(pick(row,'email'),160);
+  const contact=[phone,email].filter(Boolean).join(' · ')||undefined;
+  const interest=str(pick(row,'interest'),300);
+  const now=new Date().toISOString();
+  const followDays=importedPriority==='hot'?1:importedPriority==='cold'?7:3;
+  const nextFollowUp=status==='lost'?undefined:(str(pick(row,'nextFollowUp'),40)||new Date(Date.now()+followDays*86400000).toISOString().slice(0,10));
+  const notes=[str(pick(row,'notes'),1800),pick(row,'date')?`Original date: ${String(pick(row,'date')).slice(0,40)}`:undefined].filter(Boolean).join('\n')||undefined;
+  const lead:Lead={id:crypto.randomUUID(),userId,name,contact,whatsapp:phone&&/\d{7,}/.test(phone)?phone:undefined,
+    budgetAED:num(pick(row,'budgetAED')),area:str(pick(row,'area'),120),beds:parseBeds(pick(row,'beds')),
+    interest,notes,source:str(pick(row,'source'),80)||'import',status,importedPriority,
+    tags:[str(pick(row,'tags'),160),importedPriority?`imported-${importedPriority}`:undefined].filter(Boolean).join(', ')||undefined,
+    nextFollowUp,sourceKey:'import:'+crypto.createHash('sha256').update(normKey(contact||name)+'|'+normKey(interest)).digest('hex').slice(0,32),
+    createdAt:now,updatedAt:now};
+  lead.priority=importedPriority||qualifyLead(lead).priority;
+  return lead;
+}
+
 export function registerCrmRoutes(app: express.Express) {
   const r = express.Router();
   const pub = ({ userId, ...rest }: any) => rest;
-  const enrich = (l: Lead) => ({ ...pub(l), qualification: qualifyLead(l) });
+  const enrich = (l: Lead) => { const q=qualifyLead(l); return { ...pub(l), qualification: l.importedPriority ? { ...q, priority: l.importedPriority } : q }; };
   const qualFields = (b: any) => ({
     whatsapp: str(b.whatsapp, 60), timeline: str(b.timeline, 120),
     finance: str(b.finance, 60), buyerType: str(b.buyerType, 60),
@@ -207,7 +271,7 @@ export function registerCrmRoutes(app: express.Express) {
     if (q) { const s = q.toLowerCase(); leads = leads.filter((l) => [l.name, l.contact, l.area, l.notes].join(' ').toLowerCase().includes(s)); }
     if (submitted === 'true') leads = leads.filter((l) => l.submittedAt);
     if (submitted === 'false') leads = leads.filter((l) => !l.submittedAt);
-    if (priority) leads = leads.filter((l) => qualifyLead(l).priority === priority);
+    if (priority) leads = leads.filter((l) => (l.importedPriority || qualifyLead(l).priority) === priority);
     leads.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     res.json({ leads: leads.map(enrich), counts: Object.fromEntries(LEAD_STATUSES.map((s) => [s, load().leads.filter((l) => l.userId === req.user!.id && l.status === s).length])) });
   });
@@ -255,6 +319,34 @@ export function registerCrmRoutes(app: express.Express) {
     lead.updatedAt = new Date().toISOString();
     save(store);
     res.json({ lead: enrich(lead) });
+  });
+
+
+  r.post('/leads/import', requireAuth, requireSubscription(false), (req,res)=>{
+    try{
+      const raw=typeof req.body?.csv==='string'?req.body.csv:typeof req.body?.json==='string'?req.body.json:'';
+      if(raw.length>2_000_000) return res.status(400).json({error:'Import file too large (2MB limit).'});
+      const rows=leadRowsFromInput(req.body??{});
+      if(!rows.length) return res.status(400).json({error:'No lead rows found. Upload CSV or JSON with a header row (name, contact, status, interest, source).'});
+      const store=load();
+      const existing=new Set(store.leads.filter(l=>l.userId===req.user!.id).map(l=>normKey(l.contact||l.name)+'|'+normKey(l.interest)));
+      const seen=new Set<string>(); const fresh:Lead[]=[]; let duplicates=0, skipped=0;
+      const byPriority={hot:0,warm:0,cold:0,unset:0}; const byStatus:Record<string,number>={};
+      for(const row of rows){
+        const lead=mapImportedLead(row,req.user!.id);
+        if(!lead){skipped++;continue;}
+        const key=normKey(lead.contact||lead.name)+'|'+normKey(lead.interest);
+        if(existing.has(key)||seen.has(key)){duplicates++;continue;}
+        seen.add(key); fresh.push(lead);
+        if(lead.importedPriority) byPriority[lead.importedPriority]++; else byPriority.unset++;
+        byStatus[lead.status]=(byStatus[lead.status]||0)+1;
+      }
+      const preview={totalRows:rows.length,ready:fresh.length,duplicates,skipped,byPriority,byStatus,
+        sample:fresh.slice(0,5).map(l=>({name:l.name,status:l.status,priority:l.importedPriority||l.priority,source:l.source,interest:l.interest,nextFollowUp:l.nextFollowUp}))};
+      if(req.body?.dryRun) return res.json({dryRun:true,...preview});
+      store.leads.push(...fresh); save(store);
+      res.status(201).json({imported:fresh.length,...preview,total:store.leads.filter(l=>l.userId===req.user!.id).length});
+    }catch(e:any){res.status(400).json({error:e.message||'Lead import failed.'});}
   });
 
   // ---- Auto-reply template (generation only, never sends) ----
