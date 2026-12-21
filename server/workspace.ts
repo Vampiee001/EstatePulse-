@@ -141,6 +141,29 @@ export function registerWorkspaceRoutes(app: express.Express) {
   });
 
   // Public agent bio + sales offer pages (no login, read-only).
+
+  // Listing photos: auth upload, stored on persistent disk, public unguessable URL for share pages.
+  const PHOTO_DIR = path.join(DATA_DIR, 'listing-photos');
+  r.post('/listing-photos', ...auth, (req, res) => {
+    const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body?.dataUrl || ''));
+    if (!m) return res.status(400).json({ error: 'Upload a JPG, PNG or WebP photo.' });
+    const buf = Buffer.from(m[2], 'base64');
+    if (!buf.length || buf.length > 5_000_000) return res.status(400).json({ error: 'Photo must be under 5MB.' });
+    const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
+    const name = `${crypto.randomUUID()}.${ext}`;
+    fs.mkdirSync(PHOTO_DIR, { recursive: true });
+    fs.writeFileSync(path.join(PHOTO_DIR, name), buf, { mode: 0o644 });
+    res.status(201).json({ url: `/api/public/listing-photos/${name}` });
+  });
+  app.get('/api/public/listing-photos/:name', (req, res) => {
+    const name = path.basename(req.params.name);
+    if (!/^[a-f0-9-]{36}\.(jpg|png|webp)$/.test(name)) return res.status(404).end();
+    const file = path.join(PHOTO_DIR, name);
+    if (!fs.existsSync(file)) return res.status(404).end();
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.type(name.endsWith('.jpg') ? 'image/jpeg' : name.endsWith('.png') ? 'image/png' : 'image/webp');
+    res.send(fs.readFileSync(file));
+  });
   app.get('/api/public/agent', (_req, res) => {
     const a = load().publicAgent || {};
     res.json({ agent: { name: 'Mark Stephen', title: 'Master Dubai Realtor · Broker', areas: 'Dubai · Abu Dhabi · Sharjah · Ras Al Khaimah', instagram: '@masterdubairealtor', ...a } });

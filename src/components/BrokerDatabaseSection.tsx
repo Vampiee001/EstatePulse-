@@ -23,7 +23,7 @@ import {
   X,
   ExternalLink,
   ChevronDown,
-  RotateCcw
+  RotateCcw, ImagePlus, Star, Pencil, Share2
 } from 'lucide-react';
 import { BrokerProperty, DealType, TenancyAlert, AlertUrgency } from '../types';
 
@@ -50,6 +50,10 @@ export const BrokerDatabaseSection: React.FC<BrokerDatabaseSectionProps> = ({
 
   // Add Property Modal State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [detailProp, setDetailProp] = useState<BrokerProperty | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [photoError, setPhotoError] = useState('');
   const [newProp, setNewProp] = useState<Partial<BrokerProperty>>({
     dealType: 'FOR_RENT',
     propertyType: 'Apartment',
@@ -71,6 +75,7 @@ export const BrokerDatabaseSection: React.FC<BrokerDatabaseSectionProps> = ({
     landlordPhone: '',
     exclusive: true,
     amenities: ['Gym', 'Pool', 'Covered Parking'],
+    photos: [],
     notes: '',
   });
 
@@ -217,6 +222,28 @@ export const BrokerDatabaseSection: React.FC<BrokerDatabaseSectionProps> = ({
     });
   }, [properties, selectedCommunity, filterTab, searchQuery, alerts]);
 
+
+  const handlePhotos = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setPhotoError(''); setUploading(true);
+    try {
+      const urls: string[] = [];
+      for (const file of Array.from(files).slice(0, 10 - (newProp.photos?.length || 0))) {
+        if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error('Use JPG, PNG or WebP photos.');
+        if (file.size > 5_000_000) throw new Error('Each photo must be under 5MB.');
+        const dataUrl = await new Promise<string>((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result)); r.onerror = reject; r.readAsDataURL(file); });
+        const res = await fetch('/api/listing-photos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataUrl }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Photo upload failed.');
+        urls.push(data.url);
+      }
+      setNewProp((x) => ({ ...x, photos: [...(x.photos || []), ...urls].slice(0, 10) }));
+    } catch (e: any) { setPhotoError(e.message || 'Photo upload failed.'); }
+    finally { setUploading(false); }
+  };
+  const openEdit = (prop: BrokerProperty) => { setEditingId(prop.id); setNewProp({ ...prop, photos: prop.photos || [] }); setIsAddModalOpen(true); };
+  const openAdd = () => { setEditingId(null); setIsAddModalOpen(true); };
+
   // Handle Add Form Submit
   const handleSaveNewProperty = (e: React.FormEvent) => {
     e.preventDefault();
@@ -227,7 +254,7 @@ export const BrokerDatabaseSection: React.FC<BrokerDatabaseSectionProps> = ({
 
     const title = newProp.title || `${newProp.building} (${newProp.unitNumber})`;
     const fullProp: BrokerProperty = {
-      id: `prop-broker-${Date.now()}`,
+      id: editingId || `prop-broker-${Date.now()}`,
       title,
       building: newProp.building || 'Building',
       unitNumber: newProp.unitNumber || 'Unit',
@@ -255,11 +282,13 @@ export const BrokerDatabaseSection: React.FC<BrokerDatabaseSectionProps> = ({
       landlordPhone: newProp.landlordPhone || '',
       exclusive: Boolean(newProp.exclusive),
       amenities: newProp.amenities || ['Pool', 'Gym'],
+      photos: newProp.photos || [],
+      serviceChargesAED: Number(newProp.serviceChargesAED) || undefined,
       notes: newProp.notes || '',
       createdAt: new Date().toISOString().split('T')[0],
     };
 
-    onAddProperty(fullProp);
+    if (editingId) onUpdateProperty(fullProp); else onAddProperty(fullProp);
     setIsAddModalOpen(false);
     // Reset Form
     setNewProp({
@@ -283,6 +312,7 @@ export const BrokerDatabaseSection: React.FC<BrokerDatabaseSectionProps> = ({
       landlordPhone: '',
       exclusive: true,
       amenities: ['Gym', 'Pool'],
+      photos: [],
       notes: '',
     });
   };
@@ -366,7 +396,7 @@ export const BrokerDatabaseSection: React.FC<BrokerDatabaseSectionProps> = ({
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={() => setIsAddModalOpen(true)}
+            onClick={openAdd}
             className="px-4 py-2 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 text-slate-950 font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-lg shadow-amber-500/20 cursor-pointer transition-all"
           >
             <Plus className="w-4 h-4" />
@@ -488,7 +518,7 @@ export const BrokerDatabaseSection: React.FC<BrokerDatabaseSectionProps> = ({
           </span>
         </div>
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-          <span className="text-[10px] uppercase font-bold text-amber-400 block">For Sale</span>
+          <span className="text-[10px] uppercase font-bold text-amber-400 block">💰 Sale</span>
           <span className="text-xl font-mono font-bold text-amber-400">
             {properties.filter((p) => p.dealType === 'FOR_SALE' || p.dealType === 'BOTH').length}
           </span>
@@ -610,6 +640,11 @@ export const BrokerDatabaseSection: React.FC<BrokerDatabaseSectionProps> = ({
                 key={prop.id}
                 className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl hover:border-slate-700 transition-all flex flex-col justify-between space-y-3 text-xs"
               >
+                {prop.photos?.[0] && (
+                  <button type="button" onClick={() => setDetailProp(prop)} className="block w-full overflow-hidden rounded-xl">
+                    <img src={prop.photos[0]} alt={prop.title} loading="lazy" className="aspect-[16/10] w-full object-cover" />
+                  </button>
+                )}
                 {/* Card Top: Badges & Title */}
                 <div>
                   <div className="flex items-center justify-between gap-1 mb-2">
@@ -728,6 +763,8 @@ export const BrokerDatabaseSection: React.FC<BrokerDatabaseSectionProps> = ({
                     {prop.leaseEndDate ? 'Draft RERA Notice' : 'Draft Marketing'}
                   </button>
 
+                  <button type="button" onClick={() => openEdit(prop)} className="p-2 text-slate-400 hover:text-emerald-300 rounded-lg" title="Edit listing"><Pencil className="w-4 h-4" /></button>
+                  <button type="button" onClick={() => setDetailProp(prop)} className="p-2 text-slate-400 hover:text-emerald-300 rounded-lg" title="View / share listing"><Share2 className="w-4 h-4" /></button>
                   <button
                     type="button"
                     onClick={() => onDeleteProperty(prop.id)}
@@ -745,13 +782,13 @@ export const BrokerDatabaseSection: React.FC<BrokerDatabaseSectionProps> = ({
 
       {/* ADD SECONDARY PROPERTY MODAL */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4 my-8">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[100dvh] sm:max-h-[92dvh] overflow-y-auto p-4 sm:p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div>
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
                   <Building className="w-4 h-4 text-amber-400" />
-                  Add Secondary Property to Broker Database
+                  {editingId ? "Edit Listing" : "Add Listing"}
                 </h3>
                 <p className="text-xs text-slate-400">For Sale or Rent with Tenancy & Next Year Availability tracking</p>
               </div>
@@ -764,10 +801,10 @@ export const BrokerDatabaseSection: React.FC<BrokerDatabaseSectionProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSaveNewProperty} className="space-y-4 text-xs">
+            <form onSubmit={handleSaveNewProperty} className="space-y-5 text-sm [&_input]:min-h-11 [&_input]:text-base [&_select]:min-h-11 [&_select]:text-base [&_label]:text-sm">
               {/* Deal Type Switcher */}
               <div>
-                <label className="block text-slate-300 font-medium mb-1.5">Deal Listing Type</label>
+                <label className="block text-slate-300 font-semibold mb-1.5">Listing type — Rent, Sale or Both</label>
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
@@ -778,7 +815,7 @@ export const BrokerDatabaseSection: React.FC<BrokerDatabaseSectionProps> = ({
                         : 'bg-slate-950 text-slate-400 border border-slate-800'
                     }`}
                   >
-                    For Rent (Lease)
+                    🏠 Rent
                   </button>
                   <button
                     type="button"
@@ -800,7 +837,7 @@ export const BrokerDatabaseSection: React.FC<BrokerDatabaseSectionProps> = ({
                         : 'bg-slate-950 text-slate-400 border border-slate-800'
                     }`}
                   >
-                    Both (Rent & Sale)
+                    Both
                   </button>
                 </div>
               </div>
@@ -850,16 +887,12 @@ export const BrokerDatabaseSection: React.FC<BrokerDatabaseSectionProps> = ({
               </div>
 
               {/* Beds, Baths, Size */}
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 min-[480px]:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-slate-300 mb-1">Bedrooms</label>
-                  <input
-                    type="text"
-                    value={newProp.bedrooms}
-                    onChange={(e) => setNewProp({ ...newProp, bedrooms: e.target.value })}
-                    placeholder="e.g. 1 Bedroom, 2BR"
-                    className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white"
-                  />
+                  <select value={newProp.bedrooms} onChange={(e) => setNewProp({ ...newProp, bedrooms: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
+                      {['Studio','1 Bedroom','2 Bedrooms','3 Bedrooms','4 Bedrooms','5+ Bedrooms'].map((b)=><option key={b} value={b}>{b}</option>)}
+                    </select>
                 </div>
                 <div>
                   <label className="block text-slate-300 mb-1">Bathrooms</label>
@@ -879,6 +912,31 @@ export const BrokerDatabaseSection: React.FC<BrokerDatabaseSectionProps> = ({
                     className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white"
                   />
                 </div>
+              </div>
+
+
+              {/* PHOTOS */}
+              <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800 space-y-3">
+                <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider block">Listing photos (max 10)</span>
+                <label className="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-emerald-600/60 px-4 py-3 text-center font-semibold text-emerald-300">
+                  <ImagePlus className="w-5 h-5" /> {uploading ? 'Uploading…' : 'Tap to add photos'}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" disabled={uploading} onChange={(e)=>{handlePhotos(e.target.files); e.target.value='';}} />
+                </label>
+                {photoError && <p className="text-rose-400">{photoError}</p>}
+                {!!newProp.photos?.length && (
+                  <div className="grid grid-cols-3 gap-2">
+                    {newProp.photos.map((url, i) => (
+                      <div key={url} className="relative overflow-hidden rounded-lg">
+                        <img src={url} alt={`Listing photo ${i+1}`} className="aspect-square w-full object-cover" />
+                        {i === 0 && <span className="absolute left-1 top-1 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">COVER</span>}
+                        <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/60 p-1">
+                          <button type="button" title="Make cover" onClick={() => setNewProp({ ...newProp, photos: [url, ...(newProp.photos||[]).filter((x)=>x!==url)] })} className="p-1 text-amber-300"><Star className="w-4 h-4" /></button>
+                          <button type="button" title="Remove photo" onClick={() => setNewProp({ ...newProp, photos: (newProp.photos||[]).filter((x)=>x!==url) })} className="p-1 text-white"><X className="w-4 h-4" /></button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* RENTAL DETAILS SECTION */}
@@ -1002,6 +1060,10 @@ export const BrokerDatabaseSection: React.FC<BrokerDatabaseSectionProps> = ({
                         <option value="Owner Occupied">Owner Occupied</option>
                       </select>
                     </div>
+                    <div>
+                      <label className="block text-slate-400 mb-1">Service Charge (AED/yr)</label>
+                      <input type="number" value={newProp.serviceChargesAED || ''} onChange={(e) => setNewProp({ ...newProp, serviceChargesAED: Number(e.target.value) })} placeholder="e.g. 18000" className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono" />
+                    </div>
                   </div>
                 </div>
               )}
@@ -1031,7 +1093,7 @@ export const BrokerDatabaseSection: React.FC<BrokerDatabaseSectionProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+              <div className="sticky bottom-0 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-slate-900/95 backdrop-blur flex items-center justify-end gap-3 border-t border-slate-800 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
@@ -1043,10 +1105,33 @@ export const BrokerDatabaseSection: React.FC<BrokerDatabaseSectionProps> = ({
                   type="submit"
                   className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl shadow-lg shadow-amber-500/20"
                 >
-                  Save to Property Database
+                  {editingId ? "Save changes" : "Save listing"}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+
+      {detailProp && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center sm:p-4" onClick={() => setDetailProp(null)}>
+          <div className="bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[100dvh] sm:max-h-[92dvh] overflow-y-auto p-4 sm:p-6 space-y-4" onClick={(e)=>e.stopPropagation()}>
+            <div className="flex justify-between gap-3"><div><h3 className="text-lg font-bold text-white">{detailProp.title}</h3><p className="text-sm text-slate-400">{detailProp.building} • {detailProp.community} • {detailProp.bedrooms} • {detailProp.sizeSqft} sqft</p></div>
+            <button type="button" onClick={() => setDetailProp(null)} className="p-2 text-slate-400"><X className="w-5 h-5" /></button></div>
+            {!!detailProp.photos?.length && <div className="space-y-2"><img src={detailProp.photos[0]} alt={detailProp.title} className="aspect-[16/10] w-full rounded-2xl object-cover" />
+            {detailProp.photos.length>1 && <div className="grid grid-cols-4 gap-2">{detailProp.photos.slice(1).map((u)=><img key={u} src={u} alt="" className="aspect-square w-full rounded-lg object-cover" />)}</div>}</div>}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              {(detailProp.dealType==='FOR_RENT'||detailProp.dealType==='BOTH') && <div className="rounded-xl bg-slate-950 p-3"><span className="text-emerald-400 font-bold">FOR RENT</span><p className="text-white font-mono">AED {detailProp.annualRentAED?.toLocaleString()}/yr · {detailProp.chequesRequired||4} cheques</p></div>}
+              {(detailProp.dealType==='FOR_SALE'||detailProp.dealType==='BOTH') && <div className="rounded-xl bg-slate-950 p-3"><span className="text-amber-400 font-bold">FOR SALE</span><p className="text-white font-mono">AED {detailProp.askingPriceAED?.toLocaleString()}{detailProp.serviceChargesAED?` · SC AED ${detailProp.serviceChargesAED.toLocaleString()}/yr`:''}</p></div>}
+            </div>
+            <button type="button" className="w-full min-h-12 rounded-xl bg-emerald-600 font-bold text-white" onClick={() => {
+              const lines=[detailProp.title,`${detailProp.community} · ${detailProp.bedrooms} · ${detailProp.sizeSqft} sqft`];
+              if(detailProp.dealType!=='FOR_SALE') lines.push(`Rent: AED ${detailProp.annualRentAED?.toLocaleString()}/yr`);
+              if(detailProp.dealType!=='FOR_RENT') lines.push(`Sale: AED ${detailProp.askingPriceAED?.toLocaleString()}`);
+              if(detailProp.photos?.[0]) lines.push(window.location.origin+detailProp.photos[0]);
+              navigator.clipboard.writeText(lines.join('\n')); copyToClipboard(lines.join('\n'),'share');
+            }}>{copiedKey==='share'?'Copied ✓':'Copy share text + photo link'}</button>
           </div>
         </div>
       )}

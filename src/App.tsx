@@ -103,7 +103,7 @@ function BrokerApp() {
   const [brokerProperties, setBrokerProperties] = useState<BrokerProperty[]>(() => {
     try {
       const saved = localStorage.getItem('estatepulse_broker_properties');
-      if (saved) return JSON.parse(saved);
+      if (saved) return JSON.parse(saved).map((p:any)=>({photos:[],...p,dealType:['FOR_RENT','FOR_SALE','BOTH'].includes(p.dealType)?p.dealType:'FOR_RENT'}));
     } catch (e) {
       console.error(e);
     }

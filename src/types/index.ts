@@ -155,6 +155,7 @@ export interface BrokerProperty {
   landlordPhone: string;
   exclusive: boolean;
   amenities: string[];
+  photos?: string[];
   notes?: string;
   createdAt: string;
 }
