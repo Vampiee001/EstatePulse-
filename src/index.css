@@ -176,7 +176,10 @@ html,body,#root{ max-width:100%; overflow-x:clip; }
 body{ overflow-wrap:break-word; }
 img,video,canvas,svg{ max-width:100%; }
 img{ height:auto; }
-img.object-cover,img.absolute{ height:100%; }
+/* Only full-bleed backdrop images stretch to their container.
+   (img.object-cover here overrode fixed h-16/h-24 profile photos,
+   stretching the agent footer to a huge height with vertical text.) */
+img.absolute{ height:100%; }
 .ep-img{ aspect-ratio:16/10; object-fit:cover; width:100%; }
 .ep-img-hero{ aspect-ratio:4/3; object-fit:cover; width:100%; }
 @media (min-width:640px){ .ep-img-hero{ aspect-ratio:16/7; } }

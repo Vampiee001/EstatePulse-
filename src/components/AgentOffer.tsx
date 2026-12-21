@@ -20,18 +20,22 @@ const HeroBackdrop = () => <>
 
 function AgentFooter({ agent }: { agent: any }) {
   const a = { ...DEFAULT_AGENT, ...agent };
-  return <footer className="relative mt-8 flex flex-wrap items-center gap-4 overflow-hidden rounded-3xl bg-[#0B3B2E] p-5 text-white print:bg-white print:text-slate-900 print:border">
+  return <footer className="relative mt-8 h-auto overflow-hidden rounded-3xl bg-[#0B3B2E] p-5 text-white print:bg-white print:text-slate-900 print:border">
     <HeroBackdrop />
-    {a.photo ? <img decoding="async" src={a.photo} alt={a.name} className="relative h-16 w-16 rounded-full border-2 border-white/70 object-cover shadow-lg" />
-      : <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-emerald-600 text-xl font-extrabold text-white">MS</span>}
-    <div className="relative min-w-0 flex-1 [text-shadow:0_1px_8px_rgba(0,0,0,.55)] print:[text-shadow:none]">
-      <p className="font-extrabold">{a.name}</p><p className="text-sm opacity-90">{a.title}{a.company ? ` · ${a.company}` : ''}</p>
-      <p className="text-xs opacity-80">{a.areas}{a.brokerCode ? ` · Broker code ${a.brokerCode}` : ''}</p>
-      <p className="text-xs opacity-80">{[a.phone, a.email, a.instagram].filter(Boolean).join(' · ')}</p>
-    </div>
-    <div className="relative flex gap-2 print:hidden">
-      <a className="rounded-full bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white" href={wa(a.whatsappNumber || a.phone, `Hi Mark, I saw your page and want UAE off-plan options.`)} target="_blank" rel="noreferrer">WhatsApp</a>
-      <a className="rounded-full bg-white/20 px-4 py-2.5 text-sm font-bold backdrop-blur" href="/agent/mark">Bio page</a>
+    <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center">
+      <div className="flex min-w-0 flex-1 items-center gap-4">
+        {a.photo ? <img decoding="async" src={a.photo} alt={a.name} className="h-16 w-16 shrink-0 aspect-square rounded-full border-2 border-white/70 object-cover shadow-lg" />
+          : <span className="flex h-16 w-16 shrink-0 aspect-square items-center justify-center rounded-full bg-emerald-600 text-xl font-extrabold text-white">MS</span>}
+        <div className="min-w-0 flex-1 basis-0 [overflow-wrap:break-word] [text-shadow:0_1px_8px_rgba(0,0,0,.55)] print:[text-shadow:none]">
+          <p className="font-extrabold">{a.name}</p><p className="text-sm opacity-90">{a.title}{a.company ? ` · ${a.company}` : ''}</p>
+          <p className="text-xs opacity-80">{a.areas}{a.brokerCode ? ` · Broker code ${a.brokerCode}` : ''}</p>
+          <p className="text-xs opacity-80">{[a.phone, a.email, a.instagram].filter(Boolean).join(' · ')}</p>
+        </div>
+      </div>
+      <div className="grid w-full shrink-0 grid-cols-2 gap-2 print:hidden sm:w-auto sm:flex">
+        <a className="rounded-full bg-emerald-600 px-4 py-2.5 text-center text-sm font-bold text-white" href={wa(a.whatsappNumber || a.phone, `Hi Mark, I saw your page and want UAE off-plan options.`)} target="_blank" rel="noreferrer">WhatsApp</a>
+        <a className="rounded-full bg-white/20 px-4 py-2.5 text-center text-sm font-bold backdrop-blur" href="/agent/mark">Bio page</a>
+      </div>
     </div>
   </footer>;
 }
@@ -47,8 +51,8 @@ export const AgentBioPage: React.FC = () => {
       <div className="relative overflow-hidden bg-[#0B3B2E] px-5 pb-6 pt-10 text-white sm:p-8 sm:pt-14">
         <HeroBackdrop />
         <div className="relative [text-shadow:0_1px_10px_rgba(0,0,0,.6)]">
-          {agent.photo ? <img decoding="async" src={agent.photo} alt={agent.name} className="h-24 w-24 rounded-full border-4 border-white/80 object-cover shadow-2xl" />
-            : <span className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-white/80 bg-emerald-600 text-3xl font-extrabold shadow-2xl">MS</span>}
+          {agent.photo ? <img decoding="async" src={agent.photo} alt={agent.name} className="h-24 w-24 shrink-0 aspect-square rounded-full border-4 border-white/80 object-cover shadow-2xl" />
+            : <span className="flex h-24 w-24 shrink-0 aspect-square items-center justify-center rounded-full border-4 border-white/80 bg-emerald-600 text-3xl font-extrabold shadow-2xl">MS</span>}
           <h1 className="mt-4 text-[28px] font-extrabold leading-tight sm:text-3xl">{agent.name}</h1>
           <p className="font-semibold text-emerald-200">{agent.title}</p>
           <p className="mt-1 text-sm text-white/90">{agent.areas}{agent.company ? ` · ${agent.company}` : ''}</p>
