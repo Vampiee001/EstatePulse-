@@ -14,6 +14,12 @@ import {
   Minimize2
 } from 'lucide-react';
 
+function renderText(text: string) {
+  return text.replace(/^#{1,6}\s*/gm, '').split(/\*\*(.+?)\*\*/g).map((part, i) =>
+    i % 2 === 1 ? <strong key={i} className="font-bold">{part}</strong> : <span key={i}>{part}</span>
+  );
+}
+
 interface Message {
   id: string;
   sender: 'user' | 'assistant';
@@ -32,16 +38,16 @@ export const CopilotAssistantDrawer: React.FC = () => {
     {
       id: 'welcome-1',
       sender: 'assistant',
-      text: `Marhaba! I am your **EstatePulse UAE Broker Copilot**.\n\nI can assist you with:\n• **DLD & RERA Regulations:** Title Deeds, Oqood registration, Escrow Law No. 8 of 2007, and NOC procedures\n• **UAE 10-Year Golden Visa:** Requirements, mortgage equity conditions & developer rules\n• **Rental Tenancy Laws:** Law 26 of 2007 / Law 33 of 2008 365-day notary eviction notices & RERA rental index\n• **Deal Positioning:** ROI yield breakdowns, objection handling & closing scripts for HNW investors\n\nHow can I help you close your next deal today?`,
+      text: `Marhaba Mark 👋 Ask me anything — DLD, RERA, Golden Visa, off-plan or closing tips.\nShort answers, broker-ready. Tap a topic or type below.`,
       timestamp: 'Just now',
     },
   ]);
 
   const quickPrompts = [
-    'Golden Visa AED 2M requirements for off-plan?',
-    'How does Escrow Law No. 8 protect investor deposits?',
-    'What is the legal eviction notice rule in Dubai?',
-    'JVC vs Business Bay: rental yields & capital growth comparison',
+    'Golden Visa AED 2M — off-plan?',
+    'Off-plan mortgage rules?',
+    'DLD fees to buy?',
+    'Eviction notice rule?',
   ];
 
   const scrollToBottom = () => {
@@ -79,8 +85,8 @@ export const CopilotAssistantDrawer: React.FC = () => {
         }),
       });
 
-      if (!res.ok) throw new Error('Copilot response error');
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `AI unavailable (${res.status}). Try again.`);
 
       const assistantMsg: Message = {
         id: `assistant-${Date.now()}`,
@@ -92,13 +98,12 @@ export const CopilotAssistantDrawer: React.FC = () => {
       setMessages((prev) => [...prev, assistantMsg]);
     } catch (err) {
       console.error(err);
-      const fallbackMsg: Message = {
+      setMessages((prev) => [...prev, {
         id: `assistant-${Date.now()}`,
         sender: 'assistant',
-        text: `### 🇦🇪 UAE Broker Copilot Quick Intelligence\n\nRegarding **"${textToSend}"**:\n\n• **DLD / RERA Compliance:** Standard transfer fee is 4% paid to Dubai Land Department. Off-plan payments are safeguarded in authorized Escrow Accounts linked to RERA project tracking.\n• **Golden Visa Rule:** Properties must equal or exceed AED 2,000,000 in purchase value (whether ready or off-plan from approved master developers).\n• **Broker Strategy:** Position the 0% personal tax, high gross yields (7-9%), and transparent investor legal framework.`,
+        text: err instanceof Error ? err.message : 'AI unavailable. Try again.',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-      setMessages((prev) => [...prev, fallbackMsg]);
+      }]);
     } finally {
       setIsLoading(false);
     }
@@ -118,7 +123,7 @@ export const CopilotAssistantDrawer: React.FC = () => {
           </div>
           <div className="text-left hidden sm:block">
             <span className="block text-xs font-black uppercase tracking-wider text-slate-950">AI Broker Copilot</span>
-            <span className="block text-[10px] text-slate-900 font-medium">Dubai & UAE Intelligence</span>
+            <span className="block text-[10px] text-slate-900 font-medium">Ask DLD · Golden Visa · off-plan</span>
           </div>
         </button>
       )}
@@ -143,7 +148,7 @@ export const CopilotAssistantDrawer: React.FC = () => {
                   EstatePulse AI Copilot
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                 </h4>
-                <p className="text-[11px] text-slate-400">Dubai & Sharjah Real Estate Knowledge Base</p>
+                <p className="text-[11px] text-slate-400">Gemini AI · short broker answers</p>
               </div>
             </div>
 
@@ -189,7 +194,7 @@ export const CopilotAssistantDrawer: React.FC = () => {
                         : 'bg-amber-500 text-slate-950 font-medium'
                     }`}
                   >
-                    {m.text}
+                    {renderText(m.text)}
                     <span
                       className={`block text-[9px] mt-1 text-right ${
                         isAssistant ? 'text-slate-500' : 'text-slate-800'
@@ -205,7 +210,7 @@ export const CopilotAssistantDrawer: React.FC = () => {
             {isLoading && (
               <div className="flex items-center gap-2 text-slate-400 text-xs py-2">
                 <RotateCcw className="w-3.5 h-3.5 animate-spin text-amber-400" />
-                <span>Consulting Dubai real estate legal & market database...</span>
+                <span>AI is thinking…</span>
               </div>
             )}
             <div ref={messagesEndRef} />
@@ -237,7 +242,7 @@ export const CopilotAssistantDrawer: React.FC = () => {
                   handleSend();
                 }
               }}
-              placeholder="Ask about DLD laws, Golden Visa, rental index, or closing tips..."
+              placeholder="Ask DLD, Golden Visa, off-plan…"
               className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
             />
 

@@ -42,7 +42,16 @@ const ai = new GoogleGenAI({
   },
 });
 
-const MODEL_NAME = 'gemini-3.8-flash';
+const MODEL_NAME = process.env.GEMINI_MODEL || 'gemini-flash-latest';
+const MODEL_FALLBACKS = [...new Set([MODEL_NAME, 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'])];
+async function generateWithFallback(params: any) {
+  let lastErr: any;
+  for (const model of MODEL_FALLBACKS) {
+    try { return await ai.models.generateContent({ ...params, model }); }
+    catch (e) { lastErr = e; console.warn(`Gemini model ${model} failed, trying next:`, (e as any)?.message || e); }
+  }
+  throw lastErr;
+}
 
 // System prompt context for Dubai & UAE Real Estate
 const REAL_ESTATE_SYSTEM_PROMPT = `
@@ -149,7 +158,7 @@ Return a valid JSON object strictly matching this schema:
 
     if (process.env.GEMINI_API_KEY) {
       try {
-        const response = await ai.models.generateContent({
+        const response = await generateWithFallback({
           model: MODEL_NAME,
           contents: prompt,
           config: {
@@ -247,7 +256,7 @@ Return a valid JSON object strictly matching this schema:
 
     if (process.env.GEMINI_API_KEY) {
       try {
-        const response = await ai.models.generateContent({
+        const response = await generateWithFallback({
           model: MODEL_NAME,
           contents: prompt,
           config: {
@@ -392,7 +401,7 @@ Return a valid JSON object strictly matching this schema:
 
     if (process.env.GEMINI_API_KEY) {
       try {
-        const response = await ai.models.generateContent({
+        const response = await generateWithFallback({
           model: MODEL_NAME,
           contents: prompt,
           config: {
@@ -598,7 +607,7 @@ Return a valid JSON object strictly matching this schema:
 
     if (process.env.GEMINI_API_KEY) {
       try {
-        const response = await ai.models.generateContent({
+        const response = await generateWithFallback({
           model: MODEL_NAME,
           contents: prompt,
           config: {
@@ -684,7 +693,7 @@ Return a valid JSON object strictly matching this schema:
 
     if (process.env.GEMINI_API_KEY) {
       try {
-        const response = await ai.models.generateContent({
+        const response = await generateWithFallback({
           model: MODEL_NAME,
           contents: prompt,
           config: {
@@ -719,63 +728,37 @@ Return a valid JSON object strictly matching this schema:
   }
 });
 
-// Interactive AI Real Estate Copilot Q&A
+// Interactive AI Real Estate Copilot Q&A — answered by Gemini (server key)
 app.post('/api/copilot-chat', requireAuth, requireSubscription(true), async (req, res) => {
+  const message = String(req.body?.message || '').trim();
+  if (!message) return res.status(400).json({ error: 'Type a question first.' });
+  if (!process.env.GEMINI_API_KEY) {
+    return res.status(503).json({ error: 'AI not set up yet: add GEMINI_API_KEY in Render → Environment, then redeploy.' });
+  }
+  const history = (Array.isArray(req.body?.chatHistory) ? req.body.chatHistory : [])
+    .filter((m: any) => m?.text && !String(m.id || '').startsWith('welcome'))
+    .slice(-8)
+    .map((m: any) => ({ role: m.sender === 'user' ? 'user' : 'model', parts: [{ text: String(m.text).slice(0, 1000) }] }));
   try {
-    const { message, chatHistory } = req.body;
-
-    const formattedHistory = (chatHistory || []).map((msg: any) => ({
-      role: msg.sender === 'user' ? 'user' : 'model',
-      parts: [{ text: msg.text }],
-    }));
-
-    const contents = [
-      ...formattedHistory,
-      {
-        role: 'user',
-        parts: [{ text: message }],
+    const response = await generateWithFallback({
+      contents: [...history, { role: 'user', parts: [{ text: message.slice(0, 2000) }] }],
+      config: {
+        systemInstruction: REAL_ESTATE_SYSTEM_PROMPT + `
+You answer for Mark Stephen, broker, Master Dubai Realtor. Rules:
+- MAX 120 words. Short bullets. No long intro. Plain text, **bold** only for key numbers.
+- UAE accurate: DLD transfer 4%; off-plan mortgage max 50% LTV during construction, bank-approved projects, Oqood; Golden Visa AED 2M+ property, off-plan counts if approved developer + registered, confirm DLD/GDRFA.
+- Never invent prices, permits, ROI or handover dates. Say "verify" when unsure.
+- End with one short line: "Verify with DLD/developer before advising client." only for legal/visa/mortgage answers.`,
+        temperature: 0.4,
+        maxOutputTokens: 400,
       },
-    ];
-
-    if (process.env.GEMINI_API_KEY) {
-      try {
-        const response = await ai.models.generateContent({
-          model: MODEL_NAME,
-          contents,
-          config: {
-            systemInstruction: REAL_ESTATE_SYSTEM_PROMPT + `
-Answer as an authoritative Dubai real estate principal broker. Provide clear numbers, DLD fees (4%), agency fee (2% + 5% VAT), Title Deed vs Oqood nuances, rental yield comparisons, Golden Visa thresholds (AED 2M), and practical broker closing strategies. Keep responses crisp and formatted with clear headings or bullet points.
-            `,
-            temperature: 0.6,
-          },
-        });
-
-        if (response.text) {
-          return res.json({ reply: response.text });
-        }
-      } catch (geminiErr) {
-        console.warn('Gemini copilot chat call encountered issue, using simulated knowledge base fallback:', geminiErr);
-      }
-    }
-
-    // Dynamic simulated knowledge base for common Dubai broker questions
-      const lower = message.toLowerCase();
-      let reply = '';
-
-      if (lower.includes('golden visa')) {
-        reply = `### 🇦🇪 UAE Real Estate Golden Visa (10-Year Residency) Requirements\n\n1. **Property Value:** Minimum **AED 2,000,000** total purchase price (can be single or aggregate across multiple properties in UAE freehold areas).\n2. **Off-Plan Eligibility:** Off-plan purchases from DLD-approved master developers qualify once registered under Oqood.\n3. **Mortgage:** Properties under mortgage qualify provided a bank NOC letter confirms minimum AED 2M equity/valuation or approved bank financing.\n4. **Dependents:** Grants 10-year residency for investor, spouse, children of any age, and domestic staff.\n5. **Required Documents:** Title Deed or Oqood certificate, Good Conduct Certificate, Health Insurance, Passport copy.`;
-      } else if (lower.includes('yield') || lower.includes('roi') || lower.includes('jvc') || lower.includes('business bay')) {
-        reply = `### 📊 Dubai Community Yield & ROI Comparison (2025/2026 Outlook)\n\n• **JVC (Jumeirah Village Circle):** 8.0% - 9.5% Gross Yield | High tenant demand for studios & 1BRs. Service charges: ~AED 14-16/sqft.\n• **Business Bay:** 6.8% - 7.8% Gross Yield | Top pick for corporate tenants & short-term Airbnb/Holiday Homes. Service charges: ~AED 18-22/sqft.\n• **Dubai Marina:** 6.5% - 7.5% Gross Yield | Established secondary market, premium waterfront rents, low vacancy.\n• **Dubai South (Near Al Maktoum Airport / Expo City):** 8.5% - 10.2% Gross Yield | Massive capital appreciation corridor linked to DWC expansion. Service charges: ~AED 12-14/sqft.\n• **Downtown Dubai:** 5.5% - 6.5% Gross Yield | Blue-chip capital preservation, premier trophy asset status.`;
-      } else if (lower.includes('fee') || lower.includes('dld') || lower.includes('cost') || lower.includes('closing')) {
-        reply = `### 💼 Standard Dubai Property Purchase Costs (Secondary Market)\n\n1. **Dubai Land Department (DLD) Transfer Fee:** 4% of purchase price + AED 580 admin fee.\n2. **Registration Trustee Fee:** AED 4,000 + 5% VAT (properties ≥ AED 500k) or AED 2,000 + 5% VAT (< AED 500k).\n3. **Agency Brokerage Commission:** 2% of purchase price + 5% VAT.\n4. **NOC (No Objection Certificate) Fee:** AED 1,000 - 5,000 (paid to developer, typically split or buyer).\n5. **Mortgage Registration Fee (if financing):** 0.25% of loan amount + AED 290 admin fee.\n\n*Rule of Thumb: Total closing costs add approximately **6.5% - 7%** on top of the net property price.*`;
-      } else {
-        reply = `### 🌟 Dubai Real Estate Copilot Insight\n\nRegarding **"${message}"**:\n\n• **Market Sentiment:** Dubai real estate continues to be propelled by sustained international capital inflows, population growth exceeding 100k net arrivals annually, and pro-investor residency regulations.\n• **Key Deal Levers:** For off-plan investors, highlight Post-Handover Payment Plans (PHPP) and Escrow Law No. 8 of 2007 security. For secondary buyers, focus on instant rental cash flow and Title Deed clarity.\n• **Actionable Broker Step:** Always verify client financing status (cash vs. pre-approved mortgage) before booking private viewings to maximize deal velocity.`;
-      }
-
-      return res.json({ reply });
-  } catch (error: any) {
-    console.error('Error in copilot chat:', error);
-    res.status(500).json({ error: error.message || 'Failed to generate response' });
+    });
+    const reply = (response.text || '').trim();
+    if (!reply) throw new Error('empty');
+    return res.json({ reply, source: 'gemini' });
+  } catch (e: any) {
+    console.error('Copilot Gemini failed:', e?.message || e);
+    return res.status(502).json({ error: 'Gemini AI could not answer right now. Check GEMINI_API_KEY in Render, then try again.' });
   }
 });
 
@@ -799,7 +782,7 @@ app.post('/api/listing-pack', requireAuth, requireSubscription(false), async (re
   };
   if (process.env.GEMINI_API_KEY) {
     try {
-      const response = await ai.models.generateContent({
+      const response = await generateWithFallback({
         model: MODEL_NAME,
         contents: `Write a listing pack for this Dubai property: ${JSON.stringify(brief)}. Price formatted: ${price}. Return JSON only: {"marketplaceTitle":"max 100 chars, beds+building+area+price","marketplaceDescription":"Facebook Marketplace, plain, honest, no invented permit numbers, call to message","bayutDescription":"professional portal description, no invented permit/RERA numbers","whatsappBroadcast":"short, emojis, bold key lines","instagramCaption":"caption with hashtags and DM call to action"}. Never invent facts not in the brief.`,
         config: { systemInstruction: REAL_ESTATE_SYSTEM_PROMPT, responseMimeType: 'application/json', temperature: 0.6 },

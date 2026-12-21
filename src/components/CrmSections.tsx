@@ -131,9 +131,9 @@ export const PipelineSection: React.FC = () => {
         </div>
         <button className={btnCls} disabled={busy || !form.name.trim()} onClick={add}>Save lead</button>
         <details>
-          <summary className="text-xs font-semibold text-amber-300 cursor-pointer">Auto-reply template (acknowledgement + qualifying questions — copy only, never auto-sent)</summary>
+          <summary className="text-xs font-semibold text-amber-300 cursor-pointer">Auto-reply template (copy only)</summary>
           <textarea className={`${inputCls} h-20 mt-2`} value={template} onChange={(e) => setTemplate(e.target.value)} />
-          <p className="text-[11px] text-slate-500 mt-1">Placeholders: {'{name}'} {'{listing}'} {'{questions}'} — questions auto-fill with only what is missing. Signed as broker Mark Stephen, Master Dubai Realtor.</p>
+          <p className="text-[11px] text-slate-500 mt-1">Placeholders auto-fill missing questions only.</p>
           <button className={`${btnCls} mt-2`} onClick={saveTemplate}>Save template</button>
         </details>
       </div>
@@ -175,7 +175,7 @@ export const PipelineSection: React.FC = () => {
                   <input className={inputCls} placeholder="Broker code (optional)" value={(submitForm[lead.id]?.agentCode) || ''}
                     onChange={(e) => setSubmitForm((m) => ({ ...m, [lead.id]: { developer: m[lead.id]?.developer || '', project: m[lead.id]?.project ?? lead.interest ?? '', agentCode: e.target.value, overrideCold: false } }))} />
                 </div>
-                <p className="text-slate-500">Submitting broker: Mark Stephen, Master Dubai Realtor. Blocked if contact/project missing; cold leads need confirmation.</p>
+                <p className="text-slate-500">Submitting broker: Mark Stephen, Master Dubai Realtor.</p>
                 <button onClick={() => submitDeveloper(lead)} className="px-3 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold">Submit to developer</button>
                 {(replyText[`sub-${lead.id}`] || lead.submissionSummary) && (
                   <div className="space-y-2">
@@ -232,7 +232,7 @@ export const InventorySection: React.FC = () => {
     <div className="space-y-5">
       <div className={cardCls}>
         <h3 className="font-bold text-white flex items-center gap-2"><Building2 className="w-4 h-4 text-amber-400" /> Import your inventory (Pro)</h3>
-        <p className="text-xs text-slate-400">Paste CSV, upload a .csv, or paste your Google Sheets link (sharing on). Headers like <span className="font-mono text-slate-300">Building, Area, Beds, Price, Status</span> are recognised automatically — prices like “AED 1.65M” work too.</p>
+        <p className="text-xs text-slate-400">CSV, upload, or Google Sheets link. Headers like <span className="font-mono text-slate-300">Building, Area, Beds, Price, Status</span> work — “AED 1.65M” too.</p>
         <textarea className={`${inputCls} h-28 font-mono text-xs`} placeholder={'Building,Area,Beds,Price,Status\nAzizi Berton,Al Furjan,2,1199000,Vacant'} value={csv} onChange={(e) => setCsv(e.target.value)} />
         <div className="flex flex-wrap gap-2 items-center">
           <button className={btnCls} disabled={busy || !csv.trim()} onClick={() => doImport({ csv })}>Import pasted CSV</button>
@@ -270,7 +270,7 @@ export const InventorySection: React.FC = () => {
                 <td className="px-4 py-2.5"><button onClick={() => remove(u.id)} className="text-slate-500 hover:text-rose-400" aria-label="Delete unit"><Trash2 className="w-4 h-4" /></button></td>
               </tr>
             ))}
-            {units.length === 0 && <tr><td colSpan={7} className="px-4 py-6 text-slate-500">No units yet — import your sheet above, then match leads against it from the Pipeline tab.</td></tr>}
+            {units.length === 0 && <tr><td colSpan={7} className="px-4 py-6 text-slate-500">No units yet — import above.</td></tr>}
           </tbody>
         </table>
       </div>
