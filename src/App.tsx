@@ -249,7 +249,7 @@ export default function App() {
 
       {moreOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 md:hidden" onClick={()=>setMoreOpen(false)}>
-          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-[#111B2E] p-5 pb-24" onClick={e=>e.stopPropagation()}>
+          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-[#111B2E] p-5 pb-[calc(6rem+env(safe-area-inset-bottom))]" onClick={e=>e.stopPropagation()}>
             <div className="mb-4 flex items-center justify-between"><h3 className="font-bold text-white">All tools</h3><button onClick={()=>setMoreOpen(false)} aria-label="Close"><X className="h-5 w-5 text-slate-300"/></button></div>
             <div className="grid grid-cols-3 gap-3">
               {NAV.map(({tab,label,icon:Icon})=>(

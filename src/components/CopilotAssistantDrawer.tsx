@@ -116,7 +116,8 @@ export const CopilotAssistantDrawer: React.FC = () => {
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-6 right-6 z-50 p-3.5 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 text-slate-950 font-bold rounded-2xl shadow-2xl shadow-amber-500/40 border border-amber-300 flex items-center gap-2 cursor-pointer transition-transform hover:scale-105"
+          aria-label="Open AI Broker Copilot"
+          className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 flex h-14 w-14 items-center justify-center gap-2 rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 font-bold text-slate-950 shadow-2xl shadow-amber-500/40 transition-transform hover:scale-105 hover:from-amber-400 cursor-pointer md:bottom-6 md:right-6 md:z-50 md:h-auto md:w-auto md:justify-start md:p-3.5"
         >
           <div className="w-8 h-8 rounded-xl bg-slate-950 flex items-center justify-center text-amber-400">
             <Bot className="w-5 h-5" />
@@ -131,10 +132,10 @@ export const CopilotAssistantDrawer: React.FC = () => {
       {/* Slide-over / Modal Chat Window */}
       {isOpen && (
         <div
-          className={`fixed bottom-4 right-4 z-50 bg-slate-950 border border-slate-800 rounded-3xl shadow-2xl flex flex-col overflow-hidden transition-all duration-200 ${
+          className={`fixed inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[60] flex max-h-[calc(100dvh-6rem-env(safe-area-inset-bottom))] flex-col overflow-hidden rounded-3xl border border-slate-800 bg-slate-950 shadow-2xl transition-all duration-200 md:inset-x-auto md:bottom-6 md:right-6 md:max-h-[calc(100dvh-3rem)] ${
             isExpanded
-              ? 'w-[95vw] md:w-[720px] h-[85vh]'
-              : 'w-[95vw] sm:w-[420px] h-[580px]'
+              ? 'h-[85dvh] md:w-[720px]'
+              : 'h-[580px] sm:left-auto sm:w-[420px]'
           }`}
         >
           {/* Header */}
