@@ -191,7 +191,7 @@ export const WhatsAppConnectSection: React.FC = () => {
       )}
       {st?.status === 'qr' && st.qr && (
         <div className="flex flex-col sm:flex-row gap-4 items-start">
-          <img src={st.qr} alt="WhatsApp QR code" className="w-64 h-64 rounded-xl bg-white p-2" />
+          <img decoding="async" src={st.qr} alt="WhatsApp QR code" className="w-64 h-64 rounded-xl bg-white p-2" />
           <ol className="text-sm text-slate-300 space-y-2 list-decimal pl-5">
             <li>Open <strong>WhatsApp Business</strong> on your phone.</li>
             <li><strong>Settings → Linked devices → Link a device.</strong></li>
@@ -475,7 +475,7 @@ export const SettingsSection: React.FC<{ email?: string; name?: string | null; o
           const r = new FileReader(); r.onload = () => setPrefs((p: any) => ({ ...p, agentPhoto: String(r.result) })); r.readAsDataURL(file);
         }} />
       </label>
-      {prefs.agentPhoto && <img src={prefs.agentPhoto} alt="Agent" className="h-20 w-20 rounded-full object-cover" />}
+      {prefs.agentPhoto && <img decoding="async" src={prefs.agentPhoto} alt="Agent" className="h-20 w-20 rounded-full object-cover" />}
       <p className="text-xs text-slate-400">Public bio page: <a className="font-bold text-amber-300 underline" href="/agent/mark" target="_blank" rel="noreferrer">/agent/mark</a> — save profile to publish changes.</p>
       <button className={btnCls} onClick={async () => {
         await wapi('/api/auth/profile', { method: 'PATCH', body: JSON.stringify({ name: displayName }) }).catch((e: any) => setError(e.message));

@@ -215,6 +215,7 @@ export function OffplanPortal() {
     bookingTimeline: '', message: '', website: '',
   });
   const [sending, setSending] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<{ acknowledgement: string; questions: string[]; priority: string } | null>(null);
 
@@ -292,20 +293,20 @@ export function OffplanPortal() {
     <div className="min-h-screen bg-[#F4F7F5] font-sans text-slate-800">
       {/* Header */}
       <header className="sticky top-0 z-40 border-b border-emerald-900/10 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
           <div className="flex items-center gap-2.5">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-700 text-white"><Building2 className="h-5 w-5" /></span>
             <div className="leading-tight">
               <p className="font-bold text-slate-900">Master Dubai Realtor</p>
-              <p className="text-xs text-slate-500">Mark Stephen · Broker · UAE Off-Plan</p>
+              <p className="truncate text-xs text-slate-500">Mark Stephen · Broker · UAE Off-Plan</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={copyLink} className="flex items-center gap-1.5 rounded-full border border-emerald-700/30 px-3 py-2 text-[13px] font-semibold text-emerald-800">
+            <button onClick={copyLink} className="hidden min-h-11 items-center gap-1.5 rounded-full border border-emerald-700/30 px-3 py-2 text-[13px] font-semibold text-emerald-800 min-[400px]:flex">
               <Copy className="h-4 w-4" />{copied ? 'Copied!' : 'Copy link'}
             </button>
             <a href={`https://wa.me/?text=${encodeURIComponent(`${shareText} ${portalUrl}`)}`} target="_blank" rel="noreferrer"
-              className="flex items-center gap-1.5 rounded-full bg-emerald-700 px-3 py-2 text-[13px] font-semibold text-white">
+              className="flex min-h-11 items-center gap-1.5 rounded-full bg-emerald-700 px-3.5 py-2 text-[13px] font-semibold text-white">
               <Share2 className="h-4 w-4" />Share
             </a>
           </div>
@@ -313,14 +314,14 @@ export function OffplanPortal() {
       </header>
 
       {/* Hero */}
-      <section className="relative overflow-hidden">
-        <img src={HERO} alt="Dubai skyline at sunset" className="absolute inset-0 h-full w-full object-cover" fetchPriority="high" />
+      <section className="relative overflow-hidden bg-emerald-950">
+        <img decoding="async" src={HERO} alt="" aria-hidden="true" onError={(e)=>{(e.target as HTMLImageElement).style.display='none';}} className="absolute inset-0 h-full w-full object-cover" fetchPriority="high" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/35 to-black/20" />
-        <div className="relative mx-auto max-w-6xl px-4 py-16 sm:py-24">
+        <div className="relative mx-auto max-w-6xl px-4 pb-14 pt-10 sm:py-24">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-white backdrop-blur">
             <Sparkles className="h-3.5 w-3.5" /> UAE Off-Plan · New Launches
           </span>
-          <h1 className="mt-4 max-w-2xl text-4xl font-black leading-tight text-white sm:text-5xl">
+          <h1 className="mt-4 max-w-2xl text-[32px] font-black leading-[1.12] text-white sm:text-5xl">
             Own tomorrow’s address, at today’s launch price.
           </h1>
           <p className="mt-3 max-w-xl text-[15px] text-white/90">
@@ -328,14 +329,14 @@ export function OffplanPortal() {
             Mark will confirm price, payment plan and availability for you personally.
           </p>
           <p className="mt-4 inline-block rounded-2xl bg-white px-4 py-3 text-sm font-black text-emerald-900 shadow">Dubai studios from AED 510,000 indicative · Golden Visa projects AED 2M+</p>
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-4 grid gap-2 min-[430px]:flex min-[430px]:flex-wrap">
             <button onClick={() => enquire(PROJECTS[0])} className="rounded-full bg-emerald-600 px-5 py-3 text-sm font-black text-white shadow">Enquire — Arts District from AED 510K</button>
             <a href="https://wa.me/971585538382?text=Hi%20Mark%2C%20I%27m%20interested%20in%20UAE%20off-plan.%20Please%20share%20available%20projects." target="_blank" rel="noreferrer" className="rounded-full bg-white px-5 py-3 text-sm font-black text-emerald-900 shadow">WhatsApp Mark</a>
           </div>
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="ep-scroll -mx-4 mt-4 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
             {EMIRATES.slice(1).map((e) => (
               <button key={e} onClick={() => { setEmirate(e); setArea(''); document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth' }); }}
-                className="rounded-full bg-white px-4 py-2 text-sm font-bold text-emerald-900 shadow">
+                className="min-h-11 shrink-0 rounded-full bg-white px-4 py-2 text-sm font-bold text-emerald-900 shadow">
                 {e}
               </button>
             ))}
@@ -344,18 +345,18 @@ export function OffplanPortal() {
       </section>
 
       {/* Filters */}
-      <section id="projects" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-8">
+      <section id="projects" className="mx-auto max-w-6xl scroll-mt-20 px-3 pt-7 sm:px-4 sm:pt-8">
         <h2 className="text-2xl font-black text-slate-900">Off-plan projects with inventory</h2>
         <p className="mt-1 text-sm text-slate-500">Only projects still selling — {availableCount} Available, plus Limited / Verify-availability stock, checked 21 Dec 2026. Sold-out and completed projects are removed. Starting prices are indicative (source on each card); Mark confirms live units before you book. Photos are developer marketing images (credit on each card) unless labelled indicative.</p>
-        <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+        <div className="ep-scroll -mx-3 mt-4 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
           {EMIRATES.map((e) => (
             <button key={e} onClick={() => { setEmirate(e); setArea(''); }}
-              className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold ${emirate === e ? 'bg-emerald-700 text-white' : 'bg-white text-slate-700 border border-emerald-900/15'}`}>
+              className={`min-h-11 shrink-0 rounded-full px-4 py-2 text-sm font-bold ${emirate === e ? 'bg-emerald-700 text-white' : 'bg-white text-slate-700 border border-emerald-900/15'}`}>
               {e}
             </button>
           ))}
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="mt-3 grid grid-cols-2 gap-2 [&>select]:min-w-0 sm:grid-cols-3 lg:grid-cols-5">
           <select aria-label="Area" value={area} onChange={(e) => setArea(e.target.value)} className={inputCls}>
             <option value="">All areas</option>{areas.map((a) => <option key={a}>{a}</option>)}
           </select>
@@ -374,10 +375,10 @@ export function OffplanPortal() {
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button onClick={() => setAvailableOnly((v) => !v)} aria-pressed={availableOnly}
-            className={`rounded-full px-4 py-2 text-sm font-bold ${availableOnly ? 'bg-emerald-700 text-white' : 'bg-white text-slate-700 border border-emerald-900/15'}`}>
+            className={`min-h-11 rounded-full px-4 py-2 text-sm font-bold ${availableOnly ? 'bg-emerald-700 text-white' : 'bg-white text-slate-700 border border-emerald-900/15'}`}>
             ● Available only ({availableCount})
           </button>
-          <select aria-label="Sort projects" value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="rounded-full border border-emerald-900/15 bg-white px-4 py-2 text-sm font-bold text-slate-700">
+          <select aria-label="Sort projects" value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="min-h-11 max-w-full rounded-full border border-emerald-900/15 bg-white px-4 py-2 text-sm font-bold text-slate-700">
             <option value="inventory">Sort: Available first</option>
             <option value="price-asc">Sort: Price low → high</option>
             <option value="price-desc">Sort: Price high → low</option>
@@ -395,14 +396,14 @@ export function OffplanPortal() {
           {filtered.map((p) => (
             <article key={p.id} className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-emerald-900/10">
               <button onClick={() => setDetail(p)} className="relative block w-full text-left">
-                <img src={p.photo} alt={p.area} loading="lazy" className="h-52 w-full object-cover" />
+                <img src={p.photo} alt={p.name} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="ep-img w-full" />
                 <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-white backdrop-blur">{p.emirate}</span>
                 <span className={`absolute bottom-3 left-3 rounded-full px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-white ${p.inventoryStatus === 'Available' ? 'bg-emerald-600' : p.inventoryStatus === 'Limited' ? 'bg-rose-600' : 'bg-amber-500'}`}>● {p.inventoryStatus}</span>
                 {p.goldenVisa && (
                   <span className="absolute right-3 top-3 rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-amber-950">{p.gvLabel || 'Golden Visa'}</span>
                 )}
               </button>
-              <div className="p-5">
+              <div className="p-4 sm:p-5">
                 <p className="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-emerald-700"><MapPin className="h-3.5 w-3.5" />{p.area}</p>
                 <h3 className="mt-1 text-lg font-black leading-snug text-slate-900">{p.name}</h3>
                 <p className="mt-1.5 text-sm font-semibold text-emerald-800">{p.usp}</p>
@@ -416,7 +417,7 @@ export function OffplanPortal() {
                 <p className="text-[13px] text-slate-500">Plan {p.planLabel} · Handover {p.handoverLabel}</p>
                 <p className="mt-2 text-[12px] font-semibold text-emerald-800">{p.inventoryNote} · Checked {p.lastChecked}</p>
                 <p className="mt-1 text-[11px] text-slate-400">Source: {p.source}, {p.sourceDate}.</p>
-                <p className="text-[11px] text-slate-400"><a href={p.photoSourceUrl} target="_blank" rel="noreferrer" className="underline">{p.photoCredit}</a></p>
+                <p className="text-[11px] text-slate-400"><a href={p.photoSourceUrl} target="_blank" rel="noreferrer" className="inline-block py-1 underline">{p.photoCredit}</a></p>
                 <div className="mt-4 flex gap-2">
                   <button onClick={() => enquire(p)} className="flex-1 rounded-full bg-emerald-700 py-3 text-sm font-bold text-white">Book / Enquire</button>
                   <button onClick={() => setDetail(p)} className="rounded-full border border-emerald-700/30 px-4 py-3 text-sm font-bold text-emerald-800">Details</button>
@@ -428,7 +429,7 @@ export function OffplanPortal() {
       </section>
 
       {/* Golden Visa + finance rules */}
-      <section className="mx-auto max-w-6xl px-4 py-10">
+      <section className="mx-auto max-w-6xl px-3 py-8 sm:px-4 sm:py-10">
         <div className="grid gap-5 md:grid-cols-2">
           <div className="rounded-3xl bg-emerald-900 p-6 text-white">
             <h3 className="flex items-center gap-2 text-xl font-black"><ShieldCheck className="h-5 w-5 text-amber-300" /> UAE Golden Visa — AED 2M+</h3>
@@ -453,10 +454,10 @@ export function OffplanPortal() {
       </section>
 
       {/* Enquiry form */}
-      <section ref={formRef} className="mx-auto max-w-3xl scroll-mt-20 px-4 pb-24 sm:pb-14">
-        <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-emerald-900/10 sm:p-8">
+      <section ref={formRef} className="mx-auto max-w-3xl scroll-mt-20 px-3 pb-28 sm:px-4 sm:pb-14">
+        <div className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-emerald-900/10 sm:p-8">
           <h2 className="text-2xl font-black text-slate-900">Book / Enquire</h2>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-500">30 seconds: name, WhatsApp and budget is enough. <br className="sm:hidden" />
             {selected ? <>Enquiring about <strong className="text-slate-800">{selected.name}</strong>. </> : 'Tell Mark what you are looking for. '}
             He replies personally on WhatsApp — no spam, no obligation.
           </p>
@@ -478,7 +479,9 @@ export function OffplanPortal() {
             <form onSubmit={submit} className="mt-6 grid gap-4 sm:grid-cols-2">
               <div><label className={labelCls}>Your name *</label><input required value={form.name} onChange={set('name')} placeholder="Full name" className={inputCls} autoComplete="name" /></div>
               <div><label className={labelCls}>WhatsApp number *</label><input required value={form.whatsapp} onChange={set('whatsapp')} placeholder="+971 50 000 0000" className={inputCls} autoComplete="tel" inputMode="tel" /></div>
-              <div><label className={labelCls}>Budget (AED)</label><input value={form.budgetAED} onChange={set('budgetAED')} placeholder="e.g. 1,500,000" className={inputCls} inputMode="numeric" /></div>
+              <div><label className={labelCls}>Budget (AED) — helps Mark shortlist</label><input value={form.budgetAED} onChange={set('budgetAED')} placeholder="e.g. 1,500,000" className={inputCls} inputMode="numeric" /></div>
+              <button type="button" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore} className="flex min-h-11 items-center justify-between rounded-2xl border border-emerald-700/25 px-4 py-2.5 text-left text-sm font-bold text-emerald-800 sm:col-span-2"><span>{showMore ? 'Hide extra details' : 'Add details (optional) — plan, timeline, Golden Visa'}</span><ChevronDown className={`h-4 w-4 transition ${showMore ? 'rotate-180' : ''}`} /></button>
+              {showMore && (<>
               <div><label className={labelCls}>Down payment / booking amount ready?</label>
                 <select value={form.downPayment} onChange={set('downPayment')} className={inputCls}>
                   <option value="">Select…</option><option>Ready now</option><option>Ready within 1 month</option><option>Not yet — planning</option>
@@ -514,6 +517,7 @@ export function OffplanPortal() {
                 </select></div>
               <div className="sm:col-span-2"><label className={labelCls}>Message (optional)</label>
                 <textarea value={form.message} onChange={set('message')} rows={3} placeholder="Anything Mark should know — area, beds, developer preference…" className={inputCls} /></div>
+              </>)}
               <input value={form.website} onChange={set('website')} className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
               {error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 sm:col-span-2">{error}</p>}
               <button disabled={sending} className="flex items-center justify-center gap-2 rounded-full bg-emerald-700 py-3.5 font-bold text-white disabled:opacity-60 sm:col-span-2">
@@ -529,7 +533,7 @@ export function OffplanPortal() {
         </div>
       </section>
 
-      <div className="fixed inset-x-3 bottom-3 z-40 flex gap-2 sm:hidden">
+      <div className="fixed inset-x-3 bottom-[calc(.75rem+env(safe-area-inset-bottom))] z-40 flex gap-2 rounded-full bg-white/85 p-1.5 shadow-xl ring-1 ring-emerald-900/10 backdrop-blur sm:hidden">
         <a href="https://wa.me/971585538382?text=Hi%20Mark%2C%20I%27m%20interested%20in%20UAE%20off-plan." target="_blank" rel="noreferrer" className="flex-1 rounded-full bg-emerald-700 py-3.5 text-center text-sm font-black text-white shadow-lg">WhatsApp Mark</a>
         <button onClick={() => enquire(selected)} className="flex-1 rounded-full bg-slate-900 py-3.5 text-sm font-black text-white shadow-lg">Enquire now</button>
       </div>
@@ -543,13 +547,13 @@ export function OffplanPortal() {
       {/* Detail modal */}
       {detail && (
         <div className="fixed inset-0 z-50 flex items-end bg-black/60 sm:items-center sm:justify-center" onClick={() => setDetail(null)}>
-          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+          <div className="max-h-[94dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
             <div className="relative">
-              <img src={detail.photo} alt={detail.area} className="h-64 w-full object-cover sm:h-80" />
-              <button onClick={() => setDetail(null)} aria-label="Close" className="absolute right-3 top-3 rounded-full bg-black/55 p-2 text-white"><X className="h-5 w-5" /></button>
+              <img src={detail.photo} alt={detail.name} decoding="async" referrerPolicy="no-referrer" className="ep-img-hero w-full" />
+              <button onClick={() => setDetail(null)} aria-label="Close" className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white"><X className="h-5 w-5" /></button>
               {detail.goldenVisa && <span className="absolute left-3 top-3 rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-black uppercase text-amber-950">{detail.gvLabel || 'Golden Visa eligible range'}</span>}
             </div>
-            <div className="p-6">
+            <div className="p-4 sm:p-6">
               <p className="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-emerald-700"><MapPin className="h-3.5 w-3.5" />{detail.area} · {detail.emirate}</p>
               <h3 className="mt-1 text-2xl font-black text-slate-900">{detail.name}</h3>
               <p className="mt-2 font-semibold text-emerald-800">{detail.usp}</p>

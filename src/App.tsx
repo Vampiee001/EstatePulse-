@@ -1,18 +1,32 @@
 import React, { useEffect, useState } from 'react';
-import { LandingPage } from './components/LandingPage';
-import { OffplanPortal } from './components/OffplanPortal';
-import { AgentBioPage, PropertySharePage, OfferPage, OfferBuilderSection } from './components/AgentOffer';
+// Code-split: phone visitors to /offplan, /agent/mark, /property, /offer
+// download only that page — not the whole broker app (mobile speed).
+const LandingPage = React.lazy(() => import('./components/LandingPage').then(m => ({ default: m.LandingPage })));
+const OffplanPortal = React.lazy(() => import('./components/OffplanPortal').then(m => ({ default: m.OffplanPortal })));
+const AgentBioPage = React.lazy(() => import('./components/AgentOffer').then(m => ({ default: m.AgentBioPage })));
+const PropertySharePage = React.lazy(() => import('./components/AgentOffer').then(m => ({ default: m.PropertySharePage })));
+const OfferPage = React.lazy(() => import('./components/AgentOffer').then(m => ({ default: m.OfferPage })));
+const OfferBuilderSection = React.lazy(() => import('./components/AgentOffer').then(m => ({ default: m.OfferBuilderSection })));
 import { clearToken, fetchMe, openBillingPortal, startCheckout, type AccountUser } from './lib/auth';
 import { Header, NAV } from './components/Header';
-import { LeadGenSection } from './components/LeadGenSection';
-import { BuyerQualificationSection } from './components/BuyerQualificationSection';
-import { WhatsAppExtractorSection } from './components/WhatsAppExtractorSection';
-import { MilestoneReminderSection } from './components/MilestoneReminderSection';
-import { RoiCalculatorSection } from './components/RoiCalculatorSection';
-import { BrokerDatabaseSection } from './components/BrokerDatabaseSection';
-import { PipelineSection, InventorySection, ListingPackSection } from './components/CrmSections';
-import { PublishSection, WhatsAppConnectSection, ReportsSection, SupportSection, SettingsSection, BusinessSection } from './components/WorkspaceSections';
-import { CopilotAssistantDrawer } from './components/CopilotAssistantDrawer';
+const lazySection = (load: () => Promise<any>, name: string): React.LazyExoticComponent<React.ComponentType<any>> => React.lazy(() => load().then(m => ({ default: m[name] })));
+const LeadGenSection = lazySection(() => import('./components/LeadGenSection'), 'LeadGenSection');
+const BuyerQualificationSection = lazySection(() => import('./components/BuyerQualificationSection'), 'BuyerQualificationSection');
+const WhatsAppExtractorSection = lazySection(() => import('./components/WhatsAppExtractorSection'), 'WhatsAppExtractorSection');
+const MilestoneReminderSection = lazySection(() => import('./components/MilestoneReminderSection'), 'MilestoneReminderSection');
+const RoiCalculatorSection = lazySection(() => import('./components/RoiCalculatorSection'), 'RoiCalculatorSection');
+const BrokerDatabaseSection = lazySection(() => import('./components/BrokerDatabaseSection'), 'BrokerDatabaseSection');
+const PipelineSection = lazySection(() => import('./components/CrmSections'), 'PipelineSection');
+const InventorySection = lazySection(() => import('./components/CrmSections'), 'InventorySection');
+const ListingPackSection = lazySection(() => import('./components/CrmSections'), 'ListingPackSection');
+const PublishSection = lazySection(() => import('./components/WorkspaceSections'), 'PublishSection');
+const WhatsAppConnectSection = lazySection(() => import('./components/WorkspaceSections'), 'WhatsAppConnectSection');
+const ReportsSection = lazySection(() => import('./components/WorkspaceSections'), 'ReportsSection');
+const SupportSection = lazySection(() => import('./components/WorkspaceSections'), 'SupportSection');
+const SettingsSection = lazySection(() => import('./components/WorkspaceSections'), 'SettingsSection');
+const BusinessSection = lazySection(() => import('./components/WorkspaceSections'), 'BusinessSection');
+const CopilotAssistantDrawer = lazySection(() => import('./components/CopilotAssistantDrawer'), 'CopilotAssistantDrawer');
+const PageFallback = () => <div className="min-h-[60vh] bg-[#F4F7F5]" aria-label="Loading" />;
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { INITIAL_INVENTORY } from './data/mockInventory';
 import { INITIAL_BROKER_PROPERTIES } from './data/mockBrokerProperties';
@@ -34,10 +48,10 @@ export default function App() {
   // Public UAE off-plan portal — same service, no login (/offplan).
   if (typeof window !== 'undefined') {
     const path = window.location.pathname;
-    if (/^\/(offplan|off-plan)\/?$/.test(path)) return <OffplanPortal />;
-    if (/^\/agent\/mark\/?$/.test(path)) return <AgentBioPage />;
-    const prop = path.match(/^\/property\/([a-z0-9-]+)\/?$/); if (prop) return <PropertySharePage id={prop[1]} />;
-    const offer = path.match(/^\/offer\/([a-z0-9-]+)\/?$/i); if (offer) return <OfferPage id={offer[1]} />;
+    if (/^\/(offplan|off-plan)\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><OffplanPortal /></React.Suspense>;
+    if (/^\/agent\/mark\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><AgentBioPage /></React.Suspense>;
+    const prop = path.match(/^\/property\/([a-z0-9-]+)\/?$/); if (prop) return <React.Suspense fallback={<PageFallback />}><PropertySharePage id={prop[1]} /></React.Suspense>;
+    const offer = path.match(/^\/offer\/([a-z0-9-]+)\/?$/i); if (offer) return <React.Suspense fallback={<PageFallback />}><OfferPage id={offer[1]} /></React.Suspense>;
   }
   return <BrokerApp />;
 }
@@ -147,7 +161,7 @@ function BrokerApp() {
   }
 
   if (!account) {
-    return <LandingPage onAuthenticated={setAccount} billingNotice={billingNotice} />;
+    return <React.Suspense fallback={<PageFallback />}><LandingPage onAuthenticated={setAccount} billingNotice={billingNotice} /></React.Suspense>;
   }
 
   return (
@@ -159,7 +173,7 @@ function BrokerApp() {
       )}
       {/* Global Toast Notification */}
       {notification && (
-        <div className="fixed top-14 right-6 z-50 bg-emerald-950 border border-emerald-500/60 text-emerald-300 text-xs px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2 animate-bounce">
+        <div className="fixed inset-x-3 top-[calc(4.25rem+env(safe-area-inset-top))] z-50 bg-emerald-950 sm:inset-x-auto sm:right-6 border border-emerald-500/60 text-emerald-300 text-xs px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2 animate-bounce">
           <CheckCircle className="w-4 h-4 text-emerald-400" />
           <span>{notification}</span>
         </div>
@@ -176,7 +190,7 @@ function BrokerApp() {
         theme={theme} onTheme={applyTheme} />
 
       {/* Main Container */}
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-3 py-4 pb-36 sm:px-6 sm:py-5 md:pb-10 lg:px-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-3 py-4 pb-[calc(10rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-5 md:pb-10 lg:px-8">
         {/* Dynamic Context Header */}
         <div className="flex items-end justify-between gap-3 px-1 pt-1">
           <div className="space-y-1">
@@ -203,7 +217,7 @@ function BrokerApp() {
               <span className="hidden text-slate-600 sm:inline">•</span>
               <span className="hidden truncate text-xs text-slate-400 sm:inline">Dubai & Sharjah Freehold Hub</span>
             </div>
-            <h2 className="truncate text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+            <h2 className="text-[19px] font-extrabold leading-snug tracking-tight text-white sm:truncate sm:text-2xl">
               {activeTab === 'home' && 'Good day, Mark'}
               {activeTab === 'portfolio' && 'My Listings, Tenancies & Rent Radar'}
               {activeTab === 'leadgen' && 'Lead Generation & Multi-Channel Marketing'}
@@ -227,6 +241,7 @@ function BrokerApp() {
         </div>
 
         {/* Section View Switching */}
+        <React.Suspense fallback={<div className="min-h-40 rounded-3xl bg-white/60" aria-label="Loading" />}>
         {activeTab === 'home' && (
           <div className="space-y-5">
             <div className="ep-scroll -mx-3 flex snap-x gap-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0">
@@ -236,18 +251,18 @@ function BrokerApp() {
                 {label:'New / follow-up', value:leadStats.fresh, icon:Clock, tab:'pipeline', cls:'text-emerald-300'},
                 {label:'Inventory units', value:inventory.length, icon:Package, tab:'inventory', cls:'text-white'},
               ].map(k=>(
-                <button key={k.label} onClick={()=>setActiveTab(k.tab)} className="w-[42%] min-w-36 shrink-0 snap-start rounded-3xl border border-white/10 bg-[#111B2E] p-4 text-left sm:w-auto sm:p-5">
+                <button key={k.label} onClick={()=>setActiveTab(k.tab)} className="w-[46%] min-w-[132px] shrink-0 snap-start rounded-3xl border border-white/10 bg-[#111B2E] p-4 text-left sm:w-auto sm:p-5">
                   <k.icon className="mb-3 h-5 w-5 text-[#C99B3F]" />
                   <span className={`block text-3xl font-bold ${k.cls}`}>{k.value}</span>
                   <span className="text-sm text-slate-400">{k.label}</span>
                 </button>))}
             </div>
-            <div className="rounded-3xl border border-white/10 bg-[#111B2E] p-5">
+            <div className="rounded-3xl border border-white/10 bg-[#111B2E] p-4 sm:p-5">
               <h3 className="mb-1 text-base font-bold text-white">Quick actions</h3>
               <p className="mb-4 text-sm text-slate-400">Boost, generate, qualify, auto-reply, submit to developer.</p>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                 {NAV.filter(n=>n.tab!=='home').map(({tab,label,icon:Icon})=>(
-                  <button key={tab} onClick={()=>setActiveTab(tab)} className="rounded-2xl border border-white/10 bg-[#0B1220] p-4 text-left hover:border-[#C99B3F]/50">
+                  <button key={tab} onClick={()=>setActiveTab(tab)} className="min-h-[76px] rounded-2xl border border-white/10 bg-[#0B1220] p-3.5 text-left hover:border-[#C99B3F]/50 sm:p-4">
                     <Icon className="mb-2 h-5 w-5 text-[#E8C97E]" /><span className="block text-sm font-semibold text-white">{label}</span>
                   </button>))}
               </div>
@@ -315,13 +330,14 @@ function BrokerApp() {
         {activeTab === 'business' && <BusinessSection />}
         {activeTab === 'support' && <SupportSection />}
         {activeTab === 'settings' && <SettingsSection email={account.email} name={account.name} onTheme={applyTheme} />}
+        </React.Suspense>
       </main>
 
 
       {moreOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 md:hidden" onClick={()=>setMoreOpen(false)}>
-          <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-3xl bg-[#111B2E] p-5 pb-[calc(6rem+env(safe-area-inset-bottom))]" onClick={e=>e.stopPropagation()}>
-            <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-600" /><div className="mb-4 flex items-center justify-between"><h3 className="font-bold text-white">All tools</h3><button onClick={()=>setMoreOpen(false)} aria-label="Close"><X className="h-5 w-5 text-slate-300"/></button></div>
+          <div className="absolute inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-3xl bg-[#111B2E] p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:p-5" onClick={e=>e.stopPropagation()}>
+            <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-600" /><div className="mb-4 flex items-center justify-between"><h3 className="font-bold text-white">All tools</h3><button onClick={()=>setMoreOpen(false)} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full"><X className="h-5 w-5 text-slate-300"/></button></div>
             <a href="/offplan" className="mb-3 flex items-center justify-between rounded-2xl border border-emerald-500/40 bg-emerald-950/40 p-4">
               <span><span className="block text-sm font-bold text-white">UAE Off-Plan Portal</span>
               <span className="block text-xs text-slate-400">Public client page — share /offplan, enquiries land in Pipeline</span></span>
@@ -329,7 +345,7 @@ function BrokerApp() {
             </a>
             <div className="grid grid-cols-3 gap-3">
               {NAV.map(({tab,label,icon:Icon})=>(
-                <button key={tab} onClick={()=>{setActiveTab(tab);setMoreOpen(false);}} className={`rounded-2xl border p-4 text-left ${activeTab===tab?'border-[#C99B3F] bg-amber-950/50':'border-white/10 bg-[#0B1220]'}`}>
+                <button key={tab} onClick={()=>{setActiveTab(tab);setMoreOpen(false);}} className={`min-h-[84px] rounded-2xl border p-3.5 text-left sm:p-4 ${activeTab===tab?'border-[#C99B3F] bg-amber-950/50':'border-white/10 bg-[#0B1220]'}`}>
                   <Icon className="mb-2 h-5 w-5 text-[#E8C97E]"/><span className="block text-[13px] font-semibold text-white">{label}</span>
                 </button>))}
             </div>
@@ -339,16 +355,16 @@ function BrokerApp() {
       <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-[#0B1220]/95 backdrop-blur-xl md:hidden" style={{paddingBottom:'env(safe-area-inset-bottom)'}}>
         <div className="grid grid-cols-5">
           {[{tab:'home',label:'Home',icon:Home},{tab:'pipeline',label:'Pipeline',icon:Users},{tab:'buyer',label:'Qualify',icon:UserCheck},{tab:'portfolio',label:'Listings',icon:Building2}].map(({tab,label,icon:Icon})=>(
-            <button key={tab} onClick={()=>setActiveTab(tab)} className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${activeTab===tab?'text-[#E8C97E]':'text-slate-400'}`}>
+            <button key={tab} onClick={()=>setActiveTab(tab)} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-semibold ${activeTab===tab?'text-[#E8C97E]':'text-slate-400'}`}>
               <span className={`flex h-7 w-12 items-center justify-center rounded-full ${activeTab===tab?'bg-amber-950':''}`}><Icon className="h-5 w-5"/></span>{label}
             </button>))}
-          <button onClick={()=>setMoreOpen(true)} className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${moreOpen?'text-[#E8C97E]':'text-slate-400'}`}>
+          <button onClick={()=>setMoreOpen(true)} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-semibold ${moreOpen?'text-[#E8C97E]':'text-slate-400'}`}>
             <span className={`flex h-7 w-12 items-center justify-center rounded-full ${moreOpen?'bg-amber-950':''}`}><LayoutGrid className="h-5 w-5"/></span>More
           </button>
         </div>
       </nav>
       {/* Footer */}
-      <footer className="border-t border-slate-900 bg-slate-950 py-6 text-xs text-slate-400 mt-12">
+      <footer className="mt-12 hidden border-t border-slate-900 bg-slate-950 py-6 text-xs text-slate-400 md:block">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <Building2 className="w-4 h-4 text-amber-400" />
@@ -364,7 +380,7 @@ function BrokerApp() {
       </footer>
 
       {/* Interactive AI Broker Copilot Assistant Drawer */}
-      <CopilotAssistantDrawer />
+      <React.Suspense fallback={null}><CopilotAssistantDrawer /></React.Suspense>
 
       {/* Offline Connectivity Indicator */}
       <OfflineIndicator />

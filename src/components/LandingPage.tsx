@@ -216,22 +216,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
   return (
     <div className="ep-light min-h-screen bg-[#04101f] text-slate-100 font-sans">
       <header className="border-b border-amber-500/20 sticky top-0 z-40 bg-[#04101f]/90 backdrop-blur-xl">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-300 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/30"><Building2 className="w-5 h-5 text-slate-950" /></span>
             <span className="font-display font-bold text-white text-lg tracking-tight">
               EstatePulse <span className="text-amber-400">UAE</span>
             </span>
           </div>
-          <div className="flex items-center gap-3 text-sm">
-            <a href="/offplan" className="font-semibold text-emerald-300 hover:text-emerald-200">UAE Off-Plan</a>
-            <a href="#pricing" className="text-slate-300 hover:text-white">Pricing</a>
+          <div className="flex items-center gap-2 text-sm sm:gap-3">
+            <a href="/offplan" className="inline-flex min-h-11 items-center font-semibold text-emerald-300 hover:text-emerald-200">UAE Off-Plan</a>
+            <a href="#pricing" className="hidden min-h-11 items-center text-slate-300 hover:text-white min-[430px]:inline-flex">Pricing</a>
             <button
               onClick={() => {
                 switchMode('login');
                 document.getElementById('auth-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
               }}
-              className="px-3 py-1.5 rounded-lg border border-slate-700 text-slate-200 hover:border-amber-500"
+              className="min-h-11 px-3.5 py-2 rounded-xl border border-slate-700 text-slate-200 hover:border-amber-500"
             >
               Log in
             </button>
@@ -241,7 +241,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
 
       <div className="ep-hero relative overflow-hidden bg-[#04101f]">
         {/* Fallback artwork, revealed if the photo fails to load */}
-        <img src="/images/hero-dubai.svg" alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover" />
+        <img decoding="async" src="/images/hero-dubai.svg" alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover" />
         <img
           src={HERO_PHOTO}
           alt="Dubai skyline and Burj Khalifa at sunset"
@@ -252,7 +252,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#04101f]/70 via-[#04101f]/55 to-[#04101f]" />
         <div className="absolute inset-0 bg-gradient-to-r from-[#04101f]/85 via-[#04101f]/35 to-transparent" />
-      <main className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <main className="relative max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         {billingNotice && (
           <div className="mt-6 rounded-xl border border-amber-500/50 bg-amber-950/40 text-amber-200 text-sm px-4 py-3">
             {billingNotice}
@@ -260,15 +260,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
         )}
 
         {/* Hero + auth */}
-        <section className="py-16 sm:py-24 grid lg:grid-cols-2 gap-10 items-start">
+        <section className="py-9 sm:py-24 grid lg:grid-cols-2 gap-8 sm:gap-10 items-start">
           <div className="space-y-5">
             <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-amber-400 border border-amber-500/40 bg-amber-500/10 rounded px-2 py-1">
               For UAE property brokers
             </span>
-            <h1 className="font-display text-5xl sm:text-6xl font-black tracking-tight text-white leading-[1.05] drop-shadow-lg">
+            <h1 className="font-display text-[38px] sm:text-6xl font-black tracking-tight text-white leading-[1.08] drop-shadow-lg">
               List faster. Reply first. <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-amber-600">Close more deals.</span>
             </h1>
-            <p className="text-slate-200 text-lg leading-relaxed max-w-xl">
+            <p className="text-slate-200 text-base sm:text-lg leading-relaxed max-w-xl">
               AI copilot for UAE brokers: listings, lead replies, qualification and notices — DLD, RERA and Golden Visa built in.
             </p>
             <ul className="space-y-2 text-sm text-slate-300">
@@ -292,7 +292,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
             </div>
           </div>
 
-          <div id="auth-box" className="bg-[#07182e]/90 backdrop-blur-xl border border-amber-500/25 rounded-3xl p-6 shadow-2xl shadow-black/60">
+          <div id="auth-box" className="scroll-mt-20 bg-[#07182e]/90 backdrop-blur-xl border border-amber-500/25 rounded-3xl p-4 sm:p-6 shadow-2xl shadow-black/60">
             <div className="flex rounded-lg bg-slate-950 border border-slate-800 p-1 mb-5 text-sm">
               {(['signup', 'login'] as const).map((m) => (
                 <button
@@ -409,16 +409,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
       </main>
       </div>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         {/* Showcase photo cards */}
-        <section className="py-14">
+        <section className="py-10 sm:py-14">
           <p className="text-[11px] font-bold uppercase tracking-[0.25em] text-amber-400 text-center">Built for the UAE market</p>
           <h2 className="font-display text-3xl sm:text-4xl font-black text-white text-center mt-2">Built to close</h2>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-10">
             {SHOWCASE.map((c) => (
               <article key={c.title} className="group rounded-3xl overflow-hidden border border-slate-800 bg-slate-900 shadow-xl shadow-black/40 hover:border-amber-500/50 transition">
                 <div className="relative h-44 overflow-hidden bg-slate-800">
-                  <img src={c.fallback} alt="" aria-hidden="true" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+                  <img decoding="async" src={c.fallback} alt="" aria-hidden="true" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
                   <img
                     src={c.img}
                     alt={c.alt}
@@ -453,7 +453,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
         </section>
 
         {/* Pricing */}
-        <section id="pricing" className="py-14">
+        <section id="pricing" className="scroll-mt-20 py-10 sm:py-14">
           <h2 className="font-display text-3xl sm:text-4xl font-black text-white text-center">Simple pricing, in dirhams</h2>
           <p className="text-slate-400 text-center mt-2 text-sm">
             Less than one boosted Marketplace listing. Cancel anytime.
@@ -476,7 +476,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
                 <h3 className="text-lg font-bold text-white mt-2">{plan.name}</h3>
                 <p className="text-sm text-slate-400">{plan.blurb}</p>
                 <p className="mt-4">
-                  <span className="font-display text-5xl font-black text-white">AED {plan.price}</span>
+                  <span className="font-display text-4xl sm:text-5xl font-black text-white">AED {plan.price}</span>
                   <span className="text-slate-400 text-sm"> /month</span>
                 </p>
                 <ul className="space-y-2 mt-5 text-sm text-slate-300">

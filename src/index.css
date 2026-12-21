@@ -164,3 +164,55 @@ button{cursor:pointer}
   img{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   @page{margin:12mm}
 }
+
+/* ============================================================
+   MOBILE-FIRST POLISH (360–430px phones first)
+   Global guardrails so every tab/page behaves on a phone:
+   no sideways scroll, 44px tap targets, readable type,
+   16px inputs (no iOS zoom), safe-area aware sticky bars.
+   ============================================================ */
+html{ -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+html,body,#root{ max-width:100%; overflow-x:clip; }
+body{ overflow-wrap:break-word; }
+img,video,canvas,svg{ max-width:100%; }
+img{ height:auto; }
+img.object-cover,img.absolute{ height:100%; }
+.ep-img{ aspect-ratio:16/10; object-fit:cover; width:100%; }
+.ep-img-hero{ aspect-ratio:4/3; object-fit:cover; width:100%; }
+@media (min-width:640px){ .ep-img-hero{ aspect-ratio:16/7; } }
+.ep-scroll,.overflow-x-auto{ scrollbar-width:none; -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain; scroll-snap-type:x proximity; }
+.ep-scroll::-webkit-scrollbar,.overflow-x-auto::-webkit-scrollbar{ display:none; }
+:focus-visible{ outline:3px solid rgba(11,138,95,.45); outline-offset:2px; }
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{ animation-duration:.01ms!important; transition-duration:.01ms!important; }
+}
+@media (max-width:767px){
+  body{ font-size:15px; line-height:1.5; }
+  /* Readable minimum type on phones */
+  .text-xs{ font-size:13px!important; line-height:1.45!important; }
+  [class~="text-[10px]"],[class~="text-[11px]"]{ font-size:12px!important; line-height:1.4!important; }
+  [class~="text-[13px]"]{ font-size:13.5px!important; }
+  /* 44px tap targets */
+  button,[role="button"],select,input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),textarea{
+    min-height:44px;
+  }
+  a[class*="rounded-full"],a[class*="rounded-xl"],a[class*="rounded-lg"]{
+    min-height:44px; display:inline-flex; align-items:center; justify-content:center;
+  }
+  input[type="checkbox"],input[type="radio"]{ width:20px; height:20px; flex-shrink:0; }
+  /* 16px inputs stop iOS auto-zoom; comfortable height */
+  input,select,textarea{ font-size:16px!important; min-width:0; }
+  select{ text-overflow:ellipsis; }
+  textarea{ line-height:1.5; }
+  /* Nothing may force the page wider than the phone */
+  main,section,article,header,footer,form,div{ min-width:0; }
+  table{ display:block; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  pre,code{ white-space:pre-wrap; overflow-wrap:anywhere; }
+  h1{ overflow-wrap:break-word; }
+  /* Sticky/fixed bars respect the notch/home indicator */
+  .ep-safe-bottom{ padding-bottom:calc(.75rem + env(safe-area-inset-bottom)); }
+  .ep-safe-top{ padding-top:env(safe-area-inset-top); }
+  /* Cards breathe less, content gets the width */
+  main section{ scroll-margin-top:76px; }
+}

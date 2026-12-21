@@ -132,10 +132,10 @@ export const CopilotAssistantDrawer: React.FC = () => {
       {/* Slide-over / Modal Chat Window */}
       {isOpen && (
         <div
-          className={`fixed inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[60] flex max-h-[calc(100dvh-6rem-env(safe-area-inset-bottom))] flex-col overflow-hidden rounded-3xl border border-slate-800 bg-slate-950 shadow-2xl transition-all duration-200 md:inset-x-auto md:bottom-6 md:right-6 md:max-h-[calc(100dvh-3rem)] ${
+          className={`fixed inset-x-2 sm:inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[60] flex max-h-[calc(100dvh-6rem-env(safe-area-inset-bottom))] flex-col overflow-hidden rounded-3xl border border-slate-800 bg-slate-950 shadow-2xl transition-all duration-200 md:inset-x-auto md:bottom-6 md:right-6 md:max-h-[calc(100dvh-3rem)] ${
             isExpanded
               ? 'h-[85dvh] md:w-[720px]'
-              : 'h-[580px] sm:left-auto sm:w-[420px]'
+              : 'h-[min(620px,calc(100dvh-6.5rem))] sm:left-auto sm:w-[420px]'
           }`}
         >
           {/* Header */}
@@ -157,7 +157,7 @@ export const CopilotAssistantDrawer: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsExpanded(!isExpanded)}
-                className="p-1.5 hover:text-white rounded-lg hover:bg-slate-800"
+                className="flex h-11 w-11 items-center justify-center hover:text-white rounded-xl hover:bg-slate-800"
                 title={isExpanded ? 'Minimize' : 'Maximize'}
               >
                 {isExpanded ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -165,7 +165,7 @@ export const CopilotAssistantDrawer: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="p-1.5 hover:text-white rounded-lg hover:bg-slate-800"
+                className="flex h-11 w-11 items-center justify-center hover:text-white rounded-xl hover:bg-slate-800"
                 title="Close"
               >
                 <X className="w-4 h-4" />
@@ -174,7 +174,7 @@ export const CopilotAssistantDrawer: React.FC = () => {
           </div>
 
           {/* Messages Scroll Area */}
-          <div className="flex-1 p-4 overflow-y-auto space-y-3.5 text-xs">
+          <div className="flex-1 overflow-y-auto overscroll-contain p-3.5 space-y-3.5 text-sm sm:p-4">
             {messages.map((m) => {
               const isAssistant = m.sender === 'assistant';
               return (
@@ -218,13 +218,13 @@ export const CopilotAssistantDrawer: React.FC = () => {
           </div>
 
           {/* Quick Prompt Chips */}
-          <div className="px-3 py-2 bg-slate-900/60 border-t border-slate-800/80 flex items-center gap-1.5 overflow-x-auto text-[11px] whitespace-nowrap">
+          <div className="ep-scroll flex items-center gap-1.5 overflow-x-auto whitespace-nowrap border-t border-slate-800/80 bg-slate-900/60 px-3 py-2 text-[12px]">
             {quickPrompts.map((qp, i) => (
               <button
                 key={i}
                 type="button"
                 onClick={() => handleSend(qp)}
-                className="px-2.5 py-1 bg-slate-800/90 hover:bg-slate-800 text-slate-300 hover:text-amber-300 rounded-full border border-slate-700/60 transition-all"
+                className="min-h-11 shrink-0 rounded-full border border-slate-700/60 bg-slate-800/90 px-3.5 py-2 text-slate-300 transition-all hover:bg-slate-800 hover:text-amber-300"
               >
                 {qp}
               </button>
@@ -232,7 +232,7 @@ export const CopilotAssistantDrawer: React.FC = () => {
           </div>
 
           {/* Input Box */}
-          <div className="p-3 bg-slate-900 border-t border-slate-800 flex items-center gap-2">
+          <div className="flex items-center gap-2 border-t border-slate-800 bg-slate-900 p-3 pb-[calc(.75rem+env(safe-area-inset-bottom))] md:pb-3">
             <input
               type="text"
               value={input}
@@ -244,14 +244,14 @@ export const CopilotAssistantDrawer: React.FC = () => {
                 }
               }}
               placeholder="Ask DLD, Golden Visa, off-plan…"
-              className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+              className="min-h-12 min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-base text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
             />
 
             <button
               type="button"
               onClick={() => handleSend()}
               disabled={isLoading || !input.trim()}
-              className="p-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl transition-all disabled:opacity-40"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-slate-950 transition-all hover:bg-amber-400 disabled:opacity-40"
             >
               <Send className="w-4 h-4" />
             </button>

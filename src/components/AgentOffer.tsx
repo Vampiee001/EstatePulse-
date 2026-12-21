@@ -13,7 +13,7 @@ const DEFAULT_AGENT: any = { name: 'Mark Stephen', title: 'Master Dubai Realtor 
 function AgentFooter({ agent }: { agent: any }) {
   const a = { ...DEFAULT_AGENT, ...agent };
   return <footer className="mt-8 flex flex-wrap items-center gap-4 rounded-3xl bg-[#0B3B2E] p-5 text-white print:bg-white print:text-slate-900 print:border">
-    {a.photo ? <img src={a.photo} alt={a.name} className="h-16 w-16 rounded-full object-cover" />
+    {a.photo ? <img decoding="async" src={a.photo} alt={a.name} className="h-16 w-16 rounded-full object-cover" />
       : <span className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-600 text-xl font-extrabold text-white">MS</span>}
     <div className="min-w-0 flex-1">
       <p className="font-extrabold">{a.name}</p><p className="text-sm opacity-90">{a.title}{a.company ? ` · ${a.company}` : ''}</p>
@@ -26,7 +26,8 @@ function AgentFooter({ agent }: { agent: any }) {
     </div>
   </footer>;
 }
-const Shell = ({ children }: any) => <div className="min-h-screen bg-[#F4F7F5] text-slate-900"><main className="mx-auto max-w-3xl px-4 py-6 sm:py-10">{children}</main></div>;
+const Shell = ({ children }: any) => <div className="min-h-screen bg-[#F4F7F5] text-slate-900"><main className="mx-auto max-w-3xl px-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:py-10 sm:pb-10 print:pb-0">{children}</main></div>;
+const StickyBar = ({ children }: any) => <div className="fixed inset-x-3 bottom-[calc(.75rem+env(safe-area-inset-bottom))] z-40 flex gap-2 rounded-full bg-white/90 p-1.5 shadow-xl ring-1 ring-emerald-900/10 backdrop-blur sm:hidden print:hidden">{children}</div>;
 
 export const AgentBioPage: React.FC = () => {
   const [agent, setAgent] = useState<any>(DEFAULT_AGENT);
@@ -34,21 +35,21 @@ export const AgentBioPage: React.FC = () => {
   const featured = PROJECTS.filter(p => p.inventoryStatus === 'Available').slice(0, 6);
   return <Shell>
     <div className="overflow-hidden rounded-[28px] bg-white shadow-sm">
-      <div className="bg-[#0B3B2E] p-6 text-white sm:p-8">
-        {agent.photo ? <img src={agent.photo} alt={agent.name} className="h-24 w-24 rounded-full border-4 border-white/30 object-cover" />
+      <div className="bg-[#0B3B2E] p-5 text-white sm:p-8">
+        {agent.photo ? <img decoding="async" src={agent.photo} alt={agent.name} className="h-24 w-24 rounded-full border-4 border-white/30 object-cover" />
           : <span className="flex h-24 w-24 items-center justify-center rounded-full bg-emerald-600 text-3xl font-extrabold">MS</span>}
-        <h1 className="mt-4 text-3xl font-extrabold">{agent.name}</h1>
+        <h1 className="mt-4 text-[28px] font-extrabold leading-tight sm:text-3xl">{agent.name}</h1>
         <p className="font-semibold text-emerald-200">{agent.title}</p>
         <p className="mt-1 text-sm text-white/80">{agent.areas}{agent.company ? ` · ${agent.company}` : ''}</p>
       </div>
-      <div className="p-6 sm:p-8">
+      <div className="p-5 sm:p-8">
         <p className="leading-relaxed text-slate-700">{agent.bio || DEFAULT_AGENT.bio}</p>
         <div className="mt-5 flex flex-wrap gap-2">
           {['UAE Off-Plan', 'Golden Visa AED 2M+', 'Payment Plans', 'Developer Submissions'].map(t =>
             <span key={t} className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800">{t}</span>)}
         </div>
         <p className="mt-5 text-sm text-slate-600">{[agent.phone, agent.email, agent.instagram, agent.brokerCode && `Broker code ${agent.brokerCode}`].filter(Boolean).join(' · ')}</p>
-        <div className="mt-5 flex flex-wrap gap-3">
+        <div className="mt-5 grid gap-2 min-[430px]:flex min-[430px]:flex-wrap sm:gap-3">
           <a href={wa(agent.whatsappNumber || agent.phone, 'Hi Mark, please send me UAE off-plan options.')} target="_blank" rel="noreferrer" className="rounded-full bg-emerald-700 px-5 py-3 font-bold text-white">WhatsApp Mark</a>
           <a href="/offplan" className="rounded-full border border-emerald-700 px-5 py-3 font-bold text-emerald-800">View off-plan projects</a>
           <button onClick={() => navigator.clipboard?.writeText(window.location.href)} className="rounded-full border px-5 py-3 font-bold">Copy bio link</button>
@@ -58,10 +59,14 @@ export const AgentBioPage: React.FC = () => {
     <h2 className="mb-3 mt-8 text-xl font-extrabold">Projects with inventory</h2>
     <div className="grid gap-3 sm:grid-cols-2">
       {featured.map(p => <a key={p.id} href={`/property/${p.id}`} className="overflow-hidden rounded-3xl bg-white shadow-sm">
-        <img src={p.photo} alt={p.name} className="h-36 w-full object-cover" />
+        <img src={p.photo} alt={p.name} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="ep-img w-full" />
         <div className="p-4"><p className="font-bold">{p.name}</p><p className="text-sm text-slate-500">{p.area}, {p.emirate} · from {p.priceFrom}</p>
         <p className="mt-1 text-xs font-bold text-emerald-700">{p.inventoryStatus}</p></div></a>)}
     </div>
+    <StickyBar>
+      <a href={wa(agent.whatsappNumber || agent.phone, 'Hi Mark, please send me UAE off-plan options.')} target="_blank" rel="noreferrer" className="flex-1 rounded-full bg-emerald-700 py-3 text-center text-sm font-black text-white">WhatsApp Mark</a>
+      <a href="/offplan" className="flex-1 rounded-full bg-slate-900 py-3 text-center text-sm font-black text-white">View projects</a>
+    </StickyBar>
   </Shell>;
 };
 
@@ -73,21 +78,21 @@ export const PropertySharePage: React.FC<{ id: string }> = ({ id }) => {
   const share = `Hi, sharing this UAE off-plan project: ${p.name}, ${p.area} — from ${p.priceFrom}. ${window.location.href} — Mark, Master Dubai Realtor`;
   return <Shell>
     <article className="overflow-hidden rounded-[28px] bg-white shadow-sm print:shadow-none">
-      <img src={p.photo} alt={p.name} className="h-72 w-full object-cover sm:h-96" />
+      <img src={p.photo} alt={p.name} decoding="async" referrerPolicy="no-referrer" className="ep-img-hero w-full" />
       <p className="px-6 pt-2 text-[11px] text-slate-400">{p.photoCredit}</p>
-      <div className="p-6 sm:p-8">
+      <div className="p-5 sm:p-8">
         <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">{p.developer} · {p.inventoryStatus}</p>
-        <h1 className="mt-1 text-3xl font-extrabold">{p.name}</h1>
+        <h1 className="mt-1 text-[27px] font-extrabold leading-tight sm:text-3xl">{p.name}</h1>
         <p className="text-slate-500">{p.area}, {p.emirate} · {p.bedsLabel} · Handover {p.handoverLabel}</p>
         <p className="mt-4 text-lg font-semibold">{p.usp}</p>
         <ul className="mt-3 space-y-1.5 text-slate-700">{p.highlights.map(h => <li key={h}>✓ {h}</li>)}</ul>
-        <div className="mt-5 grid grid-cols-2 gap-3">
+        <div className="mt-5 grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
           <div className="rounded-2xl bg-emerald-50 p-4"><p className="text-xs font-bold text-emerald-800">FROM</p><p className="text-xl font-extrabold">{p.priceFrom}</p></div>
           <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold text-slate-500">PAYMENT PLAN</p><p className="font-extrabold">{p.planLabel}</p></div>
         </div>
         {p.goldenVisa && <p className="mt-4 rounded-2xl bg-amber-50 p-4 text-sm font-semibold text-amber-900">🏅 {p.gvLabel || 'Golden Visa AED 2M+'} — 10-year residency route, subject to DLD/GDRFA approval.</p>}
-        <div className="mt-6 flex flex-wrap gap-3 print:hidden">
-          <a href={`/offplan`} className="rounded-full bg-emerald-700 px-5 py-3 font-bold text-white">Book / Enquire</a>
+        <div className="mt-6 grid gap-2 print:hidden min-[430px]:flex min-[430px]:flex-wrap sm:gap-3">
+          <a href={`/offplan?project=${p.id}`} className="rounded-full bg-emerald-700 px-5 py-3 font-bold text-white">Book / Enquire</a>
           <a href={wa('', share)} target="_blank" rel="noreferrer" className="rounded-full bg-[#25D366] px-5 py-3 font-bold text-white">Share on WhatsApp</a>
           <button onClick={() => window.print()} className="rounded-full border px-5 py-3 font-bold">Download PDF</button>
           <button onClick={() => navigator.clipboard?.writeText(window.location.href)} className="rounded-full border px-5 py-3 font-bold">Copy link</button>
@@ -96,6 +101,10 @@ export const PropertySharePage: React.FC<{ id: string }> = ({ id }) => {
       </div>
     </article>
     <AgentFooter agent={agent} />
+    <StickyBar>
+      <a href={`/offplan?project=${p.id}`} className="flex-1 rounded-full bg-emerald-700 py-3 text-center text-sm font-black text-white">Book / Enquire</a>
+      <button onClick={() => window.print()} className="flex-1 rounded-full bg-slate-900 py-3 text-sm font-black text-white">Download PDF</button>
+    </StickyBar>
   </Shell>;
 };
 
@@ -108,17 +117,17 @@ export const OfferPage: React.FC<{ id: string }> = ({ id }) => {
   const share = `Hi ${o.clientName || ''}, here is your sales offer for ${o.projectName}: ${window.location.href} — Mark, Master Dubai Realtor`;
   return <Shell>
     <article className="offer-print overflow-hidden rounded-[28px] bg-white shadow-sm print:rounded-none print:shadow-none">
-      {o.photo && <img src={o.photo} alt={o.projectName} className="h-64 w-full object-cover sm:h-80" />}
+      {o.photo && <img src={o.photo} alt={o.projectName} decoding="async" referrerPolicy="no-referrer" className="ep-img-hero w-full" />}
       {o.photoCredit && <p className="px-6 pt-2 text-[11px] text-slate-400">{o.photoCredit}</p>}
-      <div className="p-6 sm:p-8">
+      <div className="p-5 sm:p-8">
         <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Sales Offer{o.clientName ? ` · Prepared for ${o.clientName}` : ''}</p>
-        <h1 className="mt-1 text-3xl font-extrabold">{o.projectName}</h1>
+        <h1 className="mt-1 text-[27px] font-extrabold leading-tight sm:text-3xl">{o.projectName}</h1>
         <p className="text-slate-500">{[o.developer, o.area, o.emirate, o.bedsLabel, o.handoverLabel && `Handover ${o.handoverLabel}`].filter(Boolean).join(' · ')}</p>
         {o.usp && <p className="mt-4 text-lg font-semibold">{o.usp}</p>}
         {o.highlights && <ul className="mt-3 space-y-1.5 text-slate-700">{o.highlights.split('\n').filter(Boolean).map((h: string) => <li key={h}>✓ {h}</li>)}</ul>}
         <div className="mt-6 rounded-3xl bg-emerald-50 p-5">
           <p className="text-xs font-bold text-emerald-800">OFFER PRICE</p>
-          <p className="text-3xl font-extrabold">{aed(o.priceAED)}</p>
+          <p className="text-[28px] font-extrabold leading-tight sm:text-3xl">{aed(o.priceAED)}</p>
           {o.planLabel && <p className="mt-1 font-semibold text-slate-700">Payment plan: {o.planLabel}</p>}
           {o.validUntil && <p className="text-sm text-slate-500">Valid until {o.validUntil} · subject to availability</p>}
         </div>
@@ -127,7 +136,7 @@ export const OfferPage: React.FC<{ id: string }> = ({ id }) => {
             <td className="text-right font-bold">{o.priceAED && pct ? aed(o.priceAED * Number(pct) / 100) : '—'}</td></tr>)}</tbody></table>}
         {o.goldenVisa && <p className="mt-4 rounded-2xl bg-amber-50 p-4 text-sm font-semibold text-amber-900">🏅 Golden Visa: property value AED 2M+ may qualify for 10-year residency, subject to DLD/GDRFA approval and Oqood/developer requirements.</p>}
         {o.notes && <p className="mt-4 whitespace-pre-wrap text-slate-700">{o.notes}</p>}
-        <div className="mt-6 flex flex-wrap gap-3 print:hidden">
+        <div className="mt-6 grid gap-2 print:hidden min-[430px]:flex min-[430px]:flex-wrap sm:gap-3">
           <button onClick={() => window.print()} className="flex items-center gap-2 rounded-full bg-emerald-700 px-5 py-3 font-bold text-white"><Download className="h-4 w-4" /> Download PDF</button>
           <a href={wa('', share)} target="_blank" rel="noreferrer" className="rounded-full bg-[#25D366] px-5 py-3 font-bold text-white">Share on WhatsApp</a>
           <button onClick={() => navigator.clipboard?.writeText(window.location.href)} className="rounded-full border px-5 py-3 font-bold">Copy offer link</button>
@@ -136,6 +145,10 @@ export const OfferPage: React.FC<{ id: string }> = ({ id }) => {
       </div>
     </article>
     <AgentFooter agent={data.agent} />
+    <StickyBar>
+      <button onClick={() => window.print()} className="flex-1 rounded-full bg-emerald-700 py-3 text-sm font-black text-white">Download PDF</button>
+      <a href={wa('', share)} target="_blank" rel="noreferrer" className="flex-1 rounded-full bg-slate-900 py-3 text-center text-sm font-black text-white">Share WhatsApp</a>
+    </StickyBar>
   </Shell>;
 };
 
