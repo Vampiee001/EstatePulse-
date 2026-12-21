@@ -216,3 +216,55 @@ img.object-cover,img.absolute{ height:100%; }
   /* Cards breathe less, content gets the width */
   main section{ scroll-margin-top:76px; }
 }
+
+/* ============================================================
+   CLIENT-FRIENDLY PALETTE (research-led, Dec 2026)
+   60% warm ivory/white = calm, spacious, premium
+   30% deep navy = trust, stability, finance-grade headings
+   10% emerald = growth + WhatsApp/action; gold sparingly =
+   Golden Visa/premium only. Warm amber = honest Limited stock
+   (not red alarm). All text pairs below pass WCAG AA 4.5:1:
+   white/#087A52 5.36, navy/ivory 13.79, slate/ivory 9.76,
+   muted #52606D/white 6.46, gold-dark/#FEF3C7 6.37.
+   ============================================================ */
+:root{
+  --ep-ivory:#FAF8F3; --ep-navy:#0F2A44; --ep-navy-2:#163A5C;
+  --ep-emerald:#087A52; --ep-emerald-dark:#065F46; --ep-emerald-soft:#ECFDF5;
+  --ep-gold:#92400E; --ep-gold-soft:#FEF3C7; --ep-amber:#B45309;
+  --ep-text:#1E293B; --ep-muted:#52606D; --ep-border:#E7E0D2;
+}
+body{ background-color:var(--ep-ivory); color:var(--ep-text); }
+.ep-light{
+  background:var(--ep-ivory); color:var(--ep-text);
+  --color-slate-950:#FAF8F3; --color-slate-900:#FFFFFF; --color-slate-850:#FFFFFF;
+  --color-slate-800:#F1EDE3; --color-slate-750:#F6F2E9; --color-slate-700:#E7E0D2;
+  --color-slate-600:#52606D; --color-slate-500:#52606D; --color-slate-400:#475569;
+  --color-slate-300:#334155; --color-slate-200:#1E293B; --color-slate-100:#0F2A44;
+  --color-amber-200:#065F46; --color-amber-300:#087A52; --color-amber-400:#087A52;
+  --color-amber-500:#087A52; --color-amber-600:#065F46; --color-amber-800:#064E3B;
+  --color-amber-950:#ECFDF5;
+  --color-emerald-300:#087A52; --color-emerald-400:#087A52; --color-emerald-500:#087A52;
+  --color-emerald-600:#065F46; --color-emerald-700:#065F46; --color-emerald-800:#064E3B;
+  --color-emerald-950:#ECFDF5;
+}
+.ep-light .text-white{ color:var(--ep-navy); }
+.ep-light .bg-emerald-600.text-white,.ep-light .bg-emerald-500.text-white,
+.ep-light .bg-amber-500.text-white,.ep-light .bg-amber-600.text-white{ color:#FFFFFF; }
+.ep-light input::placeholder,.ep-light textarea::placeholder{ color:#64748B; opacity:1; }
+.ep-light input:focus,.ep-light select:focus,.ep-light textarea:focus{
+  border-color:var(--ep-emerald); outline:3px solid rgba(8,122,82,.22);
+}
+:focus-visible{ outline:3px solid rgba(8,122,82,.55); outline-offset:2px; }
+/* Client CTA hierarchy: 1 WhatsApp emerald, 2 Enquire navy, 3 Book outline */
+.ep-cta-wa{ background:var(--ep-emerald)!important; color:#fff!important; }
+.ep-cta-wa:hover{ background:var(--ep-emerald-dark)!important; }
+.ep-cta-navy{ background:var(--ep-navy)!important; color:#fff!important; }
+.ep-cta-navy:hover{ background:var(--ep-navy-2)!important; }
+.ep-cta-book{ background:#fff!important; color:var(--ep-navy)!important; border:2px solid var(--ep-navy)!important; }
+.ep-price{ color:var(--ep-navy); letter-spacing:-.01em; }
+.ep-chip{ background:#F6F2E9; color:#334155; border:1px solid var(--ep-border); }
+/* Public client pages readability: muted text never below AA on ivory/white */
+.ep-client .text-slate-400{ color:#52606D!important; }
+.ep-client .text-slate-500{ color:#52606D!important; }
+.ep-client h1,.ep-client h2,.ep-client h3{ color:#0F2A44; }
+.ep-client .ep-hero h1,.ep-client section.relative h1{ color:#FFFFFF; }

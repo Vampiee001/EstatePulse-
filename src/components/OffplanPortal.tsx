@@ -297,7 +297,7 @@ export function OffplanPortal() {
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
-    <div className="min-h-screen bg-[#F4F7F5] font-sans text-slate-800">
+    <div className="ep-client min-h-screen bg-[#FAF8F3] font-sans text-slate-800">
       {/* Header */}
       <header className="sticky top-0 z-40 border-b border-emerald-900/10 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
@@ -337,8 +337,8 @@ export function OffplanPortal() {
           </p>
           <p className="mt-4 inline-block rounded-2xl bg-white px-4 py-3 text-sm font-black text-emerald-900 shadow">Dubai studios from AED 510,000 indicative · Golden Visa projects AED 2M+</p>
           <div className="mt-4 grid gap-2 min-[430px]:flex min-[430px]:flex-wrap">
-            <button onClick={() => enquire(PROJECTS[0])} className="rounded-full bg-emerald-600 px-5 py-3 text-sm font-black text-white shadow">Enquire — Arts District from AED 510K</button>
-            <a href="https://wa.me/971585538382?text=Hi%20Mark%2C%20I%27m%20interested%20in%20UAE%20off-plan.%20Please%20share%20available%20projects." target="_blank" rel="noreferrer" className="rounded-full bg-white px-5 py-3 text-sm font-black text-emerald-900 shadow">WhatsApp Mark</a>
+            <button onClick={() => enquire(PROJECTS[0])} className="ep-cta-navy rounded-full px-5 py-3 text-sm font-black shadow">Check availability — from AED 510K</button>
+            <a href="https://wa.me/971585538382?text=Hi%20Mark%2C%20I%27m%20interested%20in%20UAE%20off-plan.%20Please%20share%20available%20projects." target="_blank" rel="noreferrer" className="ep-cta-wa rounded-full px-5 py-3 text-sm font-black shadow">WhatsApp Mark — fastest reply</a>
           </div>
           <div className="ep-scroll -mx-4 mt-4 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
             {EMIRATES.slice(1).map((e) => (
@@ -348,6 +348,24 @@ export function OffplanPortal() {
               </button>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* Trust strip: honest signals, no fake proof */}
+      <section aria-label="Why enquire with Mark" className="border-b border-[#E7E0D2] bg-white">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 px-4 py-4 text-center lg:grid-cols-4">
+          {[['Personal reply','Mark replies himself on WhatsApp'],['Inventory checked','Available / Limited shown honestly'],['No obligation','Price & plan confirmed before booking'],['Easy next step','Enquire, WhatsApp, or book a call']].map(([t,d])=>(
+            <div key={t} className="rounded-2xl bg-[#FAF8F3] px-3 py-3 ring-1 ring-[#E7E0D2]">
+              <p className="text-sm font-black text-[#0F2A44]">{t}</p><p className="mt-0.5 text-[13px] leading-snug text-[#52606D]">{d}</p>
+            </div>))}
+        </div>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-2 px-4 pb-4">
+          <span className="text-sm font-bold text-[#0F2A44]">Easy closing:</span>
+          <span className="ep-chip rounded-full px-3 py-1.5 text-[13px] font-semibold">1 · Shortlist by budget</span>
+          <span className="ep-chip rounded-full px-3 py-1.5 text-[13px] font-semibold">2 · Confirm live unit &amp; plan</span>
+          <span className="ep-chip rounded-full px-3 py-1.5 text-[13px] font-semibold">3 · Book with developer</span>
+          <a href="/book/mark" className="ep-cta-book rounded-full px-4 py-2 text-sm font-black">Book meeting / Zoom</a>
+          <a href="/agent/mark" className="rounded-full px-3 py-2 text-sm font-bold text-[#087A52] underline">Meet your broker</a>
         </div>
       </section>
 
@@ -405,7 +423,7 @@ export function OffplanPortal() {
               <button onClick={() => setDetail(p)} className="relative block w-full text-left">
                 <img src={p.photo} alt={p.name} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="ep-img w-full" />
                 <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-white backdrop-blur">{p.emirate}</span>
-                <span className={`absolute bottom-3 left-3 rounded-full px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-white ${p.inventoryStatus === 'Available' ? 'bg-emerald-600' : p.inventoryStatus === 'Limited' ? 'bg-rose-600' : 'bg-amber-500'}`}>● {p.inventoryStatus}</span>
+                <span className={`absolute bottom-3 left-3 rounded-full px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-white ${p.inventoryStatus === 'Available' ? 'bg-[#087A52]' : p.inventoryStatus === 'Limited' ? 'bg-[#B45309]' : 'bg-[#475569]'}`}>● {p.inventoryStatus}</span>
                 {p.goldenVisa && (
                   <span className="absolute right-3 top-3 rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-amber-950">{p.gvLabel || 'Golden Visa'}</span>
                 )}
@@ -420,17 +438,26 @@ export function OffplanPortal() {
                   ))}
                 </ul>
                 <p className="mt-3 text-[13px] text-slate-500">{p.developer} · {p.bedsLabel}</p>
-                <p className="mt-1 text-base font-black text-slate-900">From {p.priceFrom} <span className="text-xs font-semibold text-slate-400">indicative</span></p>
-                <p className="text-[13px] text-slate-500">Plan {p.planLabel} · Handover {p.handoverLabel}</p>
+                <p className="ep-price mt-2 text-xl font-black">From {p.priceFrom} <span className="text-xs font-semibold text-[#52606D]">indicative</span></p>
+                <div className="mt-2 flex flex-wrap gap-1.5"><span className="ep-chip rounded-full px-2.5 py-1 text-[12px] font-bold">Plan {p.planLabel}</span><span className="ep-chip rounded-full px-2.5 py-1 text-[12px] font-bold">Handover {p.handoverLabel}</span><span className="ep-chip rounded-full px-2.5 py-1 text-[12px] font-bold">{p.bedsLabel}</span></div>
                 <p className="mt-2 text-[12px] font-semibold text-emerald-800">{cleanNote(p.inventoryNote)} · Checked {p.lastChecked}</p>
                 <p className="mt-1 text-[11px] text-slate-400">{cleanCredit(p.photoCredit)}</p>
                 <div className="mt-4 flex gap-2">
-                  <button onClick={() => enquire(p)} className="flex-1 rounded-full bg-emerald-700 py-3 text-sm font-bold text-white">Book / Enquire</button>
+                  <button onClick={() => enquire(p)} className="ep-cta-navy flex-1 rounded-full py-3 text-sm font-black">Check availability</button>
                   <button onClick={() => setDetail(p)} className="rounded-full border border-emerald-700/30 px-4 py-3 text-sm font-bold text-emerald-800">Details</button>
                 </div>
               </div>
             </article>
           ))}
+        </div>
+      </section>
+
+      {/* Social proof: honest placeholder until real reviews supplied */}
+      <section className="mx-auto max-w-6xl px-3 pt-8 sm:px-4">
+        <div className="rounded-3xl bg-white p-5 text-center ring-1 ring-[#E7E0D2] sm:p-6">
+          <h3 className="text-lg font-black text-[#0F2A44]">Client stories coming soon</h3>
+          <p className="mx-auto mt-1 max-w-xl text-sm text-[#52606D]">No fake reviews here. Ask Mark on WhatsApp for references and recent buyer experiences before you book.</p>
+          <a href="/agent/mark" className="mt-3 inline-block rounded-full border-2 border-[#0F2A44] px-4 py-2 text-sm font-black text-[#0F2A44]">About Mark Stephen</a>
         </div>
       </section>
 
@@ -462,10 +489,10 @@ export function OffplanPortal() {
       {/* Enquiry form */}
       <section ref={formRef} className="mx-auto max-w-3xl scroll-mt-20 px-3 pb-28 sm:px-4 sm:pb-14">
         <div className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-emerald-900/10 sm:p-8">
-          <h2 className="text-2xl font-black text-slate-900">Book / Enquire</h2>
+          <h2 className="text-2xl font-black text-[#0F2A44]">Get price &amp; availability</h2>
           <p className="mt-1 text-sm text-slate-500">30 seconds: name, WhatsApp and budget is enough. <br className="sm:hidden" />
             {selected ? <>Enquiring about <strong className="text-slate-800">{selected.name}</strong>. </> : 'Tell Mark what you are looking for. '}
-            He replies personally on WhatsApp — no spam, no obligation.
+            He replies personally on WhatsApp — no obligation. Prefer to talk first? <a href="/book/mark" className="font-bold text-[#087A52] underline">Book a meeting, site visit or Zoom</a>.
           </p>
           {result ? (
             <div className="mt-6 rounded-2xl bg-emerald-50 p-5 ring-1 ring-emerald-600/20">
@@ -527,7 +554,7 @@ export function OffplanPortal() {
               <input value={form.website} onChange={set('website')} className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
               {error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 sm:col-span-2">{error}</p>}
               <button disabled={sending} className="flex items-center justify-center gap-2 rounded-full bg-emerald-700 py-3.5 font-bold text-white disabled:opacity-60 sm:col-span-2">
-                <MessageCircle className="h-5 w-5" />{sending ? 'Sending…' : 'Send enquiry to Mark'}
+                <MessageCircle className="h-5 w-5" />{sending ? 'Sending…' : 'Send — Mark replies on WhatsApp'}
               </button>
               <p className="text-xs text-slate-400 sm:col-span-2">
                 Off-plan mortgage is capped at 50% LTV during construction and subject to bank approval.
@@ -540,8 +567,8 @@ export function OffplanPortal() {
       </section>
 
       <div className="fixed inset-x-3 bottom-[calc(.75rem+env(safe-area-inset-bottom))] z-40 flex gap-2 rounded-full bg-white/85 p-1.5 shadow-xl ring-1 ring-emerald-900/10 backdrop-blur sm:hidden">
-        <a href="https://wa.me/971585538382?text=Hi%20Mark%2C%20I%27m%20interested%20in%20UAE%20off-plan." target="_blank" rel="noreferrer" className="flex-1 rounded-full bg-emerald-700 py-3.5 text-center text-sm font-black text-white shadow-lg">WhatsApp Mark</a>
-        <button onClick={() => enquire(selected)} className="flex-1 rounded-full bg-slate-900 py-3.5 text-sm font-black text-white shadow-lg">Enquire now</button>
+        <a href="https://wa.me/971585538382?text=Hi%20Mark%2C%20I%27m%20interested%20in%20UAE%20off-plan." target="_blank" rel="noreferrer" className="ep-cta-wa flex-1 rounded-full py-3.5 text-center text-sm font-black shadow-lg">WhatsApp Mark</a>
+        <button onClick={() => enquire(selected)} className="ep-cta-navy flex-1 rounded-full py-3.5 text-sm font-black shadow-lg">Get availability</button>
       </div>
       <footer className="border-t border-emerald-900/10 bg-white py-6">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-center text-xs text-slate-500 sm:flex-row sm:text-left">
@@ -582,7 +609,7 @@ export function OffplanPortal() {
                 Mark confirms live price, availability, permit and SPA dates with the developer before booking. {cleanCredit(detail.photoCredit)}.
                 Photo credit is shown on the card; renders are illustrative and final finishes may vary.
               </p>
-              <button onClick={() => enquire(detail)} className="mt-5 w-full rounded-full bg-emerald-700 py-3.5 font-bold text-white">Book / Enquire</button>
+              <button onClick={() => enquire(detail)} className="ep-cta-navy mt-5 w-full rounded-full py-3.5 font-black">Check availability with Mark</button>
               <a href={`/property/${detail.id}`} className="mt-2 block w-full rounded-full border border-emerald-700 py-3 text-center text-sm font-bold text-emerald-800">Share this property page</a>
               <a href="/agent/mark" className="mt-2 block text-center text-sm font-semibold text-slate-600 underline">About Mark Stephen, Master Dubai Realtor</a>
               <button onClick={() => setDetail(null)} className="mt-2 flex w-full items-center justify-center gap-1 py-2 text-sm font-semibold text-slate-500">
