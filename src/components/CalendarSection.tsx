@@ -66,11 +66,15 @@ export const PublicBookingPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F4F7F5] text-slate-900">
-      <header className="bg-[#0B1220] px-4 py-6 text-white">
-        <div className="mx-auto max-w-2xl">
+      <header className="relative overflow-hidden bg-[#0B1220] px-4 py-8 text-white sm:py-10">
+        <img decoding="async" fetchPriority="high" src="https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=1600&q=80" alt="" aria-hidden="true"
+          onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+          className="absolute inset-0 h-full w-full object-cover object-[center_38%]" />
+        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/85 via-[#06231A]/60 to-black/25" />
+        <div className="relative mx-auto max-w-2xl [text-shadow:0_1px_10px_rgba(0,0,0,.6)]">
           <p className="text-xs font-bold uppercase tracking-wider text-emerald-300">Book with Mark</p>
           <h1 className="mt-1 text-2xl font-extrabold">Meeting · Site Visit · Zoom</h1>
-          <p className="mt-1 text-sm text-slate-300">Mark Stephen, Master Dubai Realtor (broker) · All times Asia/Dubai (GST)</p>
+          <p className="mt-1 text-sm text-white/90">Mark Stephen, Master Dubai Realtor (broker) · All times Asia/Dubai (GST)</p>
         </div>
       </header>
       <main className="mx-auto max-w-2xl px-4 py-5 pb-[calc(2rem+env(safe-area-inset-bottom))]">

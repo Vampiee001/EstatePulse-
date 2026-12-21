@@ -9,20 +9,29 @@ async function api(path: string, init?: RequestInit) {
   const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || `Failed (${r.status})`); return d;
 }
 const DEFAULT_AGENT: any = { name: 'Mark Stephen', title: 'Master Dubai Realtor · Broker', areas: 'Dubai · Abu Dhabi · Sharjah · Ras Al Khaimah', instagram: '@masterdubairealtor', bio: 'UAE off-plan broker helping buyers compare projects, payment plans and Golden Visa options — with qualified submissions direct to developers.' };
+// Dubai skyline / Burj Khalifa at sunset (Unsplash, verified live) — photo header instead of plain green.
+export const DUBAI_HERO = 'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=1600&q=80';
+const HeroBackdrop = () => <>
+  <img decoding="async" src={DUBAI_HERO} alt="" aria-hidden="true" fetchPriority="high"
+    onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+    className="absolute inset-0 h-full w-full object-cover object-[center_38%] print:hidden" />
+  <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/85 via-[#06231A]/60 to-black/25 print:hidden" />
+</>;
 
 function AgentFooter({ agent }: { agent: any }) {
   const a = { ...DEFAULT_AGENT, ...agent };
-  return <footer className="mt-8 flex flex-wrap items-center gap-4 rounded-3xl bg-[#0B3B2E] p-5 text-white print:bg-white print:text-slate-900 print:border">
-    {a.photo ? <img decoding="async" src={a.photo} alt={a.name} className="h-16 w-16 rounded-full object-cover" />
-      : <span className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-600 text-xl font-extrabold text-white">MS</span>}
-    <div className="min-w-0 flex-1">
+  return <footer className="relative mt-8 flex flex-wrap items-center gap-4 overflow-hidden rounded-3xl bg-[#0B3B2E] p-5 text-white print:bg-white print:text-slate-900 print:border">
+    <HeroBackdrop />
+    {a.photo ? <img decoding="async" src={a.photo} alt={a.name} className="relative h-16 w-16 rounded-full border-2 border-white/70 object-cover shadow-lg" />
+      : <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-emerald-600 text-xl font-extrabold text-white">MS</span>}
+    <div className="relative min-w-0 flex-1 [text-shadow:0_1px_8px_rgba(0,0,0,.55)] print:[text-shadow:none]">
       <p className="font-extrabold">{a.name}</p><p className="text-sm opacity-90">{a.title}{a.company ? ` · ${a.company}` : ''}</p>
       <p className="text-xs opacity-80">{a.areas}{a.brokerCode ? ` · Broker code ${a.brokerCode}` : ''}</p>
       <p className="text-xs opacity-80">{[a.phone, a.email, a.instagram].filter(Boolean).join(' · ')}</p>
     </div>
-    <div className="flex gap-2 print:hidden">
+    <div className="relative flex gap-2 print:hidden">
       <a className="rounded-full bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white" href={wa(a.whatsappNumber || a.phone, `Hi Mark, I saw your page and want UAE off-plan options.`)} target="_blank" rel="noreferrer">WhatsApp</a>
-      <a className="rounded-full bg-white/15 px-4 py-2.5 text-sm font-bold" href="/agent/mark">Bio page</a>
+      <a className="rounded-full bg-white/20 px-4 py-2.5 text-sm font-bold backdrop-blur" href="/agent/mark">Bio page</a>
     </div>
   </footer>;
 }
@@ -35,12 +44,15 @@ export const AgentBioPage: React.FC = () => {
   const featured = PROJECTS.filter(p => p.inventoryStatus === 'Available').slice(0, 6);
   return <Shell>
     <div className="overflow-hidden rounded-[28px] bg-white shadow-sm">
-      <div className="bg-[#0B3B2E] p-5 text-white sm:p-8">
-        {agent.photo ? <img decoding="async" src={agent.photo} alt={agent.name} className="h-24 w-24 rounded-full border-4 border-white/30 object-cover" />
-          : <span className="flex h-24 w-24 items-center justify-center rounded-full bg-emerald-600 text-3xl font-extrabold">MS</span>}
-        <h1 className="mt-4 text-[28px] font-extrabold leading-tight sm:text-3xl">{agent.name}</h1>
-        <p className="font-semibold text-emerald-200">{agent.title}</p>
-        <p className="mt-1 text-sm text-white/80">{agent.areas}{agent.company ? ` · ${agent.company}` : ''}</p>
+      <div className="relative overflow-hidden bg-[#0B3B2E] px-5 pb-6 pt-10 text-white sm:p-8 sm:pt-14">
+        <HeroBackdrop />
+        <div className="relative [text-shadow:0_1px_10px_rgba(0,0,0,.6)]">
+          {agent.photo ? <img decoding="async" src={agent.photo} alt={agent.name} className="h-24 w-24 rounded-full border-4 border-white/80 object-cover shadow-2xl" />
+            : <span className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-white/80 bg-emerald-600 text-3xl font-extrabold shadow-2xl">MS</span>}
+          <h1 className="mt-4 text-[28px] font-extrabold leading-tight sm:text-3xl">{agent.name}</h1>
+          <p className="font-semibold text-emerald-200">{agent.title}</p>
+          <p className="mt-1 text-sm text-white/90">{agent.areas}{agent.company ? ` · ${agent.company}` : ''}</p>
+        </div>
       </div>
       <div className="p-5 sm:p-8">
         <p className="leading-relaxed text-slate-700">{agent.bio || DEFAULT_AGENT.bio}</p>

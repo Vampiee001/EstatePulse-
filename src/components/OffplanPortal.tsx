@@ -464,7 +464,12 @@ export function OffplanPortal() {
       {/* Golden Visa + finance rules */}
       <section className="mx-auto max-w-6xl px-3 py-8 sm:px-4 sm:py-10">
         <div className="grid gap-5 md:grid-cols-2">
-          <div className="rounded-3xl bg-emerald-900 p-6 text-white">
+          <div className="relative overflow-hidden rounded-3xl bg-emerald-900 p-6 text-white">
+            <img decoding="async" loading="lazy" src={img('1518684079-3c830dcef090')} alt="" aria-hidden="true"
+              onError={(e)=>{(e.target as HTMLImageElement).style.display='none';}}
+              className="absolute inset-0 h-full w-full object-cover object-[center_40%]" />
+            <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/85 via-[#06231A]/70 to-black/30" />
+            <div className="relative [text-shadow:0_1px_8px_rgba(0,0,0,.55)]">
             <h3 className="flex items-center gap-2 text-xl font-black"><ShieldCheck className="h-5 w-5 text-amber-300" /> UAE Golden Visa — AED 2M+</h3>
             <ul className="mt-3 space-y-2 text-sm text-emerald-50">
               <li>10-year renewable residence for you and your family.</li>
@@ -473,6 +478,7 @@ export function OffplanPortal() {
               <li>Mortgaged property can qualify with a bank no-objection letter.</li>
             </ul>
             <p className="mt-3 text-xs text-emerald-200/80">Rules and fees change — eligibility is confirmed with DLD / GDRFA at application. This is general information, not immigration advice.</p>
+            </div>
           </div>
           <div className="rounded-3xl bg-white p-6 ring-1 ring-emerald-900/10">
             <h3 className="text-xl font-black text-slate-900">How off-plan payment works</h3>
