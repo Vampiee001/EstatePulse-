@@ -1,1 +1,30 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #04101f;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Premium display typography (system serif — no webfont download, stays fast) */
+.font-display {
+  font-family: "Playfair Display", "Didot", "Bodoni MT", Georgia, "Times New Roman", serif;
+  letter-spacing: -0.01em;
+}
+
+::selection {
+  background: rgba(245, 200, 107, 0.35);
+  color: #fff;
+}
+
+img {
+  user-select: none;
+}
