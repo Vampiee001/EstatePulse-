@@ -11,7 +11,8 @@ import {
  * Real projects researched Dec 2026; each card cites its source/date and prices
  * are labelled indicative — verify availability. Photos are developer marketing
  * images (credit + source link on each card) except where labelled indicative.
- * Additional projects/data parsed from dxboffplan.com (credited, prices indicative).
+ * Inventory focus (21 Dec 2026): only projects still selling; each has inventoryStatus
+ * Available/Limited/Verify availability + evidence note + lastChecked. Sold-out/completed removed.
  */
 
 const img = (id: string) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=1400&q=80`;
@@ -24,6 +25,7 @@ interface Project {
   source: string; sourceUrl: string; sourceDate: string;
   photoCredit: string; photoSourceUrl: string;
   budgetBands: string[]; planStyles: string[]; handover: string[];
+  inventoryStatus: 'Available' | 'Limited' | 'Verify availability'; inventoryNote: string; lastChecked: string;
 }
 
 
@@ -33,116 +35,152 @@ const PROJECTS: Project[] = [
     goldenVisa:false, beds:[0], bedsLabel:'Studio (entry)', priceFrom:'AED 510,000', planLabel:'Staged plan (published 20/9/5/10/10/6/40)', handoverLabel:'Q2 2029',
     source:'OffPlan Insider, Dubai Dec 2026 launches', sourceUrl:'https://offplaninsider.com/guides/dubai-off-plan-launches-december-2026/', sourceDate:'Dec 2026',
     photoCredit:'Developer marketing image © Binghatti', photoSourceUrl:'https://www.binghatti.com/en/projects/the-arts-district',
-    budgetBands:['under-1m'], planStyles:['Construction-linked'], handover:['2-3 years'] },
+    budgetBands:['under-1m'], planStyles:['Construction-linked'], handover:['2-3 years'], inventoryStatus:'Available', inventoryNote:'New launch — Phase 2 launched 19 Dec 2026, sales open (OffPlan Insider)', lastChecked:'21 Dec 2026' },
   { id:'vincitore-dolce-vita-2', name:'Vincitore Dolce Vita II', developer:'Vincitore', emirate:'Dubai', area:'Arjan', photo:'https://vincitorerealty.com/wp-content/uploads/2025/01/Dolce-Vita-1.webp',
     usp:'Arjan entry price with a back-ended 60% on handover', highlights:['Near Dubai Miracle Garden and schools','Only 40% due before handover on published plan','Good first investment / starter-home bracket'],
     goldenVisa:false, beds:[], bedsLabel:'On enquiry', priceFrom:'AED 702,000', planLabel:'20/20/60', handoverLabel:'Q1 2028',
     source:'OffPlan Insider, Dubai Dec 2026 launches', sourceUrl:'https://offplaninsider.com/guides/dubai-off-plan-launches-december-2026/', sourceDate:'14 Dec 2026',
     photoCredit:'Developer marketing image © Vincitore', photoSourceUrl:'https://vincitorerealty.com/dolce-vita-II/',
-    budgetBands:['under-1m'], planStyles:['Construction-linked','Post-handover'], handover:['1-2 years'] },
+    budgetBands:['under-1m'], planStyles:['Construction-linked','Post-handover'], handover:['1-2 years'], inventoryStatus:'Available', inventoryNote:'Sales opened Dec 2026 (OffPlan Insider)', lastChecked:'21 Dec 2026' },
   { id:'sparklz-danube', name:'Sparklz by Danube', developer:'Danube Properties', emirate:'Dubai', area:'Al Furjan', photo:'https://danubeproperties.com/wp-content/uploads/2025/04/exterior-2_sparklz-700x394-1.jpg',
     usp:'Al Furjan — metro-served, family community, sub-AED 1M entry', highlights:['Al Furjan metro and community retail nearby','Danube flexible-plan reputation — confirm current plan','Popular with end-users working in Jebel Ali / Marina'],
-    goldenVisa:false, beds:[], bedsLabel:'On enquiry', priceFrom:'AED 900,000', planLabel:'On enquiry', handoverLabel:'Q2 2028',
-    source:'Ahyan Real Estate, Best Off-Plan Dubai Dec 2026', sourceUrl:'https://ahyanrealestate.com/blogs/best-off-plan-projects-in-dubai-december-2026', sourceDate:'Dec 2026',
+    goldenVisa:false, beds:[], bedsLabel:'On enquiry', priceFrom:'AED 900,000', planLabel:'69/31', handoverLabel:'Q2 2028',
+    source:'Bayut Danube new projects + Ahyan Real Estate, Best Off-Plan Dubai Dec 2026', sourceUrl:'https://ahyanrealestate.com/blogs/best-off-plan-projects-in-dubai-december-2026', sourceDate:'Dec 2026',
     photoCredit:'Developer marketing image © Danube Properties', photoSourceUrl:'https://danubeproperties.com/portfolio/sparklz/',
-    budgetBands:['under-1m','1-2m'], planStyles:['Construction-linked','1% monthly style'], handover:['1-2 years'] },
+    budgetBands:['under-1m','1-2m'], planStyles:['Construction-linked','1% monthly style'], handover:['1-2 years'], inventoryStatus:'Available', inventoryNote:'Listed as newly launched / selling on Bayut new projects', lastChecked:'21 Dec 2026' },
   { id:'fior-1-emaar', name:'Fior 1 at Rashid Yachts & Marina', developer:'Emaar', emirate:'Dubai', area:'Rashid Yachts & Marina', photo:'https://storage.dxboffplan.com/files/2025/11/Fior-1-at-Rashid-Yachts-Marina-Dubai-9-550x275.png',
     usp:'Emaar waterfront marina living — Golden Visa from entry price', highlights:['Yacht marina master community by Emaar','Entry price already above AED 2M Golden Visa threshold','10/70/20 plan published at launch'],
     goldenVisa:true, gvLabel:'Golden Visa AED 2M+', beds:[], bedsLabel:'On enquiry', priceFrom:'AED 2,210,000', planLabel:'10/70/20', handoverLabel:'Jun 2030',
     source:'Dubai Unpacked, New Launches Dec 2026 (checked 10–20 Dec)', sourceUrl:'https://dubaiunpacked.com/articles/new-property-launches-dubai-december-2026', sourceDate:'20 Dec 2026',
     photoCredit:'Developer marketing image © Emaar, via DXBoffplan', photoSourceUrl:'https://dxboffplan.com/properties/fior-rashid-yachts-and-marina-dubai/',
-    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['3+ years'] },
+    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['3+ years'], inventoryStatus:'Available', inventoryNote:'December 2026 Emaar launch, bookings opened', lastChecked:'21 Dec 2026' },
   { id:'yas-park-place-aldar', name:'Yas Park Place', developer:'Aldar', emirate:'Abu Dhabi', area:'Yas Island', photo:img('1512632578888-169bbbc64f33'),
     usp:'Aldar on Yas Island — 5% down, 50/50 plan', highlights:['Theme parks, marina, mall and F1 circuit on Yas','Studio to 3-bed range in one release','Larger units can reach Golden Visa value'],
     goldenVisa:true, gvLabel:'Golden Visa possible (2M+ units)', beds:[0,1,2,3], bedsLabel:'Studio – 3 BR', priceFrom:'AED 1,390,000', planLabel:'5% down · 50/50', handoverLabel:'Q1 2030',
     source:'Zone Immo, Abu Dhabi off-plan catalogue', sourceUrl:'https://zoneimmo.ae/en/research/best-off-plan-projects-abu-dhabi', sourceDate:'20 Dec 2026',
     photoCredit:'Indicative area photo (Unsplash) — official Aldar image not stable/accessible', photoSourceUrl:'https://www.aldar.com/en/news-and-media/aldar-launches-first-phase-yas-park-place',
-    budgetBands:['1-2m','2m+'], planStyles:['Construction-linked','Post-handover'], handover:['3+ years'] },
+    budgetBands:['1-2m','2m+'], planStyles:['Construction-linked','Post-handover'], handover:['3+ years'], inventoryStatus:'Available', inventoryNote:'On Aldar selling-now list, 20 Dec 2026 catalogue', lastChecked:'21 Dec 2026' },
   { id:'yas-beach-residence', name:'Yas Beach Residence', developer:'Siadah Development', emirate:'Abu Dhabi', area:'Yas Island', photo:'https://yasbeachresidence.com/wp-content/uploads/2020/11/appartment.jpg',
     usp:'Near-handover Yas Island entry under AED 1M', highlights:['Q1 2027 handover — shortest wait on this page','65% due on/after handover on published plan','Studio and larger family layouts published'],
     goldenVisa:false, beds:[0,2,3], bedsLabel:'Studio, 2–4 BR', priceFrom:'AED 900,000', planLabel:'10% down · 35/65', handoverLabel:'Q1 2027',
     source:'Zone Immo, Abu Dhabi off-plan catalogue', sourceUrl:'https://zoneimmo.ae/en/research/best-off-plan-projects-abu-dhabi', sourceDate:'20 Dec 2026',
     photoCredit:'Developer marketing image © Siadah / Yas Beach Residence', photoSourceUrl:'https://yasbeachresidence.com/',
-    budgetBands:['under-1m','1-2m'], planStyles:['Construction-linked','Post-handover'], handover:['1-2 years'] },
+    budgetBands:['under-1m','1-2m'], planStyles:['Construction-linked','Post-handover'], handover:['1-2 years'], inventoryStatus:'Verify availability', inventoryNote:'Near handover Q1 2027 — confirm remaining developer units', lastChecked:'21 Dec 2026' },
   { id:'sei-saadiyat-aldar', name:'Sei Saadiyat', developer:'Aldar', emirate:'Abu Dhabi', area:'Saadiyat Island', photo:'https://asset.aldar.com/damascus/launch/mp-seisaadiyat/sei_saadiyat_location_theme_desktop.webp',
     usp:'Saadiyat cultural-district beachfront — Golden Visa entry', highlights:['Louvre Abu Dhabi neighbourhood, natural beach','Aldar premium low-density release','Entry price above AED 2M Golden Visa threshold'],
     goldenVisa:true, gvLabel:'Golden Visa AED 2M+', beds:[1,2,3], bedsLabel:'1 – 3 BR', priceFrom:'AED 2,910,000', planLabel:'5% down · 50/50', handoverLabel:'Q2 2031 (verify in SPA)',
     source:'Zone Immo, Abu Dhabi off-plan catalogue', sourceUrl:'https://zoneimmo.ae/en/research/best-off-plan-projects-abu-dhabi', sourceDate:'20 Dec 2026',
     photoCredit:'Developer marketing image © Aldar', photoSourceUrl:'https://www.aldar.com/properties/en/seisaadiyat',
-    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['3+ years'] },
+    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['3+ years'], inventoryStatus:'Available', inventoryNote:'On Aldar selling-now list, 20 Dec 2026 catalogue', lastChecked:'21 Dec 2026' },
   { id:'safa-aljada-arada', name:'Safa at Aljada', developer:'Arada', emirate:'Sharjah', area:'Aljada', photo:'https://aradawebcontent.blob.core.windows.net/arada-com/2025/01/Pool-view-of-Safa-buildings-feature.jpg',
     usp:'Sharjah flagship mega-community, more space per dirham', highlights:['Master-planned Aljada retail, parks and boulevard','Popular with families working in Dubai','Arada phased community — later phases reprice'],
-    goldenVisa:false, beds:[], bedsLabel:'On enquiry', priceFrom:'AED 1,064,000', planLabel:'On enquiry', handoverLabel:'Q3 2027',
+    goldenVisa:false, beds:[1,2,3], bedsLabel:'1 – 3 BR', priceFrom:'AED 1,064,000', planLabel:'5% down · 5/30/65', handoverLabel:'2027–2028 (by phase)',
     source:'Emarat Offplan, Sharjah apartments', sourceUrl:'https://emaratoffplan.com/apartments-for-sale-sharjah/', sourceDate:'Dec 2026',
     photoCredit:'Developer marketing image © Arada', photoSourceUrl:'https://www.arada.com/en/latest-news/arada-launches-safa-a-premium-residential-community-dedicated-to-active-living-at-sharjah-megaproject-aljada/',
-    budgetBands:['1-2m'], planStyles:['Construction-linked','Post-handover'], handover:['1-2 years'] },
+    budgetBands:['1-2m'], planStyles:['Construction-linked','Post-handover'], handover:['1-2 years'], inventoryStatus:'Available', inventoryNote:'Now selling — Safa 1 / Safa Parkview phases on sale', lastChecked:'21 Dec 2026' },
   { id:'gem-maryam-eagle-hills', name:'GEM Residences, Maryam Island', developer:'Eagle Hills', emirate:'Sharjah', area:'Maryam Island', photo:'https://maryamisland.ae/wp-content/uploads/elementor/thumbs/A-Seq_RE_02_-1-r8gg4vj8tvklu62uzigz1w31z8l8ptm95wji7dwz6w.jpg',
     usp:'Waterfront island living without Dubai waterfront prices', highlights:['Beachfront promenade between Al Khan and Al Mamzar','1–4 bed range published','Freehold zone — confirm eligibility for your nationality'],
     goldenVisa:false, beds:[1,2,3], bedsLabel:'1 – 4 BR', priceFrom:'AED 879,000', planLabel:'10% down (confirm plan)', handoverLabel:'Q4 2027',
     source:'Asset Homez, Sharjah apartments', sourceUrl:'https://assethomez.ae/apartments-for-sale-in-sharjah/', sourceDate:'Dec 2026',
     photoCredit:'Developer marketing image © Eagle Hills / Maryam Island', photoSourceUrl:'https://maryamisland.ae/gem-residences/',
-    budgetBands:['under-1m','1-2m'], planStyles:['Construction-linked','Post-handover'], handover:['1-2 years'] },
+    budgetBands:['under-1m','1-2m'], planStyles:['Construction-linked','Post-handover'], handover:['1-2 years'], inventoryStatus:'Verify availability', inventoryNote:'Under construction Q4 2027 — confirm remaining developer units', lastChecked:'21 Dec 2026' },
   { id:'azizi-florence-sharjah', name:'Azizi Florence', developer:'Azizi Developments', emirate:'Sharjah', area:'Um Fanain', photo:'https://aziziflorence.com/assets/AF_CommunityLevel.webp',
     usp:'2026 Sharjah launch — large family homes, 30/70 plan', highlights:['Family homes from roughly 2,220 sq ft reported','Only 30% before handover on published plan','Close to Golden Visa value — larger units may qualify'],
     goldenVisa:true, gvLabel:'Golden Visa possible (2M+ units)', beds:[], bedsLabel:'Family homes — on enquiry', priceFrom:'AED 1,890,000', planLabel:'10% down · 30/70', handoverLabel:'Q3 2029',
     source:'Haven Homes, New Projects in Sharjah', sourceUrl:'https://mail.havenhomesuae.com/en/new-projects/sharjah/', sourceDate:'2026 launch',
     photoCredit:'Developer marketing image © Azizi Developments', photoSourceUrl:'https://www.azizidevelopments.com/sharjah/um-fanain/azizi-florence',
-    budgetBands:['1-2m','2m+'], planStyles:['Construction-linked','Post-handover'], handover:['2-3 years'] },
-  { id:'manta-bay-rak', name:'Manta Bay', developer:'Major Developers', emirate:'Ras Al Khaimah', area:'Al Marjan Island', photo:'https://mantabay.ae/wp-content/uploads/2024/11/al-marjan-island-manta-bay-major-1024x724.jpg',
-    usp:'Al Marjan resort-island entry beside Wynn development', highlights:['Beachfront island with major resort investment','Studio to 2.5-bed layouts reported','Handover imminent on published date — verify status first'],
-    goldenVisa:false, beds:[0,1,2], bedsLabel:'Studio – 2.5 BR', priceFrom:'AED 1,200,000', planLabel:'5/55/40', handoverLabel:'Dec 2026 (verify)',
-    source:'Homes.me, Al Marjan Island catalogue', sourceUrl:'https://homes.me/ras-al-khaimah/al-marjan-island', sourceDate:'21 Dec 2026',
-    photoCredit:'Developer marketing image © Major Developers', photoSourceUrl:'https://mantabay.ae/',
-    budgetBands:['1-2m'], planStyles:['Construction-linked'], handover:['1-2 years'] },
+    budgetBands:['1-2m','2m+'], planStyles:['Construction-linked','Post-handover'], handover:['2-3 years'], inventoryStatus:'Limited', inventoryNote:'Only 5 units shown in Sharjah new-projects listing', lastChecked:'21 Dec 2026' },
+
   { id:'address-al-marjan-emaar', name:'Address Residences Al Marjan Island', developer:'Emaar', emirate:'Ras Al Khaimah', area:'Al Marjan Island', photo:'https://storage.dxboffplan.com/files/2026/02/Address-Residences-Phase-2-at-Al-Marjan-Island-11-550x275.png',
-    usp:'Emaar branded residences on Al Marjan Island', highlights:['1–4 bed apartments, penthouses, townhouses and villas reported','Branded-residence positioning for holiday lets','Larger units can reach Golden Visa value'],
-    goldenVisa:true, gvLabel:'Golden Visa possible (2M+ units)', beds:[1,2,3], bedsLabel:'1 – 4 BR + villas', priceFrom:'AED 1,800,000', planLabel:'80/20 · 20% down', handoverLabel:'Mar 2028',
+    usp:'Emaar branded residences — only limited townhouses left', highlights:['Phase 2 reported sold out — remaining townhouses only','Branded-residence positioning for holiday lets','Golden Visa value at current asking level'],
+    goldenVisa:true, gvLabel:'Golden Visa possible (2M+ units)', beds:[3], bedsLabel:'Townhouses (remaining)', priceFrom:'AED 8,483,888', planLabel:'10/70/20', handoverLabel:'Q4 2028',
     source:'OPPS, Al Marjan Island broker guide', sourceUrl:'https://opps.ae/blog/al-marjan-island-off-plan-guide', sourceDate:'Nov 2026',
     photoCredit:'Developer marketing image © Emaar, via DXBoffplan', photoSourceUrl:'https://dxboffplan.com/properties/address-residences-phase-2-al-marjan-island-rak/',
-    budgetBands:['1-2m','2m+'], planStyles:['Construction-linked'], handover:['1-2 years'] },
+    budgetBands:['1-2m','2m+'], planStyles:['Construction-linked'], handover:['1-2 years'], inventoryStatus:'Limited', inventoryNote:'Phase 2 sold out; only a few townhouses shown available Dec 2026', lastChecked:'21 Dec 2026' },
   { id:'costa-mare-ellington', name:'Costa Mare', developer:'Ellington Properties', emirate:'Ras Al Khaimah', area:'Al Marjan Island', photo:'https://costa-mare.ellingtonproperties.ae/img/project/homepage/exterior-static.jpg',
     usp:'Ellington beachfront design — Golden Visa from entry', highlights:['Private-beach access reported for the project','Entry price above AED 2M Golden Visa threshold','Design-led developer with Dubai track record'],
-    goldenVisa:true, gvLabel:'Golden Visa AED 2M+', beds:[], bedsLabel:'On enquiry', priceFrom:'AED 2,100,000', planLabel:'70/30', handoverLabel:'Q3 2028',
+    goldenVisa:true, gvLabel:'Golden Visa AED 2M+', beds:[1,2], bedsLabel:'1 – 2 BR (remaining)', priceFrom:'AED 2,632,828', planLabel:'20/50/30', handoverLabel:'Q3 2028',
     source:'RFR Real Estate, RAK price guide 2026', sourceUrl:'https://www.rfrrealestate.com/ras-al-khaimah-property-prices', sourceDate:'Dec 2026',
     photoCredit:'Developer marketing image © Ellington Properties', photoSourceUrl:'https://ellingtonproperties.ae/en/property-for-sale/costa-mare-ras-al-khaimah',
-    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['1-2 years','2-3 years'] },
-  // --- Parsed from dxboffplan.com featured/latest (21 Dec 2026), credited; prices indicative, verify ---
-  { id:'safa-two-damac-dxb', name:'Safa Two by De Grisogono Tower B', developer:'Damac Properties', emirate:'Dubai', area:'Business Bay', photo:'https://storage.dxboffplan.com/files/2025/04/Safa-Two-Tower-B-by-Damac-Properties-13.png',
-    usp:'Branded Business Bay tower listed on DXBoffplan', highlights:['Canal-side Business Bay location','Branded residences concept','Verify live price — listing price looks like a phase/entry figure'],
-    goldenVisa:false, beds:[], bedsLabel:'On enquiry', priceFrom:'AED 750,000', planLabel:'On enquiry', handoverLabel:'2027',
-    source:'DXBoffplan featured projects', sourceUrl:'https://dxboffplan.com/', sourceDate:'21 Dec 2026',
-    photoCredit:'Developer marketing image © Damac, via DXBoffplan', photoSourceUrl:'https://dxboffplan.com/',
-    budgetBands:['under-1m'], planStyles:['Construction-linked'], handover:['1-2 years'] },
+    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['1-2 years','2-3 years'], inventoryStatus:'Limited', inventoryNote:'11 of 26 released homes unsold, checked 20 Dec 2026', lastChecked:'21 Dec 2026' },
+  // --- Parsed from dxboffplan.com (21 Dec 2026), credited; inventory-checked below ---
+
   { id:'damac-bay-2-cavalli-dxb', name:'Damac Bay 2 by Cavalli Tower B', developer:'Damac Properties', emirate:'Dubai', area:'Dubai Harbour', photo:'https://storage.dxboffplan.com/files/2025/04/Damac-Bay-2-by-Cavalli-Tower-B-at-Dubai-Harbour-12.png',
     usp:'Cavalli-branded harbourfront — Golden Visa entry', highlights:['Dubai Harbour waterfront','Fashion-branded residences','Entry price above AED 2M Golden Visa threshold'],
     goldenVisa:true, gvLabel:'Golden Visa AED 2M+', beds:[], bedsLabel:'On enquiry', priceFrom:'AED 4,490,000', planLabel:'On enquiry', handoverLabel:'2028',
     source:'DXBoffplan featured projects', sourceUrl:'https://dxboffplan.com/', sourceDate:'21 Dec 2026',
     photoCredit:'Developer marketing image © Damac, via DXBoffplan', photoSourceUrl:'https://dxboffplan.com/',
-    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['1-2 years','2-3 years'] },
-  { id:'velor-tower-dxb', name:'Velor Tower', developer:'Ginco Properties', emirate:'Dubai', area:'Business Bay', photo:'https://storage.dxboffplan.com/files/2025/05/Velor-Tower-at-Business-Bay-Dubai-1.png',
-    usp:'Large-format Business Bay penthouse living', highlights:['4–5 bedroom layouts listed','Business Bay canal district','Golden Visa value at entry price'],
-    goldenVisa:true, gvLabel:'Golden Visa AED 2M+', beds:[3], bedsLabel:'4 – 5 BR', priceFrom:'AED 8,250,000', planLabel:'On enquiry', handoverLabel:'2027',
-    source:'DXBoffplan featured projects', sourceUrl:'https://dxboffplan.com/', sourceDate:'21 Dec 2026',
-    photoCredit:'Developer marketing image © Ginco, via DXBoffplan', photoSourceUrl:'https://dxboffplan.com/',
-    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['1-2 years'] },
-  { id:'olaia-palm-dxb', name:'Olaia Residences', developer:'Gulf House Real Estate Development', emirate:'Dubai', area:'Palm Jumeirah', photo:'https://storage.dxboffplan.com/files/2025/05/Olaia-Residences-at-Palm-Jumeirah-Dubai-1.png',
-    usp:'Palm Jumeirah address — Golden Visa entry', highlights:['Palm Jumeirah island living','1–5 bedroom range listed','Beachfront community'],
-    goldenVisa:true, gvLabel:'Golden Visa AED 2M+', beds:[1,2,3], bedsLabel:'1 – 5 BR', priceFrom:'AED 3,250,000', planLabel:'On enquiry', handoverLabel:'2027',
-    source:'DXBoffplan latest properties', sourceUrl:'https://dxboffplan.com/', sourceDate:'21 Dec 2026',
-    photoCredit:'Developer marketing image © Gulf House, via DXBoffplan', photoSourceUrl:'https://dxboffplan.com/',
-    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['1-2 years'] },
+    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['1-2 years','2-3 years'], inventoryStatus:'Verify availability', inventoryNote:'DXBoffplan-listed — confirm live developer inventory', lastChecked:'21 Dec 2026' },
+
+
   { id:'brabus-island-dxb', name:'Brabus Island Residences', developer:'Reportage Properties', emirate:'Abu Dhabi', area:'Al Raha Island', photo:'https://storage.dxboffplan.com/files/2025/05/Brabus-Island-at-Al-Raha-Island-Abu-Dhabi-10.png',
     usp:'Brabus-branded Abu Dhabi island residences', highlights:['Al Raha Island waterfront','2–4 bedroom range listed','Golden Visa value at entry price'],
     goldenVisa:true, gvLabel:'Golden Visa AED 2M+', beds:[2,3], bedsLabel:'2 – 4 BR', priceFrom:'AED 2,500,000', planLabel:'On enquiry', handoverLabel:'2029',
     source:'DXBoffplan latest properties', sourceUrl:'https://dxboffplan.com/', sourceDate:'21 Dec 2026',
     photoCredit:'Developer marketing image © Reportage, via DXBoffplan', photoSourceUrl:'https://dxboffplan.com/',
-    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['2-3 years','3+ years'] },
+    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['2-3 years','3+ years'], inventoryStatus:'Verify availability', inventoryNote:'DXBoffplan-listed — confirm live developer inventory', lastChecked:'21 Dec 2026' },
   { id:'chelsea-residences-2-dxb', name:'Chelsea Residences 2 by Damac', developer:'Damac Properties', emirate:'Dubai', area:'Dubai Maritime City', photo:'https://storage.dxboffplan.com/files/2025/05/Chelsea-Residences-at-Dubai-Maritime-City-2-2.png',
     usp:'Football-branded Maritime City waterfront', highlights:['Dubai Maritime City seafront','Branded residence concept','Golden Visa value at entry price'],
-    goldenVisa:true, gvLabel:'Golden Visa AED 2M+', beds:[], bedsLabel:'On enquiry', priceFrom:'AED 2,667,000', planLabel:'On enquiry', handoverLabel:'2029',
+    goldenVisa:true, gvLabel:'Golden Visa AED 2M+', beds:[1,2,3], bedsLabel:'1 – 3 BR', priceFrom:'AED 2,160,000', planLabel:'20/40/40', handoverLabel:'Q4 2029',
     source:'DXBoffplan latest properties', sourceUrl:'https://dxboffplan.com/', sourceDate:'21 Dec 2026',
     photoCredit:'Developer marketing image © Damac, via DXBoffplan', photoSourceUrl:'https://dxboffplan.com/',
-    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['2-3 years','3+ years'] },
+    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['2-3 years','3+ years'], inventoryStatus:'Available', inventoryNote:'Developer units listed available (1–3 BR), Dec 2026', lastChecked:'21 Dec 2026' },
+  // --- December 2026 launches with sales open / units available (OffPlan Insider, checked 21 Dec 2026) ---
+  { id:'sky-harmony-2-jvc', name:'Sky Harmony 2', developer:'Peace Homes Development', emirate:'Dubai', area:'Jumeirah Village Circle', photo:'https://media.offplaninsider.com/2026/12/sky-harmony-2-jvc-street-800.webp',
+    usp:'Natuzzi Italia furnished JVC homes from AED 690K', highlights:['Fully furnished by Natuzzi Italia','Choice of 30/70, 50/50 or 20% + 1% monthly plans','20+ amenities incl. pool, cinema and mini golf'],
+    goldenVisa:false, beds:[0,1,2], bedsLabel:'Studio – 2 BR + duplexes', priceFrom:'AED 690,000', planLabel:'30/70 · 50/50 · 1% monthly options', handoverLabel:'Q4 2028',
+    source:'OffPlan Insider project page, verified with developer', sourceUrl:'https://offplaninsider.com/projects/sky-harmony-2-jvc/', sourceDate:'20 Dec 2026',
+    photoCredit:'Developer marketing image © Peace Homes Development, via OffPlan Insider', photoSourceUrl:'https://offplaninsider.com/projects/sky-harmony-2-jvc/',
+    budgetBands:['under-1m','1-2m'], planStyles:['Construction-linked','1% monthly style'], handover:['2-3 years'], inventoryStatus:'Verify availability', inventoryNote:'EOI open at launch — confirm allocation / remaining units', lastChecked:'21 Dec 2026' },
+  { id:'rove-home-greens', name:'Rove Home The Greens', developer:'IRTH Group / Rove', emirate:'Dubai', area:'The Greens', photo:'https://media.offplaninsider.com/2026/12/rove-home-the-greens-exterior-park-800.webp',
+    usp:'201 furnished Rove homes — Golden Visa entry, 60% on handover', highlights:['Launched 17 Dec 2026, 1–2 BR furnished','Optional Rove Managed Living (manage + lease)','Walk to Dubai Internet City Metro'],
+    goldenVisa:true, gvLabel:'Golden Visa AED 2M+', beds:[1,2], bedsLabel:'1 – 2 BR', priceFrom:'AED 2,300,000', planLabel:'10/30/60', handoverLabel:'Q4 2029',
+    source:'OffPlan Insider project page, verified with developer', sourceUrl:'https://offplaninsider.com/projects/rove-home-the-greens/', sourceDate:'20 Dec 2026',
+    photoCredit:'Developer marketing image © IRTH and Rove, via OffPlan Insider', photoSourceUrl:'https://offplaninsider.com/projects/rove-home-the-greens/',
+    budgetBands:['2m+'], planStyles:['Construction-linked','Post-handover'], handover:['2-3 years','3+ years'], inventoryStatus:'Available', inventoryNote:'New launch 17 Dec 2026 — 1 & 2 BR shown Available', lastChecked:'21 Dec 2026' },
+  { id:'eterea-zoya-majan', name:'Etérea by Zoya', developer:'Zoya Developments', emirate:'Dubai', area:'Majan', photo:'https://media.offplaninsider.com/2026/12/eterea-by-zoya-majan-tower-palms-800.webp',
+    usp:'92 furnished Majan homes, 40% paid after handover', highlights:['1 BR from AED 1.13M, 2 BR from AED 1.4M','15% booking, 40% over 40 months after handover','All homes sold fully furnished'],
+    goldenVisa:true, gvLabel:'Golden Visa possible (penthouse)', beds:[1,2,3], bedsLabel:'1 – 3 BR', priceFrom:'AED 1,130,000', planLabel:'15/34/11/40 post-handover', handoverLabel:'Q3 2029',
+    source:'OffPlan Insider project page, verified with developer', sourceUrl:'https://offplaninsider.com/projects/eterea-by-zoya-majan/', sourceDate:'16 Dec 2026',
+    photoCredit:'Developer marketing image © Zoya Developments, via OffPlan Insider', photoSourceUrl:'https://offplaninsider.com/projects/eterea-by-zoya-majan/',
+    budgetBands:['1-2m','2m+'], planStyles:['Construction-linked','1% monthly style','Post-handover'], handover:['2-3 years'], inventoryStatus:'Available', inventoryNote:'1, 2 & 3 BR all shown Available on developer price list', lastChecked:'21 Dec 2026' },
+  { id:'oleander-yoo-dubai-islands', name:'Oleander Residences by YOO', developer:'Panchshil Realty', emirate:'Dubai', area:'Dubai Islands', photo:'https://media.offplaninsider.com/2026/12/oleander-residences-by-yoo-dubai-islands-tower-downtown-view-800.webp',
+    usp:'Boutique 74-home YOO-designed Dubai Islands building', highlights:['2 to 3.5 BR with study layouts','Infinity pool, spa and outdoor cinema amenity floor','Golden Visa value from entry price'],
+    goldenVisa:true, gvLabel:'Golden Visa AED 2M+', beds:[2,3], bedsLabel:'2 – 3.5 BR', priceFrom:'AED 2,500,000', planLabel:'On enquiry', handoverLabel:'Q4 2028',
+    source:'OffPlan Insider project page, verified with developer', sourceUrl:'https://offplaninsider.com/projects/oleander-residences-by-yoo-dubai-islands/', sourceDate:'11 Dec 2026',
+    photoCredit:'Developer marketing image © Panchshil Realty, via OffPlan Insider', photoSourceUrl:'https://offplaninsider.com/projects/oleander-residences-by-yoo-dubai-islands/',
+    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['2-3 years'], inventoryStatus:'Available', inventoryNote:'December 2026 launch, sales open — 74 homes only', lastChecked:'21 Dec 2026' },
+  { id:'the-grounds-aldar', name:'The Grounds by Aldar', developer:'Aldar Properties', emirate:'Dubai', area:'Dubai Silicon Oasis', photo:'https://media.offplaninsider.com/2026/11/the-grounds-by-aldar-running-track-green-spaces-2400.webp',
+    usp:'Aldar townhouses/villas, 5% down — phase 1 selling', highlights:['1,081 homes in phase 1 of ~12,000-home community','3 BR townhouse from AED 2.65M, 5% down','Parks, trails, schools and hospital in masterplan'],
+    goldenVisa:true, gvLabel:'Golden Visa AED 2M+', beds:[3], bedsLabel:'3 – 4 BR townhouses/villas', priceFrom:'AED 2,650,000', planLabel:'5% down · 5/55/40', handoverLabel:'On enquiry',
+    source:'OffPlan Insider project page, verified with developer', sourceUrl:'https://offplaninsider.com/projects/the-grounds-by-aldar/', sourceDate:'14 Dec 2026',
+    photoCredit:'Developer marketing image © Aldar, via OffPlan Insider', photoSourceUrl:'https://offplaninsider.com/projects/the-grounds-by-aldar/',
+    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['3+ years'], inventoryStatus:'Available', inventoryNote:'Phase 1 townhouses/twin villas shown Available; bookings by appointment', lastChecked:'21 Dec 2026' },
+  { id:'chavelle-imtiaz-meydan', name:'Chavelle by Imtiaz', developer:'Imtiaz Developments', emirate:'Dubai', area:'Mohammed Bin Rashid City / Meydan', photo:'https://media.offplaninsider.com/2026/12/chavelle-by-imtiaz-tower-meydan-skyline-800.webp',
+    usp:'Meydan Horizon launch — 60% on handover, Golden Visa entry', highlights:['1 BR 800 sq ft from AED 2.1M','40/60 plan, only 20% on booking','Launched 8 Dec 2026'],
+    goldenVisa:true, gvLabel:'Golden Visa AED 2M+', beds:[1,2,3], bedsLabel:'1 – 3 BR + duplex/penthouse', priceFrom:'AED 2,100,000', planLabel:'20/5/5/5/5/60', handoverLabel:'Mar 2029',
+    source:'OffPlan Insider project page, verified with developer', sourceUrl:'https://offplaninsider.com/projects/chavelle-by-imtiaz/', sourceDate:'18 Dec 2026',
+    photoCredit:'Developer marketing image © Imtiaz Developments, via OffPlan Insider', photoSourceUrl:'https://offplaninsider.com/projects/chavelle-by-imtiaz/',
+    budgetBands:['2m+'], planStyles:['Construction-linked','Post-handover'], handover:['2-3 years'], inventoryStatus:'Available', inventoryNote:'All unit types shown Available on developer price list', lastChecked:'21 Dec 2026' },
+  { id:'marsa-view-imkan', name:'Marsa View Residences', developer:'IMKAN Properties', emirate:'Abu Dhabi', area:'Al Reem Island', photo:'https://media.offplaninsider.com/2026/12/marsa-view-residences-balcony-sea-view-2400.webp',
+    usp:'Waterfront Al Reem launch, 60% on handover', highlights:['232 homes, 1–4 BR, direct beach access','1 BR from AED 1.75M, 40/60 plan','Launched December 2026'],
+    goldenVisa:true, gvLabel:'Golden Visa possible (2M+ units)', beds:[1,2,3], bedsLabel:'1 – 4 BR', priceFrom:'AED 1,750,000', planLabel:'40/60', handoverLabel:'Q1 2030',
+    source:'OffPlan Insider project page, verified with developer', sourceUrl:'https://offplaninsider.com/projects/marsa-view-residences/', sourceDate:'18 Dec 2026',
+    photoCredit:'Developer marketing image © IMKAN Properties, via OffPlan Insider', photoSourceUrl:'https://offplaninsider.com/projects/marsa-view-residences/',
+    budgetBands:['1-2m','2m+'], planStyles:['Construction-linked'], handover:['3+ years'], inventoryStatus:'Available', inventoryNote:'1–4 BR all shown Available on developer price list', lastChecked:'21 Dec 2026' },
+  { id:'seed-residences-modon', name:'Seed Residences, AlMarkaz ADGM', developer:'Modon Properties', emirate:'Abu Dhabi', area:'AlMarkaz ADGM', photo:'https://media.offplaninsider.com/2026/12/seed-residences-almarkaz-adgm-tower-800.webp',
+    usp:'ADGM financial-district tower — Golden Visa entry, 40/60', highlights:['1 BR from AED 2.1M beside L’IMAD Towers','Freehold, all nationalities','40% during construction, 60% on handover'],
+    goldenVisa:true, gvLabel:'Golden Visa AED 2M+', beds:[1,2,3], bedsLabel:'1 – 4 BR', priceFrom:'AED 2,100,000', planLabel:'40/60', handoverLabel:'Q1 2031',
+    source:'OffPlan Insider project page, verified with developer', sourceUrl:'https://offplaninsider.com/projects/seed-residences-almarkaz-adgm/', sourceDate:'18 Dec 2026',
+    photoCredit:'Developer marketing image © Modon, via OffPlan Insider', photoSourceUrl:'https://offplaninsider.com/projects/seed-residences-almarkaz-adgm/',
+    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['3+ years'], inventoryStatus:'Available', inventoryNote:'1–3 BR shown Available; penthouse on request', lastChecked:'21 Dec 2026' },
+  { id:'aram-tower-reem', name:'Aram Tower', developer:'Urban Capital', emirate:'Abu Dhabi', area:'Al Reem Island', photo:img('1512632578888-169bbbc64f33'),
+    usp:'145 Al Reem homes, maid’s room in every unit, already 16.4% built', highlights:['Launched Dec 2026, construction started Jan 2026','1–3 BR, each with maid’s room','Handover expected 2028'],
+    goldenVisa:true, gvLabel:'Golden Visa possible (2M+ units)', beds:[1,2,3], bedsLabel:'1 – 3 BR', priceFrom:'AED 1,800,000', planLabel:'On enquiry', handoverLabel:'2028',
+    source:'OffPlan Insider project page, verified with developer', sourceUrl:'https://offplaninsider.com/projects/aram-tower-al-reem-island/', sourceDate:'17 Dec 2026',
+    photoCredit:'Indicative area photo (Unsplash) — developer render not published yet', photoSourceUrl:'https://offplaninsider.com/projects/aram-tower-al-reem-island/',
+    budgetBands:['1-2m','2m+'], planStyles:['Construction-linked'], handover:['1-2 years','2-3 years'], inventoryStatus:'Available', inventoryNote:'December 2026 launch, 145 homes released', lastChecked:'21 Dec 2026' },
+
 ];
 
 
@@ -164,6 +202,8 @@ export function OffplanPortal() {
   const [beds, setBeds] = useState('');
   const [plan, setPlan] = useState('');
   const [handover, setHandover] = useState('');
+  const [availableOnly, setAvailableOnly] = useState(false);
+  const [sortBy, setSortBy] = useState('inventory');
   const [detail, setDetail] = useState<Project | null>(null);
   const [selected, setSelected] = useState<Project | null>(null);
   const [copied, setCopied] = useState(false);
@@ -187,14 +227,22 @@ export function OffplanPortal() {
     () => [...new Set(PROJECTS.filter((p) => emirate === 'All UAE' || p.emirate === emirate).map((p) => p.area))],
     [emirate],
   );
+  const priceNum = (p: Project) => Number(p.priceFrom.replace(/[^0-9]/g, '')) || Number.MAX_SAFE_INTEGER;
+  const invRank = (p: Project) => (p.inventoryStatus === 'Available' ? 0 : p.inventoryStatus === 'Limited' ? 1 : 2);
   const filtered = PROJECTS.filter((p) =>
     (emirate === 'All UAE' || p.emirate === emirate) &&
     (!area || p.area === area) &&
     (!budget || p.budgetBands.includes(budget)) &&
     (!beds || p.beds.length === 0 || p.beds.includes(Number(beds))) &&
     (!plan || p.planStyles.includes(plan)) &&
-    (!handover || p.handover.includes(handover)),
+    (!handover || p.handover.includes(handover)) &&
+    (!availableOnly || p.inventoryStatus === 'Available'),
+  ).sort((a, b) =>
+    sortBy === 'price-asc' ? priceNum(a) - priceNum(b)
+    : sortBy === 'price-desc' ? priceNum(b) - priceNum(a)
+    : invRank(a) - invRank(b) || priceNum(a) - priceNum(b),
   );
+  const availableCount = PROJECTS.filter((p) => p.inventoryStatus === 'Available').length;
 
   const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/offplan` : '/offplan';
   const shareText = 'UAE off-plan properties — Dubai, Abu Dhabi, Sharjah & Ras Al Khaimah. Register your interest with Mark, Master Dubai Realtor:';
@@ -283,8 +331,8 @@ export function OffplanPortal() {
 
       {/* Filters */}
       <section id="projects" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-8">
-        <h2 className="text-2xl font-black text-slate-900">Real off-plan projects</h2>
-        <p className="mt-1 text-sm text-slate-500">Starting prices are indicative, sourced Dec 2026 (source on each card) — Mark confirms live price &amp; availability before you book. Photos are developer marketing images (credit on each card) unless labelled indicative.</p>
+        <h2 className="text-2xl font-black text-slate-900">Off-plan projects with inventory</h2>
+        <p className="mt-1 text-sm text-slate-500">Only projects still selling — {availableCount} Available, plus Limited / Verify-availability stock, checked 21 Dec 2026. Sold-out and completed projects are removed. Starting prices are indicative (source on each card); Mark confirms live units before you book. Photos are developer marketing images (credit on each card) unless labelled indicative.</p>
         <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
           {EMIRATES.map((e) => (
             <button key={e} onClick={() => { setEmirate(e); setArea(''); }}
@@ -310,6 +358,18 @@ export function OffplanPortal() {
             <option value="">Any handover</option><option>1-2 years</option><option>2-3 years</option><option>3+ years</option>
           </select>
         </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button onClick={() => setAvailableOnly((v) => !v)} aria-pressed={availableOnly}
+            className={`rounded-full px-4 py-2 text-sm font-bold ${availableOnly ? 'bg-emerald-700 text-white' : 'bg-white text-slate-700 border border-emerald-900/15'}`}>
+            ● Available only ({availableCount})
+          </button>
+          <select aria-label="Sort projects" value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="rounded-full border border-emerald-900/15 bg-white px-4 py-2 text-sm font-bold text-slate-700">
+            <option value="inventory">Sort: Available first</option>
+            <option value="price-asc">Sort: Price low → high</option>
+            <option value="price-desc">Sort: Price high → low</option>
+          </select>
+          <span className="text-sm text-slate-500">{filtered.length} projects shown</span>
+        </div>
 
         {/* Cards */}
         {filtered.length === 0 && (
@@ -323,6 +383,7 @@ export function OffplanPortal() {
               <button onClick={() => setDetail(p)} className="relative block w-full text-left">
                 <img src={p.photo} alt={p.area} loading="lazy" className="h-52 w-full object-cover" />
                 <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-white backdrop-blur">{p.emirate}</span>
+                <span className={`absolute bottom-3 left-3 rounded-full px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-white ${p.inventoryStatus === 'Available' ? 'bg-emerald-600' : p.inventoryStatus === 'Limited' ? 'bg-rose-600' : 'bg-amber-500'}`}>● {p.inventoryStatus}</span>
                 {p.goldenVisa && (
                   <span className="absolute right-3 top-3 rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-amber-950">{p.gvLabel || 'Golden Visa'}</span>
                 )}
@@ -339,7 +400,8 @@ export function OffplanPortal() {
                 <p className="mt-3 text-[13px] text-slate-500">{p.developer} · {p.bedsLabel}</p>
                 <p className="mt-1 text-base font-black text-slate-900">From {p.priceFrom} <span className="text-xs font-semibold text-slate-400">indicative</span></p>
                 <p className="text-[13px] text-slate-500">Plan {p.planLabel} · Handover {p.handoverLabel}</p>
-                <p className="mt-1 text-[11px] text-slate-400">Source: {p.source}, {p.sourceDate}. Verify availability.</p>
+                <p className="mt-2 text-[12px] font-semibold text-emerald-800">{p.inventoryNote} · Checked {p.lastChecked}</p>
+                <p className="mt-1 text-[11px] text-slate-400">Source: {p.source}, {p.sourceDate}.</p>
                 <p className="text-[11px] text-slate-400"><a href={p.photoSourceUrl} target="_blank" rel="noreferrer" className="underline">{p.photoCredit}</a></p>
                 <div className="mt-4 flex gap-2">
                   <button onClick={() => enquire(p)} className="flex-1 rounded-full bg-emerald-700 py-3 text-sm font-bold text-white">Book / Enquire</button>
@@ -484,6 +546,7 @@ export function OffplanPortal() {
                 <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Starting price (indicative)</dt><dd className="mt-0.5 font-semibold text-slate-800">From {detail.priceFrom}</dd></div>
                 <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Payment plan</dt><dd className="mt-0.5 font-semibold text-slate-800">{detail.planLabel}</dd></div>
                 <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Handover</dt><dd className="mt-0.5 font-semibold text-slate-800">{detail.handoverLabel}</dd></div>
+                <div className="rounded-2xl bg-emerald-50 p-3 ring-1 ring-emerald-600/20"><dt className="text-xs font-bold uppercase text-emerald-700">Inventory — checked {detail.lastChecked}</dt><dd className="mt-0.5 font-semibold text-slate-800">● {detail.inventoryStatus} — {detail.inventoryNote}</dd></div>
                 <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Source</dt><dd className="mt-0.5 font-semibold text-slate-800"><a href={detail.sourceUrl} target="_blank" rel="noreferrer" className="text-emerald-700 underline">{detail.source}</a>, {detail.sourceDate}</dd></div>
               </dl>
               <p className="mt-4 text-xs text-slate-400">
