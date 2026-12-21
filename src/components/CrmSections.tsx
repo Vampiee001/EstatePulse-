@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Copy, Check, Plus, Search, Trash2, Upload, Link2, Sparkles, Users, Building2, Package } from 'lucide-react';
+import { Copy, Check, Plus, Search, Trash2, Upload, Link2, Sparkles, Users, Building2, Package, MessageSquare, Flame, Clock } from 'lucide-react';
+import { waLink } from './WorkspaceSections';
 
 async function api(path: string, init?: RequestInit) {
   const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...init });
@@ -16,17 +17,27 @@ export const bedLabel = (b?: number) => (b === undefined ? '—' : b === 0 ? 'St
 export interface Lead { id: string; name: string; contact?: string; budgetAED?: number; area?: string; beds?: number; status: string; notes?: string; source?: string; updatedAt: string;
   interest?: string; whatsapp?: string; timeline?: string; finance?: string; buyerType?: string; viewingIntent?: string;
   submittedTo?: string; submittedProject?: string; submittedAt?: string; submissionSummary?: string;
+  readAt?: string; tags?: string; rating?: number; nextFollowUp?: string; country?: string; createdAt?: string;
   qualification?: { score: number; priority: 'hot'|'warm'|'cold'; known: string[]; missing: string[] } }
 export interface Unit { id: string; building: string; area?: string; beds?: number; priceAED?: number; status?: string; sizeSqft?: number; notes?: string }
-const STATUSES = ['new', 'contacted', 'viewing', 'offer', 'closed', 'lost'];
+const STATUSES = ['new', 'contacted', 'no_answer', 'viewing', 'offer', 'closed', 'lost'];
+const STAGE_CLS: Record<string,string> = { new:'bg-sky-600', contacted:'bg-blue-600', no_answer:'bg-yellow-600', viewing:'bg-violet-600', offer:'bg-orange-600', closed:'bg-emerald-600', lost:'bg-slate-600' };
+const flagFor = (lead: Lead) => { const c=(lead.country||'').toLowerCase(); const phone=(lead.whatsapp||lead.contact||'').replace(/[^0-9]/g,'');
+  if (c.includes('egypt')||phone.startsWith('20')) return '🇪🇬 Egypt';
+  if (c.includes('india')||phone.startsWith('91')) return '🇮🇳 India';
+  if (c.includes('pakistan')||phone.startsWith('92')) return '🇵🇰 Pakistan';
+  if (phone.startsWith('971')||c.includes('emirates')||c.includes('uae')) return '🇦🇪 UAE';
+  return lead.country || ''; };
 
 /* ---------------- Lead pipeline (Starter) ---------------- */
-export const PipelineSection: React.FC = () => {
+export const PipelineSection: React.FC<{ initialQuery?: string }> = ({ initialQuery = '' }) => {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [filter, setFilter] = useState('all');
-  const [q, setQ] = useState('');
-  const [form, setForm] = useState({ name: '', contact: '', budgetAED: '', area: '', beds: '', notes: '', interest: '', timeline: '', finance: '', buyerType: '', viewingIntent: '' });
+  const [q, setQ] = useState(initialQuery);
+  const [chip, setChip] = useState('all');
+  const [rich, setRich] = useState({ priority:'', interest:'', timeline:'', source:'', tag:'', rating:'', sort:'newest' });
+  const [form, setForm] = useState({ name: '', contact: '', budgetAED: '', area: '', beds: '', notes: '', interest: '', timeline: '', finance: '', buyerType: '', viewingIntent: '', nextFollowUp: '', tags: '' });
   const [submittedOnly, setSubmittedOnly] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [replyText, setReplyText] = useState<Record<string, string>>({});
@@ -54,7 +65,7 @@ export const PipelineSection: React.FC = () => {
     setBusy(true);
     try {
       await api('/api/leads', { method: 'POST', body: JSON.stringify({ ...form, budgetAED: form.budgetAED ? Number(form.budgetAED.replace(/[^0-9.]/g, '')) : undefined, beds: form.beds === '' ? undefined : Number(form.beds), source: 'manual' }) });
-      setForm({ name: '', contact: '', budgetAED: '', area: '', beds: '', notes: '', interest: '', timeline: '', finance: '', buyerType: '', viewingIntent: '' });
+      setForm({ name: '', contact: '', budgetAED: '', area: '', beds: '', notes: '', interest: '', timeline: '', finance: '', buyerType: '', viewingIntent: '', nextFollowUp: '', tags: '' });
       load();
     } catch (e: any) { setError(e.message); } finally { setBusy(false); }
   };
@@ -89,6 +100,21 @@ export const PipelineSection: React.FC = () => {
       setReplyText((m) => ({ ...m, [`sub-${lead.id}`]: d.summary })); load();
     } catch (e: any) { setError(e.message); }
   };
+  const today = new Date().toISOString().slice(0,10);
+  const isOverdue = (l: Lead) => !!l.nextFollowUp && l.nextFollowUp < today && !['closed','lost'].includes(l.status);
+  const shownLeads = leads.filter(l =>
+    (chip==='all' || (chip==='unread' && !l.readAt) || (chip==='hot' && l.qualification?.priority==='hot') || (chip==='overdue' && isOverdue(l))) &&
+    (!rich.priority || l.qualification?.priority===rich.priority) &&
+    (!rich.interest || (l.interest||'').toLowerCase().includes(rich.interest.toLowerCase())) &&
+    (!rich.timeline || (l.timeline||'').toLowerCase().includes(rich.timeline.toLowerCase())) &&
+    (!rich.source || (l.source||'').toLowerCase().includes(rich.source.toLowerCase())) &&
+    (!rich.tag || (l.tags||'').toLowerCase().includes(rich.tag.toLowerCase())) &&
+    (!rich.rating || (l.rating||0) >= Number(rich.rating))
+  ).sort((a,b)=> rich.sort==='oldest' ? a.updatedAt.localeCompare(b.updatedAt)
+    : rich.sort==='budget' ? (b.budgetAED||0)-(a.budgetAED||0)
+    : rich.sort==='score' ? (b.qualification?.score||0)-(a.qualification?.score||0)
+    : b.updatedAt.localeCompare(a.updatedAt));
+  const markAllRead = async () => { await Promise.all(leads.filter(l=>!l.readAt).map(l=>api(`/api/leads/${l.id}`,{method:'PATCH',body:JSON.stringify({read:true})}).catch(()=>{}))); load(); };
   const prioCls = (p?: string) => p === 'hot' ? 'bg-rose-500/20 text-rose-300 border-rose-500/50'
     : p === 'warm' ? 'bg-amber-500/20 text-amber-300 border-amber-500/50' : 'bg-slate-700/40 text-slate-300 border-slate-600';
 
@@ -106,6 +132,31 @@ export const PipelineSection: React.FC = () => {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search leads…" className={`${inputCls} pl-8 w-52`} />
         </span>
       </div>
+      <div className="flex gap-3 overflow-x-auto pb-1">
+        {STATUSES.map(s=>(
+          <button key={s} onClick={()=>setFilter(s)} className={`min-w-36 rounded-2xl p-4 text-left text-white ${STAGE_CLS[s]} ${filter===s?'ring-2 ring-white/70':''}`}>
+            <span className="block text-[11px] font-bold uppercase tracking-wide opacity-90">● {s.replace('_',' ')}</span>
+            <span className="block text-3xl font-bold mt-2">{counts[s]||0}</span>
+          </button>))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {[['all',`All ${leads.length}`],['unread','Unread'],['hot','🔥 Hot'],['overdue','Overdue']].map(([k,label])=>(
+          <button key={k} onClick={()=>setChip(k)} className={`px-3.5 py-1.5 rounded-full border text-xs font-bold ${chip===k?'bg-white text-slate-950 border-white':'border-slate-700 text-slate-300'}`}>{label}</button>))}
+        <button onClick={markAllRead} className="px-3.5 py-1.5 rounded-full border border-slate-700 text-slate-300 text-xs font-bold">✓ Mark all read</button>
+      </div>
+      <details className={cardCls}>
+        <summary className="text-sm font-bold text-white cursor-pointer">Filters</summary>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
+          <select className={inputCls} value={rich.priority} onChange={e=>setRich({...rich,priority:e.target.value})}><option value="">All priorities</option><option value="hot">Hot</option><option value="warm">Warm</option><option value="cold">Cold</option></select>
+          <input className={inputCls} placeholder="Interest contains…" value={rich.interest} onChange={e=>setRich({...rich,interest:e.target.value})} />
+          <input className={inputCls} placeholder="Timeline contains…" value={rich.timeline} onChange={e=>setRich({...rich,timeline:e.target.value})} />
+          <input className={inputCls} placeholder="Source contains…" value={rich.source} onChange={e=>setRich({...rich,source:e.target.value})} />
+          <input className={inputCls} placeholder="Tag contains…" value={rich.tag} onChange={e=>setRich({...rich,tag:e.target.value})} />
+          <select className={inputCls} value={rich.rating} onChange={e=>setRich({...rich,rating:e.target.value})}><option value="">Any rating</option><option value="3">3★+</option><option value="4">4★+</option><option value="5">5★</option></select>
+          <select className={inputCls} value={rich.sort} onChange={e=>setRich({...rich,sort:e.target.value})}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="budget">Budget high→low</option><option value="score">Score high→low</option></select>
+          <button className="px-3 py-2 rounded-lg border border-slate-700 text-slate-200 text-sm font-semibold" onClick={()=>{setRich({priority:'',interest:'',timeline:'',source:'',tag:'',rating:'',sort:'newest'});setChip('all');setFilter('all');setQ('');}}>Clear</button>
+        </div>
+      </details>
       {error && <p className="text-sm text-rose-400">{error}</p>}
 
       <div className={cardCls}>
@@ -128,6 +179,8 @@ export const PipelineSection: React.FC = () => {
             <option value="">Buyer — unknown</option><option value="end-user">End-user</option><option value="investor">Investor</option>
           </select>
           <input className={inputCls} placeholder="Viewing intent (e.g. this weekend)" value={form.viewingIntent} onChange={(e) => setForm({ ...form, viewingIntent: e.target.value })} />
+          <input type="date" className={inputCls} title="Next follow-up" value={form.nextFollowUp} onChange={(e) => setForm({ ...form, nextFollowUp: e.target.value })} />
+          <input className={inputCls} placeholder="Tags (comma separated)" value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} />
         </div>
         <button className={btnCls} disabled={busy || !form.name.trim()} onClick={add}>Save lead</button>
         <details>
@@ -138,22 +191,34 @@ export const PipelineSection: React.FC = () => {
         </details>
       </div>
 
-      {leads.length === 0 && <p className="text-slate-400 text-sm flex items-center gap-2"><Users className="w-4 h-4" /> No leads here yet. Add one above, or qualify a buyer in Qualify and save them.</p>}
+      {shownLeads.length === 0 && <p className="text-slate-400 text-sm flex items-center gap-2"><Users className="w-4 h-4" /> No leads here yet. Add one above, or qualify a buyer in Qualify and save them.</p>}
       <div className="grid md:grid-cols-2 gap-4">
-        {leads.map((lead) => (
+        {shownLeads.map((lead) => (
           <div key={lead.id} className={cardCls}>
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="font-bold text-white">{lead.name}</p>
                 <p className="text-xs text-slate-400">{[lead.contact, lead.area, bedLabel(lead.beds), fmtAED(lead.budgetAED)].filter((x) => x && x !== '—').join(' · ')}</p>
                 {lead.notes && <p className="text-xs text-slate-500 mt-1">{lead.notes}</p>}
+                <p className="text-xs text-slate-400 mt-1 flex flex-wrap gap-2">
+                  {flagFor(lead) && <span>{flagFor(lead)}</span>}
+                  {(lead.whatsapp||lead.contact) && <span className="rounded bg-emerald-500/20 text-emerald-300 px-1.5 font-bold">WA</span>}
+                  {!lead.readAt && <span className="rounded bg-sky-500/20 text-sky-300 px-1.5 font-bold">Unread</span>}
+                  {lead.tags && <span>🏷 {lead.tags}</span>}
+                  {lead.rating ? <span>{'★'.repeat(Math.min(5,lead.rating))}</span> : null}
+                  {lead.nextFollowUp ? <span className={isOverdue(lead)?'text-rose-300 font-bold':'text-slate-400'}>Follow-up {lead.nextFollowUp}{isOverdue(lead)?' · overdue':''}</span>
+                    : <span className="rounded bg-slate-800 px-1.5 text-slate-400">No follow-up</span>}
+                </p>
               </div>
               <button onClick={() => remove(lead.id)} className="text-slate-500 hover:text-rose-400" aria-label="Delete lead"><Trash2 className="w-4 h-4" /></button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <select value={lead.status} onChange={(e) => setStatus(lead, e.target.value)} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-white capitalize">
-                {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                {STATUSES.map((s) => <option key={s} value={s}>{s.replace('_',' ')}</option>)}
               </select>
+              {waLink(lead.whatsapp||lead.contact, `Hi ${lead.name.split(' ')[0]}, thanks for your enquiry${lead.interest?` about ${lead.interest}`:''}. — Mark, Master Dubai Realtor`) &&
+              <a href={waLink(lead.whatsapp||lead.contact, `Hi ${lead.name.split(' ')[0]}, thanks for your enquiry${lead.interest?` about ${lead.interest}`:''}. — Mark, Master Dubai Realtor`)!} target="_blank" rel="noreferrer" className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center gap-1"><MessageSquare className="w-3.5 h-3.5"/>WhatsApp</a>}
+              {!lead.readAt && <button onClick={async()=>{await api(`/api/leads/${lead.id}`,{method:'PATCH',body:JSON.stringify({read:true})}).catch(()=>{});load();}} className="px-2.5 py-1.5 rounded-lg border border-slate-700 text-slate-200 text-xs font-semibold">Mark read</button>}
               <button onClick={() => findMatches(lead)} className="px-2.5 py-1.5 rounded-lg border border-amber-500/50 text-amber-300 text-xs font-semibold">Match my inventory (Pro)</button>
               {lead.qualification && <span className={`px-2 py-1 rounded-lg border text-[11px] font-bold uppercase ${prioCls(lead.qualification.priority)}`}>{lead.qualification.priority} {lead.qualification.score}/100</span>}
               {lead.submittedAt && <span className="px-2 py-1 rounded-lg border border-emerald-500/50 bg-emerald-500/20 text-emerald-300 text-[11px] font-bold">Submitted → {lead.submittedTo}</span>}
@@ -204,6 +269,8 @@ export const PipelineSection: React.FC = () => {
 export const InventorySection: React.FC = () => {
   const [units, setUnits] = useState<Unit[]>([]);
   const [q, setQ] = useState('');
+  const [chip, setChip] = useState('all');
+  const [rich, setRich] = useState({ priority:'', interest:'', timeline:'', source:'', tag:'', rating:'', sort:'newest' });
   const [csv, setCsv] = useState('');
   const [url, setUrl] = useState('');
   const [replace, setReplace] = useState(false);

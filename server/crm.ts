@@ -12,8 +12,8 @@ import path from 'path';
 import { requireAuth, requireSubscription } from './accounts';
 import { qualifyLead, buildAutoReply, buildSubmissionSummary, DEFAULT_AUTO_REPLY_TEMPLATE } from './leadflow';
 
-export type LeadStatus = 'new' | 'contacted' | 'viewing' | 'offer' | 'closed' | 'lost';
-const LEAD_STATUSES: LeadStatus[] = ['new', 'contacted', 'viewing', 'offer', 'closed', 'lost'];
+export type LeadStatus = 'new' | 'contacted' | 'no_answer' | 'viewing' | 'offer' | 'closed' | 'lost';
+const LEAD_STATUSES: LeadStatus[] = ['new', 'contacted', 'no_answer', 'viewing', 'offer', 'closed', 'lost'];
 
 interface Lead {
   id: string; userId: string; name: string; contact?: string;
@@ -24,6 +24,7 @@ interface Lead {
   whatsapp?: string; timeline?: string; finance?: string; buyerType?: string;
   viewingIntent?: string; submittedTo?: string; submittedProject?: string;
   submittedAt?: string; submissionSummary?: string; agentName?: string; agentCode?: string;
+  readAt?: string; tags?: string; rating?: number; nextFollowUp?: string; country?: string;
   createdAt: string; updatedAt: string;
 }
 interface Unit {
@@ -218,7 +219,7 @@ export function registerCrmRoutes(app: express.Express) {
       id: crypto.randomUUID(), userId: req.user!.id, name,
       contact: str(b.contact, 120), budgetAED: num(b.budgetAED), area: str(b.area, 120),
       beds: parseBeds(b.beds), notes: str(b.notes, 2000), source: str(b.source, 60),
-      ...qualFields(b),
+      ...qualFields(b), tags: str(b.tags,200), rating: num(b.rating), nextFollowUp: str(b.nextFollowUp,40), country: str(b.country,80),
       status: LEAD_STATUSES.includes(b.status) ? b.status : 'new',
       createdAt: now, updatedAt: now,
     };
@@ -241,6 +242,9 @@ export function registerCrmRoutes(app: express.Express) {
     for (const k of ['whatsapp','timeline','finance','buyerType','viewingIntent','interest'] as const) {
       if (b[k] !== undefined) (lead as any)[k] = str(b[k], 300);
     }
+    for (const k of ['tags','nextFollowUp','country'] as const) if (b[k] !== undefined) (lead as any)[k] = str(b[k], 200);
+    if (b.rating !== undefined) lead.rating = num(b.rating);
+    if (b.read !== undefined) lead.readAt = b.read ? new Date().toISOString() : undefined;
     if (b.status !== undefined) {
       if (!LEAD_STATUSES.includes(b.status)) return res.status(400).json({ error: `Status must be one of: ${LEAD_STATUSES.join(', ')}` });
       lead.status = b.status;

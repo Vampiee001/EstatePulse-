@@ -360,6 +360,22 @@ export function registerAuthedRoutes(app: express.Express) {
     res.json({ user: publicUser(req.user!) });
   });
 
+  router.patch('/auth/profile', requireAuth, (req, res) => {
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 120) : undefined;
+    const user = updateUser(req.user!.id, name !== undefined ? { name: name || undefined } : {});
+    res.json({ user: publicUser(user ?? req.user!) });
+  });
+
+  router.post('/auth/change-password', requireAuth, (req, res) => {
+    const { currentPassword, newPassword } = req.body ?? {};
+    if (typeof currentPassword !== 'string' || !verifyPassword(currentPassword, req.user!.passwordHash))
+      return res.status(401).json({ error: 'Current password is incorrect.' });
+    if (typeof newPassword !== 'string' || newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/[0-9]/.test(newPassword))
+      return res.status(400).json({ error: 'New password must be 8+ characters with letters and a number.' });
+    updateUser(req.user!.id, { passwordHash: hashPassword(newPassword) });
+    res.json({ ok: true, note: 'Password changed. Other sessions stay signed in until their token expires.' });
+  });
+
   // Create a Stripe Checkout session for a subscription.
   router.post('/billing/checkout', requireAuth, async (req, res) => {
     const stripe = stripeClient();

@@ -9,6 +9,7 @@ import { MilestoneReminderSection } from './components/MilestoneReminderSection'
 import { RoiCalculatorSection } from './components/RoiCalculatorSection';
 import { BrokerDatabaseSection } from './components/BrokerDatabaseSection';
 import { PipelineSection, InventorySection, ListingPackSection } from './components/CrmSections';
+import { PublishSection, WhatsAppConnectSection, ReportsSection, SupportSection, SettingsSection, BusinessSection } from './components/WorkspaceSections';
 import { CopilotAssistantDrawer } from './components/CopilotAssistantDrawer';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { INITIAL_INVENTORY } from './data/mockInventory';
@@ -54,8 +55,16 @@ export default function App() {
   };
 
   const [moreOpen, setMoreOpen] = useState(false);
-  const [leadStats, setLeadStats] = useState<{total:number;hot:number;fresh:number}>({total:0,hot:0,fresh:0});
-  useEffect(()=>{ if(!account) return; fetch('/api/leads').then(r=>r.json()).then(d=>{ const leads=d.leads||[]; setLeadStats({total:leads.length,hot:leads.filter((l:any)=>l.qualification?.priority==='hot').length,fresh:leads.filter((l:any)=>l.status==='new').length}); }).catch(()=>{}); },[account,activeTab]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [theme, setTheme] = useState(() => localStorage.getItem('estatepulse_theme') || 'dark');
+  const [summary, setSummary] = useState<any>({});
+  const applyTheme = (t: string) => { setTheme(t); localStorage.setItem('estatepulse_theme', t); };
+  useEffect(()=>{ if(!account) return;
+    fetch('/api/workspace/prefs').then(r=>r.json()).then(d=>{ if(d.prefs?.theme) applyTheme(d.prefs.theme); }).catch(()=>{});
+    fetch('/api/workspace/summary').then(r=>r.json()).then(setSummary).catch(()=>{});
+  },[account,activeTab]);
+  const [leadStats, setLeadStats] = useState<{total:number;hot:number;fresh:number;unread:number;overdue:number}>({total:0,hot:0,fresh:0,unread:0,overdue:0});
+  useEffect(()=>{ if(!account) return; fetch('/api/leads').then(r=>r.json()).then(d=>{ const leads=d.leads||[]; const today=new Date().toISOString().slice(0,10); setLeadStats({total:leads.length,hot:leads.filter((l:any)=>l.qualification?.priority==='hot').length,fresh:leads.filter((l:any)=>l.status==='new').length,unread:leads.filter((l:any)=>!l.readAt).length,overdue:leads.filter((l:any)=>l.nextFollowUp&&l.nextFollowUp<today&&!['closed','lost'].includes(l.status)).length}); }).catch(()=>{}); },[account,activeTab]);
   const [inventory, setInventory] = useState<InventoryProperty[]>(INITIAL_INVENTORY);
   const [notification, setNotification] = useState<string | null>(null);
 
@@ -125,7 +134,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-amber-500 selection:text-slate-950">
+    <div className={`min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-amber-500 selection:text-slate-950 ${theme==='light'?'ep-light':''}`}>
       {billingNotice && (
         <div className="bg-amber-950/40 border-b border-amber-500/40 text-amber-200 text-xs px-4 py-2">
           {billingNotice}
@@ -144,7 +153,10 @@ export default function App() {
         email={account.email} planLabel={account.plan ? `${account.plan} · ${account.subscriptionStatus||''}` : (!account.billingConfigured ? 'Demo mode' : undefined)}
         onLogout={handleLogout}
         onUpgrade={account.billingConfigured && account.plan !== 'pro' ? () => startCheckout('pro').catch((e)=>setNotification(e.message)) : undefined}
-        onBilling={account.billingConfigured && account.plan ? () => openBillingPortal().catch((e)=>setNotification(e.message)) : undefined} />
+        onBilling={account.billingConfigured && account.plan ? () => openBillingPortal().catch((e)=>setNotification(e.message)) : undefined}
+        notifyCount={leadStats.unread + leadStats.overdue + (summary.publishPending||0) + (summary.ticketsOpen||0)}
+        onSearch={(q)=>{setSearchQuery(q); setActiveTab('pipeline');}}
+        theme={theme} onTheme={applyTheme} />
 
       {/* Main Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-28 md:pb-8 space-y-5">
@@ -163,6 +175,12 @@ export default function App() {
                 {activeTab === 'pipeline' && 'CRM • Lead Pipeline'}
                 {activeTab === 'inventory' && 'Pro • Inventory Import & Matching'}
                 {activeTab === 'listingpack' && 'Marketing • Listing Pack Generator'}
+                {activeTab === 'settings' && 'Account Settings'}
+                {activeTab === 'support' && 'Support Center'}
+                {activeTab === 'business' && 'Business'}
+                {activeTab === 'reports' && 'Reports'}
+                {activeTab === 'connect' && 'WhatsApp'}
+                {activeTab === 'publish' && 'Publish Requests'}
               </span>
               <span className="text-slate-600">•</span>
               <span className="text-xs text-slate-400">Dubai & Sharjah Freehold Hub</span>
@@ -178,6 +196,12 @@ export default function App() {
               {activeTab === 'pipeline' && 'Your Leads: New → Contacted → Viewing → Offer → Closed'}
               {activeTab === 'inventory' && 'Import Your Sheet, Match Every Lead to Units'}
               {activeTab === 'listingpack' && 'One Brief → Marketplace, Bayut, WhatsApp & Instagram Copy'}
+              {activeTab === 'settings' && 'Profile, security, look & notifications'}
+              {activeTab === 'support' && 'Tickets, quick answers, talk to us'}
+              {activeTab === 'business' && 'Targets, commission, attendance & equipment'}
+              {activeTab === 'reports' && 'Build, save and pin your reports'}
+              {activeTab === 'connect' && 'Connect your number, chat from lead cards'}
+              {activeTab === 'publish' && 'Listings waiting for portals & our website'}
             </h2>
           </div>
 
@@ -212,6 +236,27 @@ export default function App() {
           </div>
         )}
 
+        {activeTab === 'home' && ((summary.pinnedReports?.length||0)>0 || (summary.targets?.length||0)>0 || summary.commissionPendingAED>0) && (
+          <div className="grid gap-3 sm:grid-cols-3">
+            {(summary.pinnedReports||[]).map((r:any)=>(
+              <button key={r.id} onClick={()=>setActiveTab('reports')} className="rounded-3xl border border-white/10 bg-[#111B2E] p-5 text-left">
+                <span className="text-xs font-bold uppercase text-amber-300">📌 Pinned report</span>
+                <span className="block mt-1 font-bold text-white">{r.name}</span>
+                <span className="text-xs text-slate-400 capitalize">{r.dataset} · by {r.groupBy}</span>
+              </button>))}
+            {(summary.targets||[]).slice(0,2).map((t:any)=>(
+              <button key={t.id} onClick={()=>setActiveTab('business')} className="rounded-3xl border border-white/10 bg-[#111B2E] p-5 text-left">
+                <span className="text-xs font-bold uppercase text-emerald-300">Target · {t.label}</span>
+                <span className="block mt-1 text-2xl font-bold text-white">{t.targetAED?Math.min(100,Math.round((t.achievedAED||0)/t.targetAED*100)):0}%</span>
+                <span className="text-xs text-slate-400">AED {(t.achievedAED||0).toLocaleString()} / {(t.targetAED||0).toLocaleString()}</span>
+              </button>))}
+            {summary.commissionPendingAED>0 && (
+              <button onClick={()=>setActiveTab('business')} className="rounded-3xl border border-white/10 bg-[#111B2E] p-5 text-left">
+                <span className="text-xs font-bold uppercase text-amber-300">Commission pending</span>
+                <span className="block mt-1 text-2xl font-bold text-white">AED {summary.commissionPendingAED.toLocaleString()}</span>
+              </button>)}
+          </div>
+        )}
         {activeTab === 'portfolio' && (
           <BrokerDatabaseSection
             properties={brokerProperties}
@@ -241,15 +286,21 @@ export default function App() {
           <RoiCalculatorSection />
         )}
 
-        {activeTab === 'pipeline' && <PipelineSection />}
+        {activeTab === 'pipeline' && <PipelineSection key={searchQuery} initialQuery={searchQuery} />}
         {activeTab === 'inventory' && <InventorySection />}
         {activeTab === 'listingpack' && <ListingPackSection />}
+        {activeTab === 'publish' && <PublishSection />}
+        {activeTab === 'connect' && <WhatsAppConnectSection />}
+        {activeTab === 'reports' && <ReportsSection />}
+        {activeTab === 'business' && <BusinessSection />}
+        {activeTab === 'support' && <SupportSection />}
+        {activeTab === 'settings' && <SettingsSection email={account.email} name={account.name} onTheme={applyTheme} />}
       </main>
 
 
       {moreOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 md:hidden" onClick={()=>setMoreOpen(false)}>
-          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-[#111B2E] p-5 pb-[calc(6rem+env(safe-area-inset-bottom))]" onClick={e=>e.stopPropagation()}>
+          <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-3xl bg-[#111B2E] p-5 pb-[calc(6rem+env(safe-area-inset-bottom))]" onClick={e=>e.stopPropagation()}>
             <div className="mb-4 flex items-center justify-between"><h3 className="font-bold text-white">All tools</h3><button onClick={()=>setMoreOpen(false)} aria-label="Close"><X className="h-5 w-5 text-slate-300"/></button></div>
             <div className="grid grid-cols-3 gap-3">
               {NAV.map(({tab,label,icon:Icon})=>(

@@ -12,6 +12,7 @@ import {
   requireSubscription,
 } from './server/accounts';
 import { registerCrmRoutes } from './server/crm';
+import { registerWorkspaceRoutes } from './server/workspace';
 
 dotenv.config();
 
@@ -31,6 +32,7 @@ registerAuthedRoutes(app);
 
 // Lead pipeline + inventory import/matching (/api/leads, /api/inventory)
 registerCrmRoutes(app);
+registerWorkspaceRoutes(app);
 
 // Initialize Google GenAI
 const ai = new GoogleGenAI({

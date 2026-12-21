@@ -43,3 +43,13 @@ main section, main .rounded-2xl { box-shadow: 0 10px 30px rgba(0,0,0,.22); }
 button { -webkit-tap-highlight-color: transparent; }
 input, select, textarea { font-size: 16px; } /* prevents iOS zoom on focus */
 @media (min-width:640px){ input,select,textarea{font-size:14px} }
+
+/* Light look (Account settings → Look / top-bar toggle) */
+.ep-light { background:#EEF2F7 !important; color:#0F172A; }
+.ep-light .bg-slate-950, .ep-light [class~="bg-[#0B1220]"] { background-color:#FFFFFF !important; }
+.ep-light .bg-slate-900, .ep-light [class~="bg-[#111B2E]"] { background-color:#FFFFFF !important; }
+.ep-light .text-white { color:#0F172A !important; }
+.ep-light .text-slate-100, .ep-light .text-slate-200, .ep-light .text-slate-300 { color:#334155 !important; }
+.ep-light .text-slate-400, .ep-light .text-slate-500 { color:#64748B !important; }
+.ep-light .border-slate-800, .ep-light .border-slate-900 { border-color:#E2E8F0 !important; }
+.ep-light input, .ep-light select, .ep-light textarea { background:#F8FAFC !important; color:#0F172A !important; }
