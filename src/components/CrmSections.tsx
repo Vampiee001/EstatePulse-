@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Copy, Check, Plus, Search, Trash2, Upload, Link2, Sparkles, Users, Building2, Package, MessageSquare, Flame, Clock } from 'lucide-react';
 import { waLink } from './WorkspaceSections';
+import { EasyUpload, type UploadPayload } from './EasyUpload';
 
 async function api(path: string, init?: RequestInit) {
   const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...init });
@@ -47,7 +48,7 @@ export const PipelineSection: React.FC<{ initialQuery?: string }> = ({ initialQu
   const [matches, setMatches] = useState<Record<string, any[]>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [importText,setImportText]=useState(''); const [importName,setImportName]=useState(''); const [importPreview,setImportPreview]=useState<any>(null); const [importMsg,setImportMsg]=useState<string|null>(null);
+  const [importPayload,setImportPayload]=useState<any>(null); const [importPreview,setImportPreview]=useState<any>(null); const [importMsg,setImportMsg]=useState<string|null>(null); const [importBusy,setImportBusy]=useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -101,8 +102,15 @@ export const PipelineSection: React.FC<{ initialQuery?: string }> = ({ initialQu
       setReplyText((m) => ({ ...m, [`sub-${lead.id}`]: d.summary })); load();
     } catch (e: any) { setError(e.message); }
   };
-  const previewImport=async(text=importText)=>{ if(!text.trim())return; setBusy(true); try{const isJson=/^\s*[\[{]/.test(text); const d=await api('/api/leads/import',{method:'POST',body:JSON.stringify(isJson?{json:text,dryRun:true}:{csv:text,dryRun:true})}); setImportPreview(d); setImportMsg(null);}catch(e:any){setError(e.message);}finally{setBusy(false);} };
-  const confirmImport=async()=>{ setBusy(true); try{const isJson=/^\s*[\[{]/.test(importText); const d=await api('/api/leads/import',{method:'POST',body:JSON.stringify(isJson?{json:importText}:{csv:importText})}); setImportMsg(`Imported ${d.imported} leads (${d.duplicates} duplicates skipped). Pipeline total: ${d.total}.`); setImportPreview(null); setImportText(''); setImportName(''); load();}catch(e:any){setError(e.message);}finally{setBusy(false);} };
+  const payloadBody=(p:UploadPayload)=> p.kind==='url'?{url:p.url}:p.kind==='xlsx'?{xlsxBase64:p.base64}:(/^\s*[\[{]/.test(p.text)?{json:p.text}:{csv:p.text});
+  const previewImport=async(p:UploadPayload)=>{ const body=payloadBody(p); setImportPayload(body); setImportPreview(null); setImportMsg(null); setImportBusy(true); setError(null);
+    try{ const d=await api('/api/leads/import',{method:'POST',body:JSON.stringify({...body,dryRun:true})}); setImportPreview(d); }
+    catch(e:any){ setError(e.message); setImportPayload(null); } finally{ setImportBusy(false); } };
+  const confirmImport=async()=>{ if(!importPayload)return; setImportBusy(true);
+    try{ const d=await api('/api/leads/import',{method:'POST',body:JSON.stringify(importPayload)});
+      setImportMsg(`✅ Imported ${d.imported} leads (${d.duplicates} duplicates skipped). Pipeline total: ${d.total}.`);
+      setImportPreview(null); setImportPayload(null); load(); }
+    catch(e:any){ setError(e.message); } finally{ setImportBusy(false); } };
   const today = new Date().toISOString().slice(0,10);
   const isOverdue = (l: Lead) => !!l.nextFollowUp && l.nextFollowUp < today && !['closed','lost'].includes(l.status);
   const shownLeads = leads.filter(l =>
@@ -163,19 +171,27 @@ export const PipelineSection: React.FC<{ initialQuery?: string }> = ({ initialQu
       {error && <p className="text-sm text-rose-400">{error}</p>}
 
 
-      <div className={cardCls}>
-        <h3 className="font-bold text-white flex items-center gap-2"><Upload className="w-4 h-4 text-amber-400" /> Import leads (CSV / JSON)</h3>
-        <p className="text-xs text-slate-400">Upload your leads file, preview the count, then import. Duplicates (same contact + interest) are skipped. Hot/Warm/Cold/Dropped map to priority and stage.</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className={`${btnCls} cursor-pointer`}>Choose file
-            <input type="file" accept=".csv,.json,text/csv,application/json" className="hidden" onChange={async e=>{const f=e.target.files?.[0]; if(!f)return; const text=await f.text(); setImportText(text); setImportName(f.name); previewImport(text);}} />
-          </label>
-          {importName && <span className="text-xs text-slate-300">{importName}</span>}
-          {importPreview && <span className="text-xs text-emerald-300 font-semibold">Preview: {importPreview.ready} ready · {importPreview.duplicates} duplicates · {importPreview.skipped} skipped · Hot {importPreview.byPriority.hot} / Warm {importPreview.byPriority.warm} / Cold {importPreview.byPriority.cold}</span>}
-          {importPreview && <button className={btnCls} disabled={busy||!importPreview.ready} onClick={confirmImport}>Import {importPreview.ready} leads</button>}
-        </div>
-        {importMsg && <p className="text-sm text-emerald-300 font-semibold">{importMsg}</p>}
-      </div>
+      <EasyUpload
+        title="Import leads — easy upload"
+        hint="File, pasted rows, or your Google Sheet. Preview first — nothing imports until you tap Import. Duplicates are skipped automatically."
+        sampleName="estatepulse-leads-sample.csv"
+        sampleCsv={"Name,Contact,Status,Interest,Source\nAhmed Khan,971501234567,Hot,2BR Al Furjan,FB Ad\nSara Ali,971509876543,Warm,Off-plan Dubai Marina,Marketplace\n"}
+        busy={importBusy} busyLabel="Checking your leads…"
+        onPayload={previewImport}
+        onClear={()=>{setImportPayload(null);setImportPreview(null);setImportMsg(null);}}
+      >
+        {importPreview && (
+          <div className="rounded-xl border border-emerald-500/40 bg-emerald-950 px-4 py-3 space-y-2">
+            <p className="text-sm font-bold text-emerald-300">Preview: {importPreview.ready} leads ready · {importPreview.duplicates} duplicates · {importPreview.skipped} skipped</p>
+            <p className="text-xs text-slate-300">🔥 Hot {importPreview.byPriority.hot} · Warm {importPreview.byPriority.warm} · Cold {importPreview.byPriority.cold} · Unset {importPreview.byPriority.unset}</p>
+            {importPreview.sample?.length>0 && <ul className="text-xs text-slate-400 space-y-0.5">{importPreview.sample.map((l:any,i:number)=><li key={i}>• {l.name} — {l.status}{l.interest?` · ${l.interest}`:''}</li>)}</ul>}
+            <button className="w-full min-h-12 px-3 py-3 rounded-xl bg-amber-500 text-white font-bold text-base disabled:opacity-60" disabled={importBusy||!importPreview.ready} onClick={confirmImport}>
+              {importPreview.ready ? `Import ${importPreview.ready} leads now` : 'Nothing new to import'}
+            </button>
+          </div>
+        )}
+        {importMsg && <p className="text-sm text-emerald-300 font-bold">{importMsg}</p>}
+      </EasyUpload>
       <div className={cardCls}>
         <h3 className="font-bold text-white flex items-center gap-2"><Plus className="w-4 h-4 text-amber-400" /> Add lead</h3>
         <div className="grid sm:grid-cols-3 gap-3">
@@ -288,8 +304,9 @@ export const InventorySection: React.FC = () => {
   const [q, setQ] = useState('');
   const [chip, setChip] = useState('all');
   const [rich, setRich] = useState({ priority:'', interest:'', timeline:'', source:'', tag:'', rating:'', sort:'newest' });
-  const [csv, setCsv] = useState('');
-  const [url, setUrl] = useState('');
+  const [importPayload, setImportPayload] = useState<any>(null);
+  const [importPreview, setImportPreview] = useState<any>(null);
+  const [importBusy, setImportBusy] = useState(false);
   const [replace, setReplace] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -301,42 +318,44 @@ export const InventorySection: React.FC = () => {
   }, [q]);
   useEffect(() => { load(); }, [load]);
 
-  const doImport = async (payload: object) => {
-    setBusy(true); setMsg(null);
-    try {
-      const d = await api('/api/inventory/import', { method: 'POST', body: JSON.stringify({ ...payload, replace }) });
-      setMsg(`Imported ${d.imported} units${d.skipped ? ` (${d.skipped} rows skipped)` : ''}. You now have ${d.total} units.`);
-      setCsv(''); setUrl(''); load();
-    } catch (e: any) { setError(e.message); } finally { setBusy(false); }
-  };
-  const onFile = async (f: File | undefined) => { if (f) doImport({ csv: await f.text() }); };
+  const payloadBody=(p:UploadPayload)=> p.kind==='url'?{url:p.url}:p.kind==='xlsx'?{xlsxBase64:p.base64}:{csv:p.text};
+  const previewImport=async(p:UploadPayload)=>{ const body=payloadBody(p); setImportPayload(body); setImportPreview(null); setMsg(null); setImportBusy(true); setError(null);
+    try{ setImportPreview(await api('/api/inventory/import',{method:'POST',body:JSON.stringify({...body,dryRun:true})})); }
+    catch(e:any){ setError(e.message); setImportPayload(null); } finally{ setImportBusy(false); } };
+  const confirmImport=async()=>{ if(!importPayload)return; setImportBusy(true); setMsg(null);
+    try{ const d=await api('/api/inventory/import',{method:'POST',body:JSON.stringify({...importPayload,replace})});
+      setMsg(`✅ Imported ${d.imported} units${d.skipped?` (${d.skipped} rows skipped)`:''}. You now have ${d.total} units.`);
+      setImportPreview(null); setImportPayload(null); load(); }
+    catch(e:any){ setError(e.message); } finally{ setImportBusy(false); } };
   const remove = async (id: string) => { await api(`/api/inventory/${id}`, { method: 'DELETE' }).catch((e) => setError(e.message)); load(); };
 
   return (
     <div className="space-y-5">
-      <div className={cardCls}>
-        <h3 className="font-bold text-white flex items-center gap-2"><Building2 className="w-4 h-4 text-amber-400" /> Import your inventory (Pro)</h3>
-        <p className="text-xs text-slate-400">CSV, upload, or Google Sheets link. Headers like <span className="font-mono text-slate-300">Building, Area, Beds, Price, Status</span> work — “AED 1.65M” too.</p>
-        <textarea className={`${inputCls} h-28 font-mono text-xs`} placeholder={'Building,Area,Beds,Price,Status\nAzizi Berton,Al Furjan,2,1199000,Vacant'} value={csv} onChange={(e) => setCsv(e.target.value)} />
-        <div className="flex flex-wrap gap-2 items-center">
-          <button className={btnCls} disabled={busy || !csv.trim()} onClick={() => doImport({ csv })}>Import pasted CSV</button>
-          <label className="px-3 py-2 rounded-lg border border-slate-700 text-slate-200 text-sm font-semibold cursor-pointer flex items-center gap-1.5">
-            <Upload className="w-4 h-4" /> Upload .csv
-            <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
-          </label>
-          <label className="text-xs text-slate-400 flex items-center gap-1.5">
-            <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} /> Replace existing inventory
-          </label>
-        </div>
-        <div className="flex gap-2">
-          <span className="relative flex-1"><Link2 className="w-4 h-4 absolute left-2.5 top-2.5 text-slate-500" />
-            <input className={`${inputCls} pl-8`} placeholder="Google Sheets link or CSV URL (https://…)" value={url} onChange={(e) => setUrl(e.target.value)} /></span>
-          <button className={btnCls} disabled={busy || !url.trim()} onClick={() => doImport({ url })}>Import from link</button>
-        </div>
-        {msg && <p className="text-sm text-emerald-400">{msg}</p>}
-        {error && <p className="text-sm text-rose-400">{error}</p>}
-      </div>
-
+      <EasyUpload
+        title="Import your inventory (Pro) — easy upload"
+        hint="File, pasted rows, or your Google Sheet (e.g. Mark Inventory). Preview first — nothing imports until you tap Import."
+        sampleName="estatepulse-inventory-sample.csv"
+        sampleCsv={"Building,Area,Beds,Price,Status,Size\nAzizi Berton,Al Furjan,2,1199000,Vacant,906\nOrro 24 Torino,Arjan,0,48000,Vacant,420\n"}
+        busy={importBusy} busyLabel="Checking your units…"
+        onPayload={previewImport}
+        onClear={()=>{setImportPayload(null);setImportPreview(null);setMsg(null);}}
+      >
+        <label className="text-xs text-slate-400 flex items-center gap-2 min-h-11">
+          <input type="checkbox" className="w-5 h-5" checked={replace} onChange={(e)=>setReplace(e.target.checked)} />
+          Replace existing inventory (off = add to current units)
+        </label>
+        {importPreview && (
+          <div className="rounded-xl border border-emerald-500/40 bg-emerald-950 px-4 py-3 space-y-2">
+            <p className="text-sm font-bold text-emerald-300">Preview: {importPreview.ready} units ready · {importPreview.skipped} rows skipped</p>
+            {importPreview.sample?.length>0 && <ul className="text-xs text-slate-400 space-y-0.5">{importPreview.sample.map((u:any,i:number)=><li key={i}>• {u.building}{u.area?` · ${u.area}`:''}{u.priceAED?` · ${fmtAED(u.priceAED)}`:''}</li>)}</ul>}
+            <button className="w-full min-h-12 px-3 py-3 rounded-xl bg-amber-500 text-white font-bold text-base disabled:opacity-60" disabled={importBusy||!importPreview.ready} onClick={confirmImport}>
+              Import {importPreview.ready} units now
+            </button>
+          </div>
+        )}
+        {msg && <p className="text-sm text-emerald-300 font-bold">{msg}</p>}
+        {error && <p className="text-sm font-semibold text-rose-400" role="alert">{error}</p>}
+      </EasyUpload>
       <div className="flex items-center gap-3">
         <span className="relative"><Search className="w-4 h-4 absolute left-2.5 top-2.5 text-slate-500" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search building / area…" className={`${inputCls} pl-8 w-64`} /></span>

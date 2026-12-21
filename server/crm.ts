@@ -10,6 +10,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { requireAuth, requireSubscription } from './accounts';
+import { rowsFromXlsxBase64 } from './xlsx';
 import { qualifyLead, qualifyOffplanLead, buildAutoReply, buildSubmissionSummary, DEFAULT_AUTO_REPLY_TEMPLATE } from './leadflow';
 
 export type LeadStatus = 'new' | 'contacted' | 'no_answer' | 'viewing' | 'offer' | 'closed' | 'lost';
@@ -79,13 +80,16 @@ const parseBeds = (v: unknown): number | undefined => {
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = []; let row: string[] = [], field = '', inQ = false;
   const src = text.replace(/^\uFEFF/, '');
+  // Pasted-from-Excel rows are tab-separated; some locales use semicolons.
+  const firstLine = src.split(/\r?\n/)[0] || '';
+  const delim = firstLine.includes('\t') ? '\t' : (!firstLine.includes(',') && firstLine.includes(';') ? ';' : ',');
   for (let i = 0; i < src.length; i++) {
     const c = src[i];
     if (inQ) {
       if (c === '"') { if (src[i + 1] === '"') { field += '"'; i++; } else inQ = false; }
       else field += c;
     } else if (c === '"') inQ = true;
-    else if (c === ',') { row.push(field); field = ''; }
+    else if (c === delim) { row.push(field); field = ''; }
     else if (c === '\n' || c === '\r') {
       if (c === '\r' && src[i + 1] === '\n') i++;
       row.push(field); field = '';
@@ -322,12 +326,19 @@ export function registerCrmRoutes(app: express.Express) {
   });
 
 
-  r.post('/leads/import', requireAuth, requireSubscription(false), (req,res)=>{
+  r.post('/leads/import', requireAuth, requireSubscription(false), async (req,res)=>{
     try{
-      const raw=typeof req.body?.csv==='string'?req.body.csv:typeof req.body?.json==='string'?req.body.json:'';
-      if(raw.length>2_000_000) return res.status(400).json({error:'Import file too large (2MB limit).'});
-      const rows=leadRowsFromInput(req.body??{});
-      if(!rows.length) return res.status(400).json({error:'No lead rows found. Upload CSV or JSON with a header row (name, contact, status, interest, source).'});
+      let body=req.body??{};
+      if(typeof body.url==='string' && body.url.trim()) body={...body,csv:await fetchCsvUrl(body.url.trim())};
+      if(typeof body.xlsxBase64==='string' && body.xlsxBase64){
+        const sheet=rowsFromXlsxBase64(body.xlsxBase64);
+        const headers=sheet[0].map(h=>h.trim().toLowerCase());
+        body={...body,leads:sheet.slice(1).map(r=>Object.fromEntries(headers.map((h,i)=>[h,r[i]??''])))};
+      }
+      const raw=typeof body.csv==='string'?body.csv:typeof body.json==='string'?body.json:'';
+      if(raw.length>2_000_000) return res.status(400).json({error:'Import file too large (2MB limit). Split it and import in parts.'});
+      const rows=leadRowsFromInput(body);
+      if(!rows.length) return res.status(400).json({error:'No lead rows found. Your file needs a header row (Name, Contact, Status, Interest, Source) plus data rows — or download the Sample file in the import box.'});
       const store=load();
       const existing=new Set(store.leads.filter(l=>l.userId===req.user!.id).map(l=>normKey(l.contact||l.name)+'|'+normKey(l.interest)));
       const seen=new Set<string>(); const fresh:Lead[]=[]; let duplicates=0, skipped=0;
@@ -343,7 +354,7 @@ export function registerCrmRoutes(app: express.Express) {
       }
       const preview={totalRows:rows.length,ready:fresh.length,duplicates,skipped,byPriority,byStatus,
         sample:fresh.slice(0,5).map(l=>({name:l.name,status:l.status,priority:l.importedPriority||l.priority,source:l.source,interest:l.interest,nextFollowUp:l.nextFollowUp}))};
-      if(req.body?.dryRun) return res.json({dryRun:true,...preview});
+      if(body.dryRun) return res.json({dryRun:true,...preview});
       store.leads.push(...fresh); save(store);
       res.status(201).json({imported:fresh.length,...preview,total:store.leads.filter(l=>l.userId===req.user!.id).length});
     }catch(e:any){res.status(400).json({error:e.message||'Lead import failed.'});}
@@ -418,10 +429,18 @@ export function registerCrmRoutes(app: express.Express) {
     try {
       let csv = typeof req.body?.csv === 'string' ? req.body.csv : '';
       if (!csv && typeof req.body?.url === 'string') csv = await fetchCsvUrl(req.body.url);
-      if (!csv.trim()) return res.status(400).json({ error: 'Paste CSV text, upload a CSV file, or give a Google Sheets / CSV link.' });
-      if (csv.length > 2_000_000) return res.status(400).json({ error: 'That CSV is too large (2MB limit).' });
+      if (!csv && typeof req.body?.xlsxBase64 === 'string' && req.body.xlsxBase64) {
+        csv = rowsFromXlsxBase64(req.body.xlsxBase64)
+          .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+      }
+      if (!csv.trim()) return res.status(400).json({ error: 'Choose a file, paste rows, or give a Google Sheets link.' });
+      if (csv.length > 2_000_000) return res.status(400).json({ error: 'That file is too large (2MB of rows). Split it and import in parts.' });
       const { units, skipped } = unitsFromCsv(csv, req.user!.id);
-      if (!units.length) return res.status(400).json({ error: 'No units found. Expected a header row like: Building, Area, Beds, Price, Status — or paste rows in that order.' });
+      if (!units.length) return res.status(400).json({ error: 'No units found. Expected a header row like: Building, Area, Beds, Price, Status — or download the Sample file in the import box.' });
+      if (req.body?.dryRun) {
+        return res.json({ dryRun: true, ready: units.length, skipped,
+          sample: units.slice(0, 5).map((u) => ({ building: u.building, area: u.area, beds: u.beds, priceAED: u.priceAED, status: u.status })) });
+      }
       const store = load();
       if (req.body?.replace) store.units = store.units.filter((u) => u.userId !== req.user!.id);
       store.units.push(...units); save(store);
