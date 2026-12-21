@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Building2, Home, Users, UserCheck, Megaphone, MessageSquare, ShieldCheck, Calculator, Package, FileText, LogOut, Search, Bell, Plus, Moon, Sun, Globe2, BarChart3, LifeBuoy, Settings, Target } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Building2, Home, Users, UserCheck, Megaphone, MessageSquare, ShieldCheck, Calculator, Package, FileText, LogOut, Search, Bell, Plus, Moon, Sun, Globe2, BarChart3, LifeBuoy, Settings, Target, X, UserPlus, Send } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
@@ -63,18 +64,38 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab, invento
           <Bell className="h-4 w-4" />
           {notifyCount>0 && <span className="absolute -right-1.5 -top-1.5 rounded-full bg-rose-600 px-1 py-px text-[9px] font-bold leading-none text-white">{notifyCount>99?"99+":notifyCount}</span>}
         </button>
-        <button onClick={()=>setAddOpen(true)} aria-label="Quick add" className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500 text-white shadow-sm"><Plus className="h-4 w-4" /></button>
-        {addOpen && (
-          <span className="fixed inset-0 z-[70] block bg-black/50" onClick={()=>setAddOpen(false)}>
-            <span className="absolute inset-x-0 bottom-0 block rounded-t-[28px] bg-[#111B2E] p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:inset-x-auto sm:bottom-auto sm:right-6 sm:top-16 sm:w-72 sm:rounded-3xl sm:border sm:border-white/10" onClick={e=>e.stopPropagation()}>
-              <span className="mx-auto mb-3 block h-1.5 w-12 rounded-full bg-slate-600 sm:hidden" />
-              <span className="mb-2 block px-2 text-xs font-bold uppercase tracking-wider text-slate-400">Quick add</span>
-              {[['pipeline','New lead'],['offer','Sales offer'],['publish','Publish request'],['listingpack','Listing pack'],['support','Support ticket'],['business','Target / commission']].map(([tab,label])=>(
-                <button key={tab} onClick={()=>{setActiveTab(tab);setAddOpen(false);}} className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-[15px] font-semibold text-slate-200 hover:bg-white/5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-950 text-amber-300"><Plus className="h-4 w-4" /></span>{label}
+        <button onClick={()=>setAddOpen(true)} aria-label="Quick add" aria-haspopup="dialog" className="flex h-11 shrink-0 items-center gap-1 rounded-full bg-emerald-600 pl-2.5 pr-3.5 text-sm font-bold text-white shadow-md shadow-emerald-600/25 active:scale-95">
+          <Plus className="h-5 w-5" strokeWidth={2.75} />Add
+        </button>
+        {addOpen && createPortal(
+          <div role="dialog" aria-modal="true" aria-label="Quick add" className="fixed inset-0 z-[90] flex items-end bg-black/55 sm:items-start sm:justify-end sm:bg-black/40 sm:p-4" onClick={()=>setAddOpen(false)}>
+            <div className="max-h-[92dvh] w-full overflow-y-auto rounded-t-[28px] bg-white p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:mt-14 sm:w-80 sm:rounded-3xl sm:pb-4" onClick={e=>e.stopPropagation()}>
+              <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-300 sm:hidden" />
+              <div className="mb-1 flex items-center justify-between px-1">
+                <div>
+                  <p className="text-base font-extrabold text-slate-900">Quick add</p>
+                  <p className="text-xs text-slate-500">What do you want to create?</p>
+                </div>
+                <button onClick={()=>setAddOpen(false)} aria-label="Close quick add" className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><X className="h-5 w-5" /></button>
+              </div>
+              {([
+                ['pipeline','New lead','Add a client to Pipeline',UserPlus],
+                ['offer','Sales offer','Client offer page + PDF',FileText],
+                ['publish','Publish request','Portal / Marketplace post',Send],
+                ['listingpack','Listing pack','Marketplace, Bayut, WhatsApp copy',Megaphone],
+                ['support','Support ticket','Ask for help',LifeBuoy],
+                ['business','Target / commission','Track deals and earnings',Target],
+              ] as const).map(([tab,label,desc,Icon])=>(
+                <button key={tab} onClick={()=>{setActiveTab(tab);setAddOpen(false);}} className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl px-2 py-2 text-left active:bg-emerald-50">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700"><Icon className="h-5 w-5" /></span>
+                  <span className="min-w-0">
+                    <span className="block text-[15px] font-bold leading-tight text-slate-900">{label}</span>
+                    <span className="block truncate text-xs text-slate-500">{desc}</span>
+                  </span>
+                  <Plus className="ml-auto h-4 w-4 shrink-0 text-slate-300" />
                 </button>))}
-            </span>
-          </span>)}
+            </div>
+          </div>, document.body)}
         <button onClick={()=>onTheme?.(theme==='light'?'dark':'light')} aria-label="Toggle theme" className="hidden h-11 w-11 items-center justify-center rounded-xl border border-white/15 text-slate-200 sm:flex">
           {theme==='light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
         </button>
