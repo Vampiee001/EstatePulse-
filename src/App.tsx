@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { LandingPage } from './components/LandingPage';
+import { OffplanPortal } from './components/OffplanPortal';
 import { clearToken, fetchMe, openBillingPortal, startCheckout, type AccountUser } from './lib/auth';
 import { Header, NAV } from './components/Header';
 import { LeadGenSection } from './components/LeadGenSection';
@@ -29,6 +30,14 @@ import {
 } from 'lucide-react';
 
 export default function App() {
+  // Public UAE off-plan portal — same service, no login (/offplan).
+  if (typeof window !== 'undefined' && /^\/(offplan|off-plan)\/?$/.test(window.location.pathname)) {
+    return <OffplanPortal />;
+  }
+  return <BrokerApp />;
+}
+
+function BrokerApp() {
   const [account, setAccount] = useState<AccountUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [billingNotice, setBillingNotice] = useState<string | null>(null);
@@ -305,6 +314,11 @@ export default function App() {
         <div className="fixed inset-0 z-50 bg-black/60 md:hidden" onClick={()=>setMoreOpen(false)}>
           <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-3xl bg-[#111B2E] p-5 pb-[calc(6rem+env(safe-area-inset-bottom))]" onClick={e=>e.stopPropagation()}>
             <div className="mb-4 flex items-center justify-between"><h3 className="font-bold text-white">All tools</h3><button onClick={()=>setMoreOpen(false)} aria-label="Close"><X className="h-5 w-5 text-slate-300"/></button></div>
+            <a href="/offplan" className="mb-3 flex items-center justify-between rounded-2xl border border-emerald-500/40 bg-emerald-950/40 p-4">
+              <span><span className="block text-sm font-bold text-white">UAE Off-Plan Portal</span>
+              <span className="block text-xs text-slate-400">Public client page — share /offplan, enquiries land in Pipeline</span></span>
+              <Globe2 className="h-5 w-5 text-emerald-300"/>
+            </a>
             <div className="grid grid-cols-3 gap-3">
               {NAV.map(({tab,label,icon:Icon})=>(
                 <button key={tab} onClick={()=>{setActiveTab(tab);setMoreOpen(false);}} className={`rounded-2xl border p-4 text-left ${activeTab===tab?'border-[#C99B3F] bg-amber-950/50':'border-white/10 bg-[#0B1220]'}`}>

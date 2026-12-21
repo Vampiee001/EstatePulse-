@@ -10,6 +10,9 @@ export interface QualifiableLead {
   name: string; contact?: string; whatsapp?: string; budgetAED?: number;
   area?: string; beds?: number; interest?: string; timeline?: string;
   finance?: string; buyerType?: string; viewingIntent?: string;
+  // Separate off-plan qualification (portal enquiries)
+  source?: string; downPayment?: string; paymentPlan?: string;
+  handoverTimeline?: string; goldenVisa?: string; bookingTimeline?: string;
 }
 export interface Qualification {
   score: number; priority: Priority; known: string[]; missing: string[];
@@ -17,7 +20,38 @@ export interface Qualification {
 
 const hasPhone = (l: QualifiableLead) => /\d{7,}/.test(`${l.whatsapp || ''} ${l.contact || ''}`);
 
+/** Separate off-plan qualification: down payment + booking readiness matter
+ * most; mortgage is capped at 50% LTV during construction, so finance route
+ * is scored on clarity, not on mortgage size. */
+export function qualifyOffplanLead(l: QualifiableLead): Qualification {
+  let score = 0; const known: string[] = []; const missing: string[] = [];
+  if (l.budgetAED) { score += 20; known.push(`budget AED ${l.budgetAED.toLocaleString()}`); }
+  else missing.push('budget');
+  if (hasPhone(l)) { score += 20; known.push('WhatsApp'); }
+  else missing.push('WhatsApp number');
+  if (l.downPayment && /ready|yes|available/i.test(l.downPayment)) { score += 20; known.push(`down payment: ${l.downPayment}`); }
+  else if (l.downPayment && !/no|not/i.test(l.downPayment)) { score += 10; known.push(`down payment: ${l.downPayment}`); missing.push('down payment ready date'); }
+  else missing.push('down payment / booking amount ready');
+  const booking = l.bookingTimeline || l.timeline;
+  if (booking) {
+    score += /now|immediate|this month|30 days|asap|ready/i.test(booking) ? 15 : 8;
+    known.push(`booking timeline: ${booking}`);
+  } else missing.push('booking timeline');
+  if (l.finance && l.finance !== 'unknown') { score += 10; known.push(`finance: ${l.finance}`); }
+  else missing.push('finance route (developer plan / mortgage / cash)');
+  if (l.buyerType) { score += 5; known.push(l.buyerType); }
+  else missing.push('investment vs end-use');
+  if (l.goldenVisa && /yes|interested/i.test(l.goldenVisa)) {
+    score += l.budgetAED && l.budgetAED >= 2_000_000 ? 10 : 5;
+    known.push(`Golden Visa interest${l.budgetAED && l.budgetAED >= 2_000_000 ? ' (budget AED 2M+)' : ''}`);
+  } else if (l.paymentPlan) { score += 5; known.push(`payment plan: ${l.paymentPlan}`); }
+  if (l.handoverTimeline) known.push(`handover: ${l.handoverTimeline}`);
+  const priority: Priority = score >= 70 ? 'hot' : score >= 40 ? 'warm' : 'cold';
+  return { score, priority, known, missing };
+}
+
 export function qualifyLead(l: QualifiableLead): Qualification {
+  if (l.source === 'offplan-portal' || l.downPayment || l.bookingTimeline) return qualifyOffplanLead(l);
   let score = 0; const known: string[] = []; const missing: string[] = [];
   if (l.budgetAED) { score += 25; known.push(`budget AED ${l.budgetAED.toLocaleString()}`); }
   else missing.push('budget');
@@ -50,6 +84,12 @@ const QUESTION_FOR: Record<string, string> = {
   'cash vs mortgage/pre-approval': 'whether you are buying cash or with a mortgage (pre-approved?)',
   'end-user vs investor': 'whether this is for yourself to live in or as an investment',
   'viewing intent': 'when you would like to view',
+  'WhatsApp number': 'your WhatsApp number',
+  'down payment / booking amount ready': 'whether your booking / down payment amount is ready',
+  'down payment ready date': 'when your down payment will be ready',
+  'booking timeline': 'when you plan to book',
+  'finance route (developer plan / mortgage / cash)': 'your preferred finance route (developer payment plan, mortgage or cash)',
+  'investment vs end-use': 'whether this is for investment or end-use',
 };
 
 /** Fill template; ask only missing qualifying questions. Template only — never sends. */

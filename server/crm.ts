@@ -10,7 +10,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { requireAuth, requireSubscription } from './accounts';
-import { qualifyLead, buildAutoReply, buildSubmissionSummary, DEFAULT_AUTO_REPLY_TEMPLATE } from './leadflow';
+import { qualifyLead, qualifyOffplanLead, buildAutoReply, buildSubmissionSummary, DEFAULT_AUTO_REPLY_TEMPLATE } from './leadflow';
 
 export type LeadStatus = 'new' | 'contacted' | 'no_answer' | 'viewing' | 'offer' | 'closed' | 'lost';
 const LEAD_STATUSES: LeadStatus[] = ['new', 'contacted', 'no_answer', 'viewing', 'offer', 'closed', 'lost'];
@@ -25,6 +25,8 @@ interface Lead {
   viewingIntent?: string; submittedTo?: string; submittedProject?: string;
   submittedAt?: string; submissionSummary?: string; agentName?: string; agentCode?: string;
   readAt?: string; tags?: string; rating?: number; nextFollowUp?: string; country?: string;
+  downPayment?: string; paymentPlan?: string; handoverTimeline?: string;
+  goldenVisa?: string; bookingTimeline?: string; emirate?: string;
   createdAt: string; updatedAt: string;
 }
 interface Unit {
@@ -411,6 +413,82 @@ export function registerCrmRoutes(app: express.Express) {
     lead.priority = qualifyLead(lead).priority;
     store.leads.push(lead); save(store);
     res.status(201).json({ ok: true, duplicate: false, leadId: lead.id, priority: lead.priority });
+  });
+
+  // ---- Public off-plan portal enquiry (/offplan, no login) ----
+  // Same Render service as EstatePulse: enquiry lands directly in the owner
+  // account (LEAD_INTAKE_OWNER_EMAIL) Pipeline. Rate-limited, deduped, and
+  // there is no public read endpoint — clients cannot see other enquiries.
+  const portalHits = new Map<string, number[]>();
+  r.post('/public/offplan-enquiry', (req, res) => {
+    if (Number(req.header('content-length') || 0) > 16384) return res.status(413).json({ error: 'Enquiry too large.' });
+    const ip = req.ip || 'unknown'; const nowMs = Date.now();
+    const hits = (portalHits.get(ip) || []).filter((t) => nowMs - t < 60_000);
+    if (hits.length >= 10) return res.status(429).json({ error: 'Too many enquiries. Please try again shortly.' });
+    hits.push(nowMs); portalHits.set(ip, hits);
+    const b = req.body ?? {};
+    if (str(b.website, 200)) return res.json({ ok: true }); // honeypot
+    const name = str(b.name, 120);
+    const whatsapp = str(b.whatsapp, 40);
+    if (!name) return res.status(400).json({ error: 'Please enter your name.' });
+    if (!whatsapp || whatsapp.replace(/\D/g, '').length < 7) {
+      return res.status(400).json({ error: 'Please enter a valid WhatsApp number with country code.' });
+    }
+    const ownerEmail = (process.env.LEAD_INTAKE_OWNER_EMAIL || '').toLowerCase();
+    if (!ownerEmail) return res.status(503).json({ error: 'Enquiries are not configured yet. Please contact Mark directly.' });
+    let ownerId: string | undefined;
+    try {
+      const users = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'users.json'), 'utf8'));
+      ownerId = (Array.isArray(users) ? users : []).find((u: any) => String(u.email).toLowerCase() === ownerEmail)?.id;
+    } catch { /* owner not found below */ }
+    if (!ownerId) return res.status(503).json({ error: 'Enquiries are not configured yet. Please contact Mark directly.' });
+
+    const interest = str(b.project, 200) || str(b.interest, 200) || 'UAE off-plan (general)';
+    const sourceKey = 'offplan-portal:' + crypto.createHash('sha256')
+      .update(whatsapp.replace(/\D/g, '') + '|' + interest.toLowerCase()).digest('hex').slice(0, 32);
+    const store = load();
+    const existing = store.leads.find((l) => l.userId === ownerId && l.sourceKey === sourceKey);
+    const now = new Date().toISOString();
+    const fields = {
+      budgetAED: num(b.budgetAED ?? b.budget), area: str(b.area, 120), beds: parseBeds(b.beds),
+      emirate: str(b.emirate, 40), downPayment: str(b.downPayment, 80),
+      paymentPlan: str(b.paymentPlan, 80), handoverTimeline: str(b.handoverTimeline, 80),
+      finance: str(b.finance, 80), buyerType: str(b.purpose, 60) || str(b.buyerType, 60),
+      goldenVisa: str(b.goldenVisa, 40), bookingTimeline: str(b.bookingTimeline, 80),
+    };
+    const draft: Lead = {
+      id: existing?.id || crypto.randomUUID(), userId: ownerId, name,
+      contact: whatsapp, whatsapp, interest, source: 'offplan-portal',
+      timeline: fields.bookingTimeline, ...fields,
+      status: 'new', sourceKey, createdAt: existing?.createdAt || now, updatedAt: now,
+    };
+    const q = qualifyOffplanLead(draft);
+    draft.priority = q.priority;
+    const followUp = new Date(Date.now() + (q.priority === 'hot' ? 0 : 86400000)).toISOString().slice(0, 10);
+    draft.nextFollowUp = followUp;
+    draft.notes = [
+      `Off-plan portal enquiry — ${interest}${fields.emirate ? ` (${fields.emirate})` : ''}`,
+      `Qualification: ${q.priority.toUpperCase()} (${q.score}/100)`,
+      `Known: ${q.known.join('; ') || '—'}`,
+      `Missing: ${q.missing.join('; ') || '—'}`,
+      fields.paymentPlan ? `Payment plan preference: ${fields.paymentPlan}` : undefined,
+      fields.handoverTimeline ? `Handover timeline: ${fields.handoverTimeline}` : undefined,
+      fields.goldenVisa ? `Golden Visa interest: ${fields.goldenVisa}` : undefined,
+      str(b.message, 1000) ? `Message: ${str(b.message, 1000)}` : undefined,
+    ].filter(Boolean).join('\n');
+    if (existing) {
+      Object.assign(existing, draft, { id: existing.id, status: existing.status, createdAt: existing.createdAt });
+    } else {
+      store.leads.push(draft);
+    }
+    save(store);
+    const first = name.split(/\s+/)[0];
+    const questions = q.missing.slice(0, 4);
+    res.status(existing ? 200 : 201).json({
+      ok: true, duplicate: Boolean(existing), priority: q.priority, score: q.score,
+      acknowledgement: `Hi ${first}, thanks for your enquiry about ${interest}. I have received your details and will confirm availability, price and payment plan for you shortly. — Mark, Master Dubai Realtor`,
+      questions,
+    });
   });
 
   app.use('/api', r);

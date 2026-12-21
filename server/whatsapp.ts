@@ -265,7 +265,9 @@ function leadForPhone(userId: string, phone: string) {
 
 export function registerWhatsAppRoutes(app: express.Express) {
   const router = express.Router();
-  router.use(requireAuth);
+  // Scope auth to WhatsApp routes only — a bare router.use(requireAuth)
+  // mounted on /api would shadow public routes registered later (/api/health).
+  router.use('/whatsapp', requireAuth);
 
   router.get('/whatsapp/status', (req, res) => {
     res.json(statusPayload(getSession(req.user!.id)));

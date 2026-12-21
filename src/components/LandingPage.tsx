@@ -224,6 +224,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
             </span>
           </div>
           <div className="flex items-center gap-3 text-sm">
+            <a href="/offplan" className="font-semibold text-emerald-300 hover:text-emerald-200">UAE Off-Plan</a>
             <a href="#pricing" className="text-slate-300 hover:text-white">Pricing</a>
             <button
               onClick={() => {

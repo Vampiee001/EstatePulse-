@@ -125,8 +125,17 @@ See [`.env.example`](.env.example). Summary:
 - Add Terms/Privacy pages and confirm UAE VAT treatment of subscriptions
   with an accountant before charging live customers.
 
-## Off-plan Concierge integration
-See [INTEGRATION.md](./INTEGRATION.md): Concierge inquiries post to `POST /api/public/leads` (LEAD_INTAKE_KEY + LEAD_INTAKE_OWNER_EMAIL) and land in the Pipeline.
+## UAE off-plan portal (merged, one service)
+Public client portal at **`/offplan`** on this same service — no second
+deploy or payment, no login. Dubai / Abu Dhabi / Sharjah / Ras Al Khaimah
+collections with filters, USP + highlights, Golden Visa and 50%-LTV mortgage
+guidance, price/details on enquiry. Book/Enquire posts to
+`POST /api/public/offplan-enquiry` (rate-limited, deduped) and lands directly
+in the Pipeline of the `LEAD_INTAKE_OWNER_EMAIL` account, scored
+Hot/Warm/Cold with separate off-plan qualification. Share the `/offplan`
+link in boosted ads. The separate Off-plan Concierge integration
+(`POST /api/public/leads`, see [INTEGRATION.md](./INTEGRATION.md)) still works
+if that app is ever deployed.
 
 ## Off-plan lead flow
 Boost → generate → qualify (Hot/Warm/Cold score with known/missing) →
