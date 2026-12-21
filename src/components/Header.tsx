@@ -30,6 +30,7 @@ export const NAV = [
   { tab: 'milestone', label: 'Escrow', icon: ShieldCheck },
   { tab: 'calculator', label: 'ROI', icon: Calculator },
   { tab: 'publish', label: 'Publish', icon: Globe2 },
+  { tab: 'offer', label: 'Sales Offer', icon: FileText },
   { tab: 'connect', label: 'WhatsApp Connect', icon: MessageSquare },
   { tab: 'reports', label: 'Reports', icon: BarChart3 },
   { tab: 'business', label: 'Targets & Commission', icon: Target },
@@ -68,7 +69,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab, invento
             <span className="absolute inset-x-0 bottom-0 block rounded-t-[28px] bg-[#111B2E] p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:inset-x-auto sm:bottom-auto sm:right-6 sm:top-16 sm:w-72 sm:rounded-3xl sm:border sm:border-white/10" onClick={e=>e.stopPropagation()}>
               <span className="mx-auto mb-3 block h-1.5 w-12 rounded-full bg-slate-600 sm:hidden" />
               <span className="mb-2 block px-2 text-xs font-bold uppercase tracking-wider text-slate-400">Quick add</span>
-              {[['pipeline','New lead'],['publish','Publish request'],['listingpack','Listing pack'],['support','Support ticket'],['business','Target / commission']].map(([tab,label])=>(
+              {[['pipeline','New lead'],['offer','Sales offer'],['publish','Publish request'],['listingpack','Listing pack'],['support','Support ticket'],['business','Target / commission']].map(([tab,label])=>(
                 <button key={tab} onClick={()=>{setActiveTab(tab);setAddOpen(false);}} className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-[15px] font-semibold text-slate-200 hover:bg-white/5">
                   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-950 text-amber-300"><Plus className="h-4 w-4" /></span>{label}
                 </button>))}

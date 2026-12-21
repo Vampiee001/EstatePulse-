@@ -17,10 +17,10 @@ const FILE = path.join(DATA_DIR, 'workspace.json');
 interface Item { id: string; userId: string; createdAt: string; updatedAt: string; [k: string]: any }
 interface Store {
   publish: Item[]; tickets: Item[]; reports: Item[];
-  targets: Item[]; commissions: Item[]; equipment: Item[]; attendance: Item[];
+  targets: Item[]; commissions: Item[]; equipment: Item[]; attendance: Item[]; offers: Item[]; publicAgent?: any;
   prefs: Record<string, any>;
 }
-const empty = (): Store => ({ publish: [], tickets: [], reports: [], targets: [], commissions: [], equipment: [], attendance: [], prefs: {} });
+const empty = (): Store => ({ publish: [], tickets: [], reports: [], targets: [], commissions: [], equipment: [], attendance: [], offers: [], prefs: {} });
 function load(): Store {
   try { const p = JSON.parse(fs.readFileSync(FILE, 'utf8')); return { ...empty(), ...p, prefs: p.prefs || {} }; }
   catch { return empty(); }
@@ -44,6 +44,7 @@ const COLLECTIONS: Record<string, { fields: Record<string, 's' | 'n' | 'b'>; req
   commissions: { required: 'label', fields: { label: 's', client: 's', dealAED: 'n', ratePct: 'n', amountAED: 'n', status: 's', dueDate: 's' } },
   equipment: { required: 'label', fields: { label: 's', status: 's', notes: 's' } },
   attendance: { required: 'date', fields: { date: 's', status: 's', notes: 's' } },
+  offers: { required: 'projectName', fields: { clientName:'s', projectId:'s', projectName:'s', developer:'s', area:'s', emirate:'s', photo:'s', photoCredit:'s', usp:'s', highlights:'s', priceAED:'n', downPct:'n', planLabel:'s', breakdown:'s', handoverLabel:'s', bedsLabel:'s', notes:'s', validUntil:'s', goldenVisa:'b' } },
 };
 const DEFAULTS: Record<string, any> = {
   publish: { channel: 'portals', portal: 'Bayut', status: 'pending' },
@@ -109,7 +110,7 @@ export function registerWorkspaceRoutes(app: express.Express) {
   r.put('/workspace/prefs', ...auth, (req, res) => {
     const b = req.body ?? {};
     const clean: any = {};
-    for (const k of ['displayName', 'company', 'phone', 'whatsappNumber', 'supportEmail', 'supportWhatsapp', 'theme', 'language', 'dashboardLayout'])
+    for (const k of ['displayName', 'company', 'phone', 'whatsappNumber', 'supportEmail', 'supportWhatsapp', 'theme', 'language', 'dashboardLayout', 'agentTitle', 'agentBio', 'agentAreas', 'brokerCode', 'instagram', 'publicEmail'])
       if (b[k] !== undefined) clean[k] = str(b[k], 200) ?? '';
     if (b.notifications && typeof b.notifications === 'object') {
       clean.notifications = {};
@@ -117,9 +118,12 @@ export function registerWorkspaceRoutes(app: express.Express) {
         if (b.notifications[k] !== undefined) clean.notifications[k] = Boolean(b.notifications[k]);
     }
     if (b.whatsappConnected !== undefined) clean.whatsappConnected = Boolean(b.whatsappConnected);
+    if (typeof b.agentPhoto === 'string' && b.agentPhoto.length < 450000 && (b.agentPhoto === '' || b.agentPhoto.startsWith('data:image/'))) clean.agentPhoto = b.agentPhoto;
     const store = load();
     store.prefs[req.user!.id] = { ...(store.prefs[req.user!.id] || {}), ...clean,
       notifications: { ...(store.prefs[req.user!.id]?.notifications || {}), ...(clean.notifications || {}) } };
+    const pr = store.prefs[req.user!.id];
+    store.publicAgent = { name: pr.displayName || 'Mark Stephen', title: pr.agentTitle || 'Master Dubai Realtor · Broker', company: pr.company || '', bio: pr.agentBio || '', areas: pr.agentAreas || 'Dubai · Abu Dhabi · Sharjah · Ras Al Khaimah', phone: pr.phone || '', whatsappNumber: pr.whatsappNumber || '', email: pr.publicEmail || '', instagram: pr.instagram || '@masterdubairealtor', brokerCode: pr.brokerCode || '', photo: pr.agentPhoto || '' };
     save(store); res.json({ prefs: store.prefs[req.user!.id] });
   });
 
@@ -136,5 +140,16 @@ export function registerWorkspaceRoutes(app: express.Express) {
     });
   });
 
+  // Public agent bio + sales offer pages (no login, read-only).
+  app.get('/api/public/agent', (_req, res) => {
+    const a = load().publicAgent || {};
+    res.json({ agent: { name: 'Mark Stephen', title: 'Master Dubai Realtor · Broker', areas: 'Dubai · Abu Dhabi · Sharjah · Ras Al Khaimah', instagram: '@masterdubairealtor', ...a } });
+  });
+  app.get('/api/public/offers/:id', (req, res) => {
+    const offer = (load().offers || []).find((o) => o.id === req.params.id);
+    if (!offer) return res.status(404).json({ error: 'Offer not found.' });
+    const a = load().publicAgent || {};
+    res.json({ offer: pub(offer), agent: { name: 'Mark Stephen', title: 'Master Dubai Realtor · Broker', instagram: '@masterdubairealtor', ...a } });
+  });
   app.use('/api', r);
 }

@@ -18,7 +18,7 @@ import {
 const img = (id: string) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=1400&q=80`;
 const HERO = img('1512453979798-5ea266f8880c'); // Dubai skyline / Burj Khalifa sunset
 
-interface Project {
+export interface Project {
   id: string; name: string; developer: string; emirate: string; area: string; photo: string;
   usp: string; highlights: string[]; goldenVisa: boolean; gvLabel?: string;
   beds: number[]; bedsLabel: string; priceFrom: string; planLabel: string; handoverLabel: string;
@@ -29,7 +29,7 @@ interface Project {
 }
 
 
-const PROJECTS: Project[] = [
+export const PROJECTS: Project[] = [
   { id:'arts-district-binghatti', name:'The Arts District by Binghatti', developer:'Binghatti Developers', emirate:'Dubai', area:'Academic City / Al Warsan', photo:'https://binghatti.salescentre.com/_astro/the-arts-district-by-binghatti.DAMdKnex_Utss6.webp',
     usp:'Lowest entry ticket among December 2026 Dubai launches', highlights:['Studio entry point in Academic City corridor','Staged payment plan published at launch','Verify live availability — launch phases sell through'],
     goldenVisa:false, beds:[0], bedsLabel:'Studio (entry)', priceFrom:'AED 510,000', planLabel:'Staged plan (published 20/9/5/10/10/6/40)', handoverLabel:'Q2 2029',
@@ -555,6 +555,8 @@ export function OffplanPortal() {
                 Photo credit is shown on the card; renders are illustrative and final finishes may vary.
               </p>
               <button onClick={() => enquire(detail)} className="mt-5 w-full rounded-full bg-emerald-700 py-3.5 font-bold text-white">Book / Enquire</button>
+              <a href={`/property/${detail.id}`} className="mt-2 block w-full rounded-full border border-emerald-700 py-3 text-center text-sm font-bold text-emerald-800">Share this property page</a>
+              <a href="/agent/mark" className="mt-2 block text-center text-sm font-semibold text-slate-600 underline">About Mark Stephen, Master Dubai Realtor</a>
               <button onClick={() => setDetail(null)} className="mt-2 flex w-full items-center justify-center gap-1 py-2 text-sm font-semibold text-slate-500">
                 <ChevronDown className="h-4 w-4" /> Back to projects
               </button>

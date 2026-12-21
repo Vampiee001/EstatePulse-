@@ -461,10 +461,25 @@ export const SettingsSection: React.FC<{ email?: string; name?: string | null; o
         <input className={inputCls} placeholder="Company" value={prefs.company || ''} onChange={e => setPrefs({ ...prefs, company: e.target.value })} />
         <input className={inputCls} placeholder="Phone" value={prefs.phone || ''} onChange={e => setPrefs({ ...prefs, phone: e.target.value })} />
         <input className={inputCls} placeholder="WhatsApp number" value={prefs.whatsappNumber || ''} onChange={e => setPrefs({ ...prefs, whatsappNumber: e.target.value })} />
+        <input className={inputCls} placeholder="Public title (Master Dubai Realtor · Broker)" value={prefs.agentTitle || ''} onChange={e => setPrefs({ ...prefs, agentTitle: e.target.value })} />
+        <input className={inputCls} placeholder="Areas (Dubai · Abu Dhabi · Sharjah · RAK)" value={prefs.agentAreas || ''} onChange={e => setPrefs({ ...prefs, agentAreas: e.target.value })} />
+        <input className={inputCls} placeholder="Public email" value={prefs.publicEmail || ''} onChange={e => setPrefs({ ...prefs, publicEmail: e.target.value })} />
+        <input className={inputCls} placeholder="Instagram (@masterdubairealtor)" value={prefs.instagram || ''} onChange={e => setPrefs({ ...prefs, instagram: e.target.value })} />
+        <input className={inputCls} placeholder="Broker code (optional)" value={prefs.brokerCode || ''} onChange={e => setPrefs({ ...prefs, brokerCode: e.target.value })} />
       </div>
+      <textarea className={`${inputCls} h-24`} placeholder="Agent bio for your public page /agent/mark" value={prefs.agentBio || ''} onChange={e => setPrefs({ ...prefs, agentBio: e.target.value })} />
+      <label className="block text-sm font-semibold text-slate-300">Agent photo
+        <input type="file" accept="image/*" className="mt-1 block w-full text-sm text-slate-400" onChange={e => {
+          const file = e.target.files?.[0]; if (!file) return;
+          if (file.size > 320000) { setError('Photo too large — please choose one under 320 KB.'); return; }
+          const r = new FileReader(); r.onload = () => setPrefs((p: any) => ({ ...p, agentPhoto: String(r.result) })); r.readAsDataURL(file);
+        }} />
+      </label>
+      {prefs.agentPhoto && <img src={prefs.agentPhoto} alt="Agent" className="h-20 w-20 rounded-full object-cover" />}
+      <p className="text-xs text-slate-400">Public bio page: <a className="font-bold text-amber-300 underline" href="/agent/mark" target="_blank" rel="noreferrer">/agent/mark</a> — save profile to publish changes.</p>
       <button className={btnCls} onClick={async () => {
         await wapi('/api/auth/profile', { method: 'PATCH', body: JSON.stringify({ name: displayName }) }).catch((e: any) => setError(e.message));
-        savePrefs({ company: prefs.company || '', phone: prefs.phone || '', whatsappNumber: prefs.whatsappNumber || '' });
+        savePrefs({ displayName, company: prefs.company || '', phone: prefs.phone || '', whatsappNumber: prefs.whatsappNumber || '', agentTitle: prefs.agentTitle || '', agentAreas: prefs.agentAreas || '', agentBio: prefs.agentBio || '', publicEmail: prefs.publicEmail || '', instagram: prefs.instagram || '', brokerCode: prefs.brokerCode || '', agentPhoto: prefs.agentPhoto || '' });
       }}>Save profile</button>
     </div>}
     {tab === 'security' && <div className="space-y-5">

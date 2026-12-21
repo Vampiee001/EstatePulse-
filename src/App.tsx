@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { LandingPage } from './components/LandingPage';
 import { OffplanPortal } from './components/OffplanPortal';
+import { AgentBioPage, PropertySharePage, OfferPage, OfferBuilderSection } from './components/AgentOffer';
 import { clearToken, fetchMe, openBillingPortal, startCheckout, type AccountUser } from './lib/auth';
 import { Header, NAV } from './components/Header';
 import { LeadGenSection } from './components/LeadGenSection';
@@ -31,8 +32,12 @@ import {
 
 export default function App() {
   // Public UAE off-plan portal — same service, no login (/offplan).
-  if (typeof window !== 'undefined' && /^\/(offplan|off-plan)\/?$/.test(window.location.pathname)) {
-    return <OffplanPortal />;
+  if (typeof window !== 'undefined') {
+    const path = window.location.pathname;
+    if (/^\/(offplan|off-plan)\/?$/.test(path)) return <OffplanPortal />;
+    if (/^\/agent\/mark\/?$/.test(path)) return <AgentBioPage />;
+    const prop = path.match(/^\/property\/([a-z0-9-]+)\/?$/); if (prop) return <PropertySharePage id={prop[1]} />;
+    const offer = path.match(/^\/offer\/([a-z0-9-]+)\/?$/i); if (offer) return <OfferPage id={offer[1]} />;
   }
   return <BrokerApp />;
 }
@@ -193,6 +198,7 @@ function BrokerApp() {
                 {activeTab === 'reports' && 'Reports'}
                 {activeTab === 'connect' && 'WhatsApp'}
                 {activeTab === 'publish' && 'Publish Requests'}
+                {activeTab === 'offer' && 'Sales Offer'}
               </span>
               <span className="hidden text-slate-600 sm:inline">•</span>
               <span className="hidden truncate text-xs text-slate-400 sm:inline">Dubai & Sharjah Freehold Hub</span>
@@ -214,6 +220,7 @@ function BrokerApp() {
               {activeTab === 'reports' && 'Build, save and pin your reports'}
               {activeTab === 'connect' && 'Connect your number, chat from lead cards'}
               {activeTab === 'publish' && 'Listings waiting for portals & our website'}
+              {activeTab === 'offer' && 'Bio page, property share & PDF sales offers'}
             </h2>
           </div>
 
@@ -302,6 +309,7 @@ function BrokerApp() {
         {activeTab === 'inventory' && <InventorySection />}
         {activeTab === 'listingpack' && <ListingPackSection />}
         {activeTab === 'publish' && <PublishSection />}
+        {activeTab === 'offer' && <OfferBuilderSection />}
         {activeTab === 'connect' && <WhatsAppConnectSection />}
         {activeTab === 'reports' && <ReportsSection />}
         {activeTab === 'business' && <BusinessSection />}
