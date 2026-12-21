@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { LandingPage } from './components/LandingPage';
 import { clearToken, fetchMe, openBillingPortal, startCheckout, type AccountUser } from './lib/auth';
-import { Header } from './components/Header';
+import { Header, NAV } from './components/Header';
 import { LeadGenSection } from './components/LeadGenSection';
 import { BuyerQualificationSection } from './components/BuyerQualificationSection';
 import { WhatsAppExtractorSection } from './components/WhatsAppExtractorSection';
@@ -24,14 +24,14 @@ import {
   CheckCircle,
   HelpCircle,
   Globe2,
-  Bell
+  Bell, Home, Users, UserCheck, LayoutGrid, Flame, Clock, Package, X
 } from 'lucide-react';
 
 export default function App() {
   const [account, setAccount] = useState<AccountUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [billingNotice, setBillingNotice] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<string>('portfolio');
+  const [activeTab, setActiveTab] = useState<string>('home');
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -53,6 +53,9 @@ export default function App() {
     setAccount(null);
   };
 
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [leadStats, setLeadStats] = useState<{total:number;hot:number;fresh:number}>({total:0,hot:0,fresh:0});
+  useEffect(()=>{ if(!account) return; fetch('/api/leads').then(r=>r.json()).then(d=>{ const leads=d.leads||[]; setLeadStats({total:leads.length,hot:leads.filter((l:any)=>l.qualification?.priority==='hot').length,fresh:leads.filter((l:any)=>l.status==='new').length}); }).catch(()=>{}); },[account,activeTab]);
   const [inventory, setInventory] = useState<InventoryProperty[]>(INITIAL_INVENTORY);
   const [notification, setNotification] = useState<string | null>(null);
 
@@ -123,37 +126,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-amber-500 selection:text-slate-950">
-      {/* Account bar */}
-      <div className="bg-slate-900 border-b border-slate-800 px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
-        <span className="text-slate-300">
-          {account.email}
-          {account.plan && account.subscriptionStatus && (
-            <span className="ml-2 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/40 text-amber-300 font-semibold uppercase">
-              {account.plan} · {account.subscriptionStatus}
-            </span>
-          )}
-          {!account.billingConfigured && (
-            <span className="ml-2 text-slate-500">(demo mode — billing not configured yet)</span>
-          )}
-        </span>
-        <span className="flex items-center gap-2">
-          {account.billingConfigured && account.plan !== 'pro' && (
-            <button onClick={() => startCheckout('pro').catch((e) => setNotification(e.message))}
-              className="px-2.5 py-1 rounded bg-amber-500 text-slate-950 font-bold">
-              Upgrade to Pro
-            </button>
-          )}
-          {account.billingConfigured && account.plan && (
-            <button onClick={() => openBillingPortal().catch((e) => setNotification(e.message))}
-              className="px-2.5 py-1 rounded border border-slate-700 text-slate-200">
-              Manage billing
-            </button>
-          )}
-          <button onClick={handleLogout} className="px-2.5 py-1 rounded border border-slate-700 text-slate-200">
-            Log out
-          </button>
-        </span>
-      </div>
       {billingNotice && (
         <div className="bg-amber-950/40 border-b border-amber-500/40 text-amber-200 text-xs px-4 py-2">
           {billingNotice}
@@ -168,25 +140,25 @@ export default function App() {
       )}
 
       {/* Main App Navigation Bar */}
-      <Header
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        inventoryCount={inventory.length}
-        alertCount={activeAlertCount}
-      />
+      <Header activeTab={activeTab} setActiveTab={setActiveTab} inventoryCount={inventory.length} alertCount={activeAlertCount}
+        email={account.email} planLabel={account.plan ? `${account.plan} · ${account.subscriptionStatus||''}` : (!account.billingConfigured ? 'Demo mode' : undefined)}
+        onLogout={handleLogout}
+        onUpgrade={account.billingConfigured && account.plan !== 'pro' ? () => startCheckout('pro').catch((e)=>setNotification(e.message)) : undefined}
+        onBilling={account.billingConfigured && account.plan ? () => openBillingPortal().catch((e)=>setNotification(e.message)) : undefined} />
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-28 md:pb-8 space-y-5">
         {/* Dynamic Context Header */}
-        <div className="bg-gradient-to-r from-slate-900 via-slate-900/90 to-slate-950 p-4 sm:p-5 rounded-2xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="bg-[#111B2E] p-5 rounded-3xl border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400 font-mono">
-                {activeTab === 'portfolio' && 'Broker CRM • Property Database & Rent Alerts'}
-                {activeTab === 'leadgen' && 'Function A • Marketing Engine'}
-                {activeTab === 'buyer' && 'Function B • Lead Qualification'}
-                {activeTab === 'whatsapp' && 'Function C • WhatsApp Stream Extractor'}
-                {activeTab === 'milestone' && 'Function D • Escrow Payment Notices'}
+                {activeTab === 'home' && 'Dashboard'}
+                {activeTab === 'portfolio' && 'My Listings & Rent Alerts'}
+                {activeTab === 'leadgen' && 'Marketing & Ads'}
+                {activeTab === 'buyer' && 'Buyer Qualification'}
+                {activeTab === 'whatsapp' && 'WhatsApp Extractor'}
+                {activeTab === 'milestone' && 'Escrow & Milestones'}
                 {activeTab === 'calculator' && 'Financial Tool • Dubai Yield Simulator'}
                 {activeTab === 'pipeline' && 'CRM • Lead Pipeline'}
                 {activeTab === 'inventory' && 'Pro • Inventory Import & Matching'}
@@ -196,7 +168,8 @@ export default function App() {
               <span className="text-xs text-slate-400">Dubai & Sharjah Freehold Hub</span>
             </div>
             <h2 className="text-lg sm:text-xl font-black text-white tracking-tight">
-              {activeTab === 'portfolio' && 'Secondary Market Database, Tenancies & Upcoming Rent Radar'}
+              {activeTab === 'home' && 'Good day, Mark'}
+              {activeTab === 'portfolio' && 'My Listings, Tenancies & Rent Radar'}
               {activeTab === 'leadgen' && 'Lead Generation & Multi-Channel Marketing'}
               {activeTab === 'buyer' && 'Buyer Qualification & Intelligent Inventory Matching'}
               {activeTab === 'whatsapp' && 'WhatsApp Group Chat Listing & WTB Parser'}
@@ -208,73 +181,37 @@ export default function App() {
             </h2>
           </div>
 
-          <div className="flex items-center gap-2 text-xs overflow-x-auto max-w-full">
-            <button
-              onClick={() => setActiveTab('portfolio')}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-1.5 ${
-                activeTab === 'portfolio'
-                  ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold'
-                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
-              }`}
-            >
-              <Building2 className="w-3.5 h-3.5" />
-              <span>Properties</span>
-              {activeAlertCount > 0 && (
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${activeTab === 'portfolio' ? 'bg-slate-950 text-amber-300' : 'bg-rose-600 text-white'}`}>
-                  {activeAlertCount}
-                </span>
-              )}
-            </button>
-            <button
-              onClick={() => setActiveTab('leadgen')}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all whitespace-nowrap ${
-                activeTab === 'leadgen'
-                  ? 'bg-amber-500/10 border-amber-500 text-amber-300'
-                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
-              }`}
-            >
-              Fn A
-            </button>
-            <button
-              onClick={() => setActiveTab('buyer')}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all whitespace-nowrap ${
-                activeTab === 'buyer'
-                  ? 'bg-amber-500/10 border-amber-500 text-amber-300'
-                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
-              }`}
-            >
-              Fn B
-            </button>
-            <button
-              onClick={() => setActiveTab('whatsapp')}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all whitespace-nowrap ${
-                activeTab === 'whatsapp'
-                  ? 'bg-amber-500/10 border-amber-500 text-amber-300'
-                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
-              }`}
-            >
-              Fn C
-            </button>
-            <button
-              onClick={() => setActiveTab('milestone')}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all whitespace-nowrap ${
-                activeTab === 'milestone'
-                  ? 'bg-amber-500/10 border-amber-500 text-amber-300'
-                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
-              }`}
-            >
-              Fn D
-            </button>
-            {[['pipeline','Pipeline'],['inventory','Inventory'],['listingpack','Listing Pack']].map(([tab,label]) => (
-              <button key={tab} onClick={() => setActiveTab(tab)}
-                className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all whitespace-nowrap ${activeTab === tab ? 'bg-amber-500/10 border-amber-500 text-amber-300' : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'}`}>
-                {label}
-              </button>
-            ))}
-          </div>
         </div>
 
         {/* Section View Switching */}
+        {activeTab === 'home' && (
+          <div className="space-y-5">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {[
+                {label:'Total leads', value:leadStats.total, icon:Users, tab:'pipeline', cls:'text-white'},
+                {label:'Hot leads', value:leadStats.hot, icon:Flame, tab:'pipeline', cls:'text-[#E8C97E]'},
+                {label:'New / follow-up', value:leadStats.fresh, icon:Clock, tab:'pipeline', cls:'text-emerald-300'},
+                {label:'Inventory units', value:inventory.length, icon:Package, tab:'inventory', cls:'text-white'},
+              ].map(k=>(
+                <button key={k.label} onClick={()=>setActiveTab(k.tab)} className="rounded-3xl border border-white/10 bg-[#111B2E] p-5 text-left">
+                  <k.icon className="mb-3 h-5 w-5 text-[#C99B3F]" />
+                  <span className={`block text-3xl font-bold ${k.cls}`}>{k.value}</span>
+                  <span className="text-sm text-slate-400">{k.label}</span>
+                </button>))}
+            </div>
+            <div className="rounded-3xl border border-white/10 bg-[#111B2E] p-5">
+              <h3 className="mb-1 text-base font-bold text-white">Quick actions</h3>
+              <p className="mb-4 text-sm text-slate-400">Boost, generate, qualify, auto-reply, submit to developer.</p>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                {NAV.filter(n=>n.tab!=='home').map(({tab,label,icon:Icon})=>(
+                  <button key={tab} onClick={()=>setActiveTab(tab)} className="rounded-2xl border border-white/10 bg-[#0B1220] p-4 text-left hover:border-[#C99B3F]/50">
+                    <Icon className="mb-2 h-5 w-5 text-[#E8C97E]" /><span className="block text-sm font-semibold text-white">{label}</span>
+                  </button>))}
+              </div>
+            </div>
+          </div>
+        )}
+
         {activeTab === 'portfolio' && (
           <BrokerDatabaseSection
             properties={brokerProperties}
@@ -309,13 +246,38 @@ export default function App() {
         {activeTab === 'listingpack' && <ListingPackSection />}
       </main>
 
+
+      {moreOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 md:hidden" onClick={()=>setMoreOpen(false)}>
+          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-[#111B2E] p-5 pb-24" onClick={e=>e.stopPropagation()}>
+            <div className="mb-4 flex items-center justify-between"><h3 className="font-bold text-white">All tools</h3><button onClick={()=>setMoreOpen(false)} aria-label="Close"><X className="h-5 w-5 text-slate-300"/></button></div>
+            <div className="grid grid-cols-3 gap-3">
+              {NAV.map(({tab,label,icon:Icon})=>(
+                <button key={tab} onClick={()=>{setActiveTab(tab);setMoreOpen(false);}} className={`rounded-2xl border p-4 text-left ${activeTab===tab?'border-[#C99B3F] bg-amber-950/50':'border-white/10 bg-[#0B1220]'}`}>
+                  <Icon className="mb-2 h-5 w-5 text-[#E8C97E]"/><span className="block text-[13px] font-semibold text-white">{label}</span>
+                </button>))}
+            </div>
+          </div>
+        </div>
+      )}
+      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-[#0B1220]/95 backdrop-blur-xl md:hidden" style={{paddingBottom:'env(safe-area-inset-bottom)'}}>
+        <div className="grid grid-cols-5">
+          {[{tab:'home',label:'Home',icon:Home},{tab:'pipeline',label:'Pipeline',icon:Users},{tab:'buyer',label:'Qualify',icon:UserCheck},{tab:'portfolio',label:'Listings',icon:Building2}].map(({tab,label,icon:Icon})=>(
+            <button key={tab} onClick={()=>setActiveTab(tab)} className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${activeTab===tab?'text-[#E8C97E]':'text-slate-400'}`}>
+              <Icon className="h-5 w-5"/>{label}
+            </button>))}
+          <button onClick={()=>setMoreOpen(true)} className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${moreOpen?'text-[#E8C97E]':'text-slate-400'}`}>
+            <LayoutGrid className="h-5 w-5"/>More
+          </button>
+        </div>
+      </nav>
       {/* Footer */}
       <footer className="border-t border-slate-900 bg-slate-950 py-6 text-xs text-slate-400 mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <Building2 className="w-4 h-4 text-amber-400" />
             <span className="font-semibold text-slate-300">
-              EstatePulse UAE • Real Estate AI Brokerage Copilot
+              EstatePulse UAE • Mark Stephen, Master Dubai Realtor (broker)
             </span>
           </div>
 

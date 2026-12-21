@@ -2,6 +2,15 @@
 
 @theme {
   --font-sans: ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  /* Premium navy / warm gold / teal system (recolors slate+amber utilities app-wide) */
+  --color-slate-950:#0B1220; --color-slate-900:#111B2E; --color-slate-850:#162238;
+  --color-slate-800:#22304D; --color-slate-700:#33415E; --color-slate-600:#4B5A75;
+  --color-slate-500:#7C8AA5; --color-slate-400:#A8B4C8; --color-slate-300:#CBD5E6;
+  --color-slate-200:#E2E8F5; --color-slate-100:#F1F5FB;
+  --color-amber-200:#F0DCA8; --color-amber-300:#E8C97E; --color-amber-400:#DDB45F;
+  --color-amber-500:#C99B3F; --color-amber-600:#B3862F; --color-amber-800:#5C4718; --color-amber-950:#2A2110;
+  --color-emerald-300:#5EEAD4; --color-emerald-400:#2DD4BF; --color-emerald-500:#14B8A6;
+  --color-emerald-600:#0D9488; --color-emerald-800:#115E59; --color-emerald-950:#0A2E2A;
 }
 
 html {
@@ -9,7 +18,7 @@ html {
 }
 
 body {
-  background-color: #04101f;
+  background-color: #0B1220; color:#F1F5FB;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -28,3 +37,9 @@ body {
 img {
   user-select: none;
 }
+
+/* Softer premium surfaces */
+main section, main .rounded-2xl { box-shadow: 0 10px 30px rgba(0,0,0,.22); }
+button { -webkit-tap-highlight-color: transparent; }
+input, select, textarea { font-size: 16px; } /* prevents iOS zoom on focus */
+@media (min-width:640px){ input,select,textarea{font-size:14px} }

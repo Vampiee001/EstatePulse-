@@ -138,7 +138,7 @@ export const PipelineSection: React.FC = () => {
         </details>
       </div>
 
-      {leads.length === 0 && <p className="text-slate-400 text-sm flex items-center gap-2"><Users className="w-4 h-4" /> No leads here yet. Add one above, or qualify a buyer in Function B and save them.</p>}
+      {leads.length === 0 && <p className="text-slate-400 text-sm flex items-center gap-2"><Users className="w-4 h-4" /> No leads here yet. Add one above, or qualify a buyer in Qualify and save them.</p>}
       <div className="grid md:grid-cols-2 gap-4">
         {leads.map((lead) => (
           <div key={lead.id} className={cardCls}>
