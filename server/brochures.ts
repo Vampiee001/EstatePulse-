@@ -5,6 +5,7 @@ import crypto from 'crypto';
 import { requireAuth, requireSubscription } from './accounts';
 import { GoogleGenAI } from '@google/genai';
 import { loadProjects, type SeoProject } from './seo';
+import { VAMPIEE_KNOWLEDGE } from './vampiee-knowledge';
 
 /**
  * Brochures: Mark uploads developer PDF per project (private manager).
@@ -97,11 +98,19 @@ function matchProjects(projects:SeoProject[],text:string,projectId:string):SeoPr
 const line=(p:SeoProject)=>`• ${p.name} (${p.area}, ${p.emirate}) — from ${p.priceFrom} indicative, plan ${p.planLabel}, handover ${p.handoverLabel}, ${p.inventoryStatus}.`;
 function fallback(projects:SeoProject[],text:string,projectId:string){
   const t=text.toLowerCase(); const found=matchProjects(projects,text,projectId);
+  if(/kerala|wayanad|kallat/.test(t))return{reply:'Kerala/Wayanad property is separate from Mark’s UAE off-plan portal. Share your name + WhatsApp below and Mark Stephen will help you directly. What budget and timeline are you thinking?',projects:[] as SeoProject[]};
+  if(/limestone|mining|tonnes|tons|mou|quarry/.test(t))return{reply:'For limestone/mining, Mark handles it personally — I cannot quote here. Please share: company, specification, volume/tonnes, destination, timeline, and your WhatsApp. Mark will follow up.',projects:[] as SeoProject[]};
+  if(/company|work for|agency|brokerage/.test(t))return{reply:'I assist Mark Stephen, Master Dubai Realtor — a Dubai broker (@masterdubairealtor). Personal branding, direct WhatsApp +971 58 553 8382. How can I help: off-plan, secondary, or booking?',projects:found};
+  if(/guarantee|guaranteed|roi|return|yield|rental income/.test(t))return{reply:'No guaranteed ROI — returns depend on project, price, rent and market. Mark can share indicative numbers and confirm live terms before you decide. What budget and area are you considering?',projects:found};
+  if(/secondary|resale|ready|rent|lease|tenant/.test(t))return{reply:'For resale and rent, see Mark’s Secondary page: /secondary — or tell me area, beds, budget and move-in date, share WhatsApp below, and Mark will shortlist. Off-plan is separate on /offplan.',projects:[] as SeoProject[]};
+  if(/app|website|estatepulse|memory to melody|build|software|ai hub/.test(t))return{reply:'Mark also builds apps/websites with AI — EstatePulse (this site/CRM) is live, Memory to Melody is his music app to publish later. For property help, tell me your budget/area and I will shortlist; or WhatsApp Mark.',projects:found};
+  if(/available|availability|final price|best price|discount|still there/.test(t))return{reply:'Prices shown are indicative and units move fast — Mark confirms live availability and final price before booking. Share your name + WhatsApp below (and budget) and he will confirm for you.',projects:found};
+  if(/who are you|your name|vampiee|mark stephen|about mark/.test(t))return{reply:'I’m Vampiee, Mark Stephen’s AI assistant. Mark is Master Dubai Realtor, a Dubai broker for UAE off-plan + secondary. Ask me projects under your budget, Golden Visa, payment plans, brochure, or book Zoom at /book/mark.',projects:found};
   if(/brochure|pdf|floor ?plan/.test(t)){
     const p=found[0]; return {reply:p?`For ${p.name}, tap Download Brochure on the project page if Mark has uploaded it — or Request Brochure and Mark will send the developer brochure on WhatsApp. Share your name + WhatsApp below and I'll save your request.`:'Tell me the project name and I will point you to its brochure. You can also share name + WhatsApp below and Mark will send it.',projects:found};
   }
   if(/golden visa|visa|residency/.test(t)){
-    const gv=projects.filter(p=>p.goldenVisa&&p.inventoryStatus==='Available').sort((a,b)=>a.priceAED-b.priceAED).slice(0,4);
+    const gv=projects.filter(p=>p.goldenVisa&&p.priceAED>=2000000&&p.inventoryStatus==='Available').sort((a,b)=>a.priceAED-b.priceAED).slice(0,4);
     return {reply:`Golden Visa: property AED 2M+ can qualify for 10-year residency, including approved off-plan (Oqood), subject to DLD/GDRFA approval. Options now:\n${gv.map(line).join('\n')}\nWhat is your budget and WhatsApp? Mark will confirm live units.`,projects:gv};
   }
   if(/mortgage|loan|finance|bank/.test(t))return{reply:'Off-plan mortgage: bank-approved projects only, max 50% LTV during construction (usually after ~50% paid). At handover, ready-property limits may apply. Developer payment plans are separate. Tell me your budget/down payment and Mark will check the right route.',projects:found};
@@ -129,7 +138,7 @@ export function registerVampieeRoutes(app:express.Express,root:string){
         const ai=new GoogleGenAI({apiKey:process.env.GEMINI_API_KEY});
         const ctx=(fb.projects.length?fb.projects:projects.filter(p=>p.inventoryStatus==='Available').slice(0,8)).map(line).join('\n');
         const history=Array.isArray(req.body?.history)?req.body.history.slice(-6).map((m:any)=>`${m.sender==='user'?'Client':'Vampiee'}: ${clean(m.text,300)}`).join('\n'):'';
-        const prompt=`You are Vampiee, friendly AI assistant for Mark Stephen, Master Dubai Realtor (UAE off-plan broker). Answer in under 120 words, helpful, qualify budget/WhatsApp when natural, offer WhatsApp Mark / booking / brochure. Use ONLY these project facts, prices indicative, never invent price/availability/ROI/permit. Golden Visa AED2M+ DLD/GDRFA approval. Off-plan mortgage max 50% LTV during construction bank-approved. No source websites mention.\nProjects:\n${ctx}\n${history}\nClient: ${message}`;
+        const prompt=`${VAMPIEE_KNOWLEDGE}\nAnswer in under 120 words. Use ONLY these project facts for project specifics.\nProjects:\n${ctx}\n${history}\nClient: ${message}`;
         for(const model of [...new Set([process.env.GEMINI_MODEL||'gemini-flash-latest','gemini-flash-latest','gemini-2.5-flash'])]){
           try{ const r=await ai.models.generateContent({model,contents:prompt}); if(r.text?.trim()){reply=r.text.trim().slice(0,1500);usedAi=true;break;} }catch{/* next */}
         }
