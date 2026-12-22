@@ -28,6 +28,8 @@ const AutoRepliesSection = lazySection(() => import('./components/AutoRepliesSec
 const CalendarSection = lazySection(() => import('./components/CalendarSection'), 'CalendarSection');
 const CampaignsSection = lazySection(() => import('./components/CampaignsSection'), 'CampaignsSection');
 const BrochuresSection = lazySection(() => import('./components/BrochuresSection'), 'BrochuresSection');
+const NewsPage = lazySection(() => import('./components/NewsSecondary'), 'NewsPage');
+const SecondaryPage = lazySection(() => import('./components/NewsSecondary'), 'SecondaryPage');
 const VampieeAssistant = lazySection(() => import('./components/VampieeAssistant'), 'VampieeAssistant');
 const PublicBookingPage = lazySection(() => import('./components/CalendarSection'), 'PublicBookingPage');
 const BusinessSection = lazySection(() => import('./components/WorkspaceSections'), 'BusinessSection');
@@ -55,6 +57,8 @@ export default function App() {
   if (typeof window !== 'undefined') {
     const path = window.location.pathname;
     if (/^\/(offplan|off-plan)\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><OffplanPortal /><VampieeAssistant /></></React.Suspense>;
+    if (/^\/news\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><NewsPage /><VampieeAssistant /></></React.Suspense>;
+    if (/^\/secondary\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><SecondaryPage /><VampieeAssistant /></></React.Suspense>;
     if (/^\/book\/mark\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><PublicBookingPage /><VampieeAssistant /></></React.Suspense>;
     if (/^\/agent\/mark\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><AgentBioPage /><VampieeAssistant /></></React.Suspense>;
     const prop = path.match(/^\/property\/([a-z0-9-]+)\/?$/); if (prop) return <React.Suspense fallback={<PageFallback />}><><PropertySharePage id={prop[1]} /><VampieeAssistant projectId={prop[1]} /></></React.Suspense>;
@@ -117,8 +121,10 @@ function BrokerApp() {
     return INITIAL_BROKER_PROPERTIES;
   });
 
+  const syncListings = (props: BrokerProperty[]) => { fetch('/api/my-listings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({listings:props})}).catch(()=>{}); };
+  useEffect(()=>{ if(account) syncListings(brokerProperties); },[account]);
   const saveProperties = (props: BrokerProperty[]) => {
-    setBrokerProperties(props);
+    setBrokerProperties(props); syncListings(props);
     try {
       localStorage.setItem('estatepulse_broker_properties', JSON.stringify(props));
     } catch (e) {
@@ -224,6 +230,8 @@ function BrokerApp() {
                 {activeTab === 'calendar' && 'Calendar & Booking'}
                 {activeTab === 'campaigns' && 'Campaigns'}
                 {activeTab === 'brochures' && 'Brochures'}
+                {activeTab === 'news' && 'Business News'}
+                {activeTab === 'secondary' && 'Secondary Market'}
               </span>
               <span className="hidden text-slate-600 sm:inline">•</span>
               <span className="hidden truncate text-xs text-slate-400 sm:inline">Dubai & Sharjah Freehold Hub</span>
@@ -250,6 +258,8 @@ function BrokerApp() {
               {activeTab === 'calendar' && 'Availability, meeting / site visit / Zoom requests'}
               {activeTab === 'campaigns' && 'Meta campaign plans — project, audience, budget, ad copy, UTM links'}
               {activeTab === 'brochures' && 'Upload developer PDFs — clients download from project pages'}
+              {activeTab === 'news' && 'Positive business headlines + upcoming projects'}
+              {activeTab === 'secondary' && 'Public resale & rent page — synced from your Listings'}
             </h2>
           </div>
 
@@ -345,6 +355,8 @@ function BrokerApp() {
         {activeTab === 'calendar' && <CalendarSection />}
         {activeTab === 'campaigns' && <CampaignsSection />}
         {activeTab === 'brochures' && <BrochuresSection />}
+        {activeTab === 'news' && <div className="-mx-3 sm:-mx-6"><NewsPage /></div>}
+        {activeTab === 'secondary' && <div className="-mx-3 sm:-mx-6"><SecondaryPage /></div>}
         {activeTab === 'reports' && <ReportsSection />}
         {activeTab === 'business' && <BusinessSection />}
         {activeTab === 'support' && <SupportSection />}

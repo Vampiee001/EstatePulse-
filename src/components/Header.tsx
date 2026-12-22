@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Building2, Home, Users, UserCheck, Megaphone, MessageSquare, ShieldCheck, Calculator, Package, FileText, LogOut, Search, Bell, Plus, Moon, Sun, Globe2, BarChart3, LifeBuoy, Settings, Target, X, UserPlus, Send, CalendarDays, MessageSquareReply } from 'lucide-react';
+import { Building2, Home, Users, UserCheck, Megaphone, MessageSquare, ShieldCheck, Calculator, Package, FileText, LogOut, Search, Bell, Plus, Moon, Sun, Globe2, BarChart3, LifeBuoy, Settings, Target, X, UserPlus, Send, CalendarDays, MessageSquareReply, Newspaper } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
@@ -37,6 +37,8 @@ export const NAV = [
   { tab: 'calendar', label: 'Calendar', icon: CalendarDays },
   { tab: 'campaigns', label: 'Campaigns', icon: Megaphone },
   { tab: 'brochures', label: 'Brochures', icon: FileText },
+  { tab: 'news', label: 'News', icon: Newspaper },
+  { tab: 'secondary', label: 'Secondary', icon: Building2 },
   { tab: 'reports', label: 'Reports', icon: BarChart3 },
   { tab: 'business', label: 'Targets & Commission', icon: Target },
   { tab: 'support', label: 'Support', icon: LifeBuoy },

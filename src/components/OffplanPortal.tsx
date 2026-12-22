@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BrochureButton } from './VampieeAssistant';
+import { PublicNav } from './NewsSecondary';
 import {
   Building2, CheckCircle2, ChevronDown, Copy, MapPin, MessageCircle,
   Share2, ShieldCheck, Sparkles, X,
@@ -392,11 +393,13 @@ export function OffplanPortal() {
               <Copy className="h-4 w-4" />{copied ? 'Copied!' : 'Copy link'}
             </button>
             <a href={`https://wa.me/?text=${encodeURIComponent(`${shareText} ${portalUrl}`)}`} target="_blank" rel="noreferrer"
-              className="flex min-h-11 items-center gap-1.5 rounded-full bg-emerald-700 px-3.5 py-2 text-[13px] font-semibold text-white">
+              className="hidden min-h-11 items-center gap-1.5 rounded-full bg-emerald-700 px-3.5 py-2 text-[13px] font-semibold text-white min-[400px]:flex">
               <Share2 className="h-4 w-4" />Share
             </a>
+            <a href="/" className="flex min-h-11 items-center rounded-full bg-[#0F2A44] px-4 py-2 text-[13px] font-black text-white">Broker Login</a>
           </div>
         </div>
+        <PublicNav active="offplan" />
       </header>
 
       {/* Hero */}
