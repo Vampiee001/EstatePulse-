@@ -16,6 +16,7 @@ import { registerWorkspaceRoutes } from './server/workspace';
 import { registerWhatsAppRoutes, initWhatsApp } from './server/whatsapp';
 import { registerAutoReplyRoutes } from './server/autoreplies';
 import { registerCalendarRoutes } from './server/calendar';
+import { registerCampaignRoutes } from './server/campaigns';
 import { registerSeoRoutes, injectSeo, loadProjects } from './server/seo';
 import fs from 'fs';
 
@@ -40,6 +41,7 @@ registerCrmRoutes(app);
 registerWorkspaceRoutes(app);
 registerAutoReplyRoutes(app);
 registerCalendarRoutes(app);
+registerCampaignRoutes(app);
 registerSeoRoutes(app, __dirname);
 // WhatsApp QR linked-device connect (/api/whatsapp/*, lazy Baileys sessions)
 registerWhatsAppRoutes(app);

@@ -35,6 +35,7 @@ export const NAV = [
   { tab: 'connect', label: 'WhatsApp Connect', icon: MessageSquare },
   { tab: 'autoreplies', label: 'Auto-Replies', icon: MessageSquareReply },
   { tab: 'calendar', label: 'Calendar', icon: CalendarDays },
+  { tab: 'campaigns', label: 'Campaigns', icon: Megaphone },
   { tab: 'reports', label: 'Reports', icon: BarChart3 },
   { tab: 'business', label: 'Targets & Commission', icon: Target },
   { tab: 'support', label: 'Support', icon: LifeBuoy },

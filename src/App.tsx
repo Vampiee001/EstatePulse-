@@ -26,6 +26,7 @@ const SupportSection = lazySection(() => import('./components/WorkspaceSections'
 const SettingsSection = lazySection(() => import('./components/WorkspaceSections'), 'SettingsSection');
 const AutoRepliesSection = lazySection(() => import('./components/AutoRepliesSection'), 'AutoRepliesSection');
 const CalendarSection = lazySection(() => import('./components/CalendarSection'), 'CalendarSection');
+const CampaignsSection = lazySection(() => import('./components/CampaignsSection'), 'CampaignsSection');
 const PublicBookingPage = lazySection(() => import('./components/CalendarSection'), 'PublicBookingPage');
 const BusinessSection = lazySection(() => import('./components/WorkspaceSections'), 'BusinessSection');
 const CopilotAssistantDrawer = lazySection(() => import('./components/CopilotAssistantDrawer'), 'CopilotAssistantDrawer');
@@ -219,6 +220,7 @@ function BrokerApp() {
                 {activeTab === 'offer' && 'Sales Offer'}
                 {activeTab === 'autoreplies' && 'Auto-Replies'}
                 {activeTab === 'calendar' && 'Calendar & Booking'}
+                {activeTab === 'campaigns' && 'Campaigns'}
               </span>
               <span className="hidden text-slate-600 sm:inline">•</span>
               <span className="hidden truncate text-xs text-slate-400 sm:inline">Dubai & Sharjah Freehold Hub</span>
@@ -243,6 +245,7 @@ function BrokerApp() {
               {activeTab === 'offer' && 'Bio page, property share & PDF sales offers'}
               {activeTab === 'autoreplies' && 'Ready client scripts for WhatsApp, Messenger & Instagram'}
               {activeTab === 'calendar' && 'Availability, meeting / site visit / Zoom requests'}
+              {activeTab === 'campaigns' && 'Meta campaign plans — project, audience, budget, ad copy, UTM links'}
             </h2>
           </div>
 
@@ -336,6 +339,7 @@ function BrokerApp() {
         {activeTab === 'connect' && <WhatsAppConnectSection />}
         {activeTab === 'autoreplies' && <AutoRepliesSection />}
         {activeTab === 'calendar' && <CalendarSection />}
+        {activeTab === 'campaigns' && <CampaignsSection />}
         {activeTab === 'reports' && <ReportsSection />}
         {activeTab === 'business' && <BusinessSection />}
         {activeTab === 'support' && <SupportSection />}
