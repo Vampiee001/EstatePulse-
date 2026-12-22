@@ -38,7 +38,7 @@ export const CopilotAssistantDrawer: React.FC = () => {
     {
       id: 'welcome-1',
       sender: 'assistant',
-      text: `Marhaba Mark 👋 Ask me anything — DLD, RERA, Golden Visa, off-plan or closing tips.\nShort answers, broker-ready. Tap a topic or type below.`,
+      text: `Marhaba Mark 👋 I am Vampiee. Ask me anything — DLD, RERA, Golden Visa, off-plan or closing tips.\nShort answers, broker-ready. Tap a topic or type below.`,
       timestamp: 'Just now',
     },
   ]);
@@ -116,14 +116,14 @@ export const CopilotAssistantDrawer: React.FC = () => {
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          aria-label="Open AI Broker Copilot"
+          aria-label="Open Vampiee AI assistant"
           className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 flex h-14 w-14 items-center justify-center gap-2 rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 font-bold text-slate-950 shadow-2xl shadow-amber-500/40 transition-transform hover:scale-105 hover:from-amber-400 cursor-pointer md:bottom-6 md:right-6 md:z-50 md:h-auto md:w-auto md:justify-start md:p-3.5"
         >
           <div className="w-8 h-8 rounded-xl bg-slate-950 flex items-center justify-center text-amber-400">
             <Bot className="w-5 h-5" />
           </div>
           <div className="text-left hidden sm:block">
-            <span className="block text-xs font-black uppercase tracking-wider text-slate-950">AI Broker Copilot</span>
+            <span className="block text-xs font-black uppercase tracking-wider text-slate-950">Vampiee AI</span>
             <span className="block text-[10px] text-slate-900 font-medium">Ask DLD · Golden Visa · off-plan</span>
           </div>
         </button>
@@ -146,7 +146,7 @@ export const CopilotAssistantDrawer: React.FC = () => {
               </div>
               <div>
                 <h4 className="text-sm font-bold flex items-center gap-1.5">
-                  EstatePulse AI Copilot
+                  Vampiee — EstatePulse AI assistant
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                 </h4>
                 <p className="text-[11px] text-slate-400">Gemini AI · short broker answers</p>

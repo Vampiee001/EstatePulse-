@@ -27,6 +27,8 @@ const SettingsSection = lazySection(() => import('./components/WorkspaceSections
 const AutoRepliesSection = lazySection(() => import('./components/AutoRepliesSection'), 'AutoRepliesSection');
 const CalendarSection = lazySection(() => import('./components/CalendarSection'), 'CalendarSection');
 const CampaignsSection = lazySection(() => import('./components/CampaignsSection'), 'CampaignsSection');
+const BrochuresSection = lazySection(() => import('./components/BrochuresSection'), 'BrochuresSection');
+const VampieeAssistant = lazySection(() => import('./components/VampieeAssistant'), 'VampieeAssistant');
 const PublicBookingPage = lazySection(() => import('./components/CalendarSection'), 'PublicBookingPage');
 const BusinessSection = lazySection(() => import('./components/WorkspaceSections'), 'BusinessSection');
 const CopilotAssistantDrawer = lazySection(() => import('./components/CopilotAssistantDrawer'), 'CopilotAssistantDrawer');
@@ -52,11 +54,11 @@ export default function App() {
   // Public UAE off-plan portal — same service, no login (/offplan).
   if (typeof window !== 'undefined') {
     const path = window.location.pathname;
-    if (/^\/(offplan|off-plan)\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><OffplanPortal /></React.Suspense>;
-    if (/^\/book\/mark\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><PublicBookingPage /></React.Suspense>;
-    if (/^\/agent\/mark\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><AgentBioPage /></React.Suspense>;
-    const prop = path.match(/^\/property\/([a-z0-9-]+)\/?$/); if (prop) return <React.Suspense fallback={<PageFallback />}><PropertySharePage id={prop[1]} /></React.Suspense>;
-    const offer = path.match(/^\/offer\/([a-z0-9-]+)\/?$/i); if (offer) return <React.Suspense fallback={<PageFallback />}><OfferPage id={offer[1]} /></React.Suspense>;
+    if (/^\/(offplan|off-plan)\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><OffplanPortal /><VampieeAssistant /></></React.Suspense>;
+    if (/^\/book\/mark\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><PublicBookingPage /><VampieeAssistant /></></React.Suspense>;
+    if (/^\/agent\/mark\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><AgentBioPage /><VampieeAssistant /></></React.Suspense>;
+    const prop = path.match(/^\/property\/([a-z0-9-]+)\/?$/); if (prop) return <React.Suspense fallback={<PageFallback />}><><PropertySharePage id={prop[1]} /><VampieeAssistant projectId={prop[1]} /></></React.Suspense>;
+    const offer = path.match(/^\/offer\/([a-z0-9-]+)\/?$/i); if (offer) return <React.Suspense fallback={<PageFallback />}><><OfferPage id={offer[1]} /><VampieeAssistant /></></React.Suspense>;
   }
   return <BrokerApp />;
 }
@@ -166,7 +168,7 @@ function BrokerApp() {
   }
 
   if (!account) {
-    return <React.Suspense fallback={<PageFallback />}><LandingPage onAuthenticated={setAccount} billingNotice={billingNotice} /></React.Suspense>;
+    return <React.Suspense fallback={<PageFallback />}><><LandingPage onAuthenticated={setAccount} billingNotice={billingNotice} /><VampieeAssistant /></></React.Suspense>;
   }
 
   return (
@@ -221,6 +223,7 @@ function BrokerApp() {
                 {activeTab === 'autoreplies' && 'Auto-Replies'}
                 {activeTab === 'calendar' && 'Calendar & Booking'}
                 {activeTab === 'campaigns' && 'Campaigns'}
+                {activeTab === 'brochures' && 'Brochures'}
               </span>
               <span className="hidden text-slate-600 sm:inline">•</span>
               <span className="hidden truncate text-xs text-slate-400 sm:inline">Dubai & Sharjah Freehold Hub</span>
@@ -246,6 +249,7 @@ function BrokerApp() {
               {activeTab === 'autoreplies' && 'Ready client scripts for WhatsApp, Messenger & Instagram'}
               {activeTab === 'calendar' && 'Availability, meeting / site visit / Zoom requests'}
               {activeTab === 'campaigns' && 'Meta campaign plans — project, audience, budget, ad copy, UTM links'}
+              {activeTab === 'brochures' && 'Upload developer PDFs — clients download from project pages'}
             </h2>
           </div>
 
@@ -340,6 +344,7 @@ function BrokerApp() {
         {activeTab === 'autoreplies' && <AutoRepliesSection />}
         {activeTab === 'calendar' && <CalendarSection />}
         {activeTab === 'campaigns' && <CampaignsSection />}
+        {activeTab === 'brochures' && <BrochuresSection />}
         {activeTab === 'reports' && <ReportsSection />}
         {activeTab === 'business' && <BusinessSection />}
         {activeTab === 'support' && <SupportSection />}

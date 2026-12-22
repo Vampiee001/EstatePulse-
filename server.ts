@@ -17,6 +17,7 @@ import { registerWhatsAppRoutes, initWhatsApp } from './server/whatsapp';
 import { registerAutoReplyRoutes } from './server/autoreplies';
 import { registerCalendarRoutes } from './server/calendar';
 import { registerCampaignRoutes } from './server/campaigns';
+import { registerBrochureRoutes, registerVampieeRoutes } from './server/brochures';
 import { registerSeoRoutes, injectSeo, loadProjects } from './server/seo';
 import fs from 'fs';
 
@@ -30,6 +31,8 @@ const PORT = Number(process.env.PORT) || 3000;
 
 // Stripe webhook first: it needs the raw body for signature verification.
 registerAccountRoutes(app);
+// Brochure upload needs a larger JSON limit than the global parser.
+registerBrochureRoutes(app);
 
 app.use(express.json({ limit: '10mb' }));
 
@@ -42,6 +45,7 @@ registerWorkspaceRoutes(app);
 registerAutoReplyRoutes(app);
 registerCalendarRoutes(app);
 registerCampaignRoutes(app);
+registerVampieeRoutes(app, __dirname);
 registerSeoRoutes(app, __dirname);
 // WhatsApp QR linked-device connect (/api/whatsapp/*, lazy Baileys sessions)
 registerWhatsAppRoutes(app);

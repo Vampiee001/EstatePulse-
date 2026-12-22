@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { BrochureButton } from './VampieeAssistant';
 import {
   Building2, CheckCircle2, ChevronDown, Copy, MapPin, MessageCircle,
   Share2, ShieldCheck, Sparkles, X,
@@ -732,6 +733,7 @@ export function OffplanPortal() {
                 Photo credit is shown on the card; renders are illustrative and final finishes may vary.
               </p>
               <button onClick={() => enquire(detail)} className="ep-cta-navy mt-5 w-full rounded-full py-3.5 font-black">Check availability with Mark</button>
+              <BrochureButton projectId={detail.id} projectName={detail.name} className="mt-2 w-full" />
               <a href={`/property/${detail.id}`} className="mt-2 block w-full rounded-full border border-emerald-700 py-3 text-center text-sm font-bold text-emerald-800">Share this property page</a>
               <a href="/agent/mark" className="mt-2 block text-center text-sm font-semibold text-slate-600 underline">About Mark Stephen, Master Dubai Realtor</a>
               <button onClick={() => setDetail(null)} className="mt-2 flex w-full items-center justify-center gap-1 py-2 text-sm font-semibold text-slate-500">

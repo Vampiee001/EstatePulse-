@@ -36,6 +36,7 @@ export const NAV = [
   { tab: 'autoreplies', label: 'Auto-Replies', icon: MessageSquareReply },
   { tab: 'calendar', label: 'Calendar', icon: CalendarDays },
   { tab: 'campaigns', label: 'Campaigns', icon: Megaphone },
+  { tab: 'brochures', label: 'Brochures', icon: FileText },
   { tab: 'reports', label: 'Reports', icon: BarChart3 },
   { tab: 'business', label: 'Targets & Commission', icon: Target },
   { tab: 'support', label: 'Support', icon: LifeBuoy },

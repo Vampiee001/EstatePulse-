@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Building2, Copy, Download, MessageCircle, Share2 } from 'lucide-react';
 import { PROJECTS, cleanCredit } from './OffplanPortal';
+import { BrochureButton } from './VampieeAssistant';
 
 const aed = (n?: number) => n ? `AED ${Math.round(n).toLocaleString()}` : 'Price on enquiry';
 const wa = (num: string, text: string) => { const d = (num || '').replace(/[^0-9]/g, ''); return d ? `https://wa.me/${d}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`; };
@@ -110,6 +111,7 @@ export const PropertySharePage: React.FC<{ id: string }> = ({ id }) => {
         {p.goldenVisa && <p className="mt-4 rounded-2xl bg-amber-50 p-4 text-sm font-semibold text-amber-900">🏅 {p.gvLabel || 'Golden Visa AED 2M+'} — 10-year residency route, subject to DLD/GDRFA approval.</p>}
         <div className="mt-6 grid gap-2 print:hidden min-[430px]:flex min-[430px]:flex-wrap sm:gap-3">
           <a href={`/offplan?project=${p.id}`} className="rounded-full bg-emerald-700 px-5 py-3 font-bold text-white">Book / Enquire</a>
+          <BrochureButton projectId={p.id} projectName={p.name} />
           <a href={wa('', share)} target="_blank" rel="noreferrer" className="rounded-full bg-[#25D366] px-5 py-3 font-bold text-white">Share on WhatsApp</a>
           <button onClick={() => window.print()} className="rounded-full border px-5 py-3 font-bold">Download PDF</button>
           <button onClick={() => navigator.clipboard?.writeText(window.location.href)} className="rounded-full border px-5 py-3 font-bold">Copy link</button>
@@ -155,6 +157,7 @@ export const OfferPage: React.FC<{ id: string }> = ({ id }) => {
         {o.notes && <p className="mt-4 whitespace-pre-wrap text-slate-700">{o.notes}</p>}
         <div className="mt-6 grid gap-2 print:hidden min-[430px]:flex min-[430px]:flex-wrap sm:gap-3">
           <button onClick={() => window.print()} className="flex items-center gap-2 rounded-full bg-emerald-700 px-5 py-3 font-bold text-white"><Download className="h-4 w-4" /> Download PDF</button>
+          <BrochureButton projectId={o.projectId} projectName={o.projectName} />
           <a href={wa('', share)} target="_blank" rel="noreferrer" className="rounded-full bg-[#25D366] px-5 py-3 font-bold text-white">Share on WhatsApp</a>
           <button onClick={() => navigator.clipboard?.writeText(window.location.href)} className="rounded-full border px-5 py-3 font-bold">Copy offer link</button>
         </div>
