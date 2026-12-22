@@ -541,10 +541,19 @@ export function registerCrmRoutes(app: express.Express) {
     if (str(b.website, 200)) return res.json({ ok: true }); // honeypot
     const name = str(b.name, 120);
     const whatsapp = str(b.whatsapp, 40);
+    // Social/inbox leads (Instagram DM/comment, Messenger, Marketplace,
+    // WhatsApp, Gmail, Outlook) pushed by Mark's hourly lead check may only
+    // have a handle/email, not a WhatsApp number yet. Whitelisted sources
+    // may pass `contact` instead; portal/Vampiee enquiries still need a
+    // real WhatsApp number.
+    const SOCIAL_SOURCES = ['instagram', 'messenger', 'marketplace', 'whatsapp', 'gmail', 'outlook'];
+    const source = SOCIAL_SOURCES.includes(str(b.source, 40) || '') ? str(b.source, 40)! : 'offplan-portal';
+    const contact = whatsapp || str(b.contact, 200);
     if (!name) return res.status(400).json({ error: 'Please enter your name.' });
-    if (!whatsapp || whatsapp.replace(/\D/g, '').length < 7) {
+    if (source === 'offplan-portal' && (!whatsapp || whatsapp.replace(/\D/g, '').length < 7)) {
       return res.status(400).json({ error: 'Please enter a valid WhatsApp number with country code.' });
     }
+    if (!contact) return res.status(400).json({ error: 'A contact handle, phone or email is required.' });
     const ownerEmail = (process.env.LEAD_INTAKE_OWNER_EMAIL || '').toLowerCase();
     if (!ownerEmail) return res.status(503).json({ error: 'Enquiries are not configured yet. Please contact Mark directly.' });
     let ownerId: string | undefined;
@@ -555,8 +564,9 @@ export function registerCrmRoutes(app: express.Express) {
     if (!ownerId) return res.status(503).json({ error: 'Enquiries are not configured yet. Please contact Mark directly.' });
 
     const interest = str(b.project, 200) || str(b.interest, 200) || 'UAE off-plan (general)';
-    const sourceKey = 'offplan-portal:' + crypto.createHash('sha256')
-      .update(whatsapp.replace(/\D/g, '') + '|' + interest.toLowerCase()).digest('hex').slice(0, 32);
+    const contactKey = whatsapp ? whatsapp.replace(/\D/g, '') : contact.toLowerCase().replace(/[^a-z0-9@.]/g, '');
+    const sourceKey = source + ':' + crypto.createHash('sha256')
+      .update(contactKey + '|' + interest.toLowerCase()).digest('hex').slice(0, 32);
     const store = load();
     const existing = store.leads.find((l) => l.userId === ownerId && l.sourceKey === sourceKey);
     const now = new Date().toISOString();
@@ -569,16 +579,18 @@ export function registerCrmRoutes(app: express.Express) {
     };
     const draft: Lead = {
       id: existing?.id || crypto.randomUUID(), userId: ownerId, name,
-      contact: whatsapp, whatsapp, interest, source: 'offplan-portal',
-      timeline: fields.bookingTimeline, ...fields,
+      contact, whatsapp, interest, source,
+      timeline: fields.bookingTimeline || str(b.timeline, 120), ...fields,
+      viewingIntent: str(b.viewingIntent, 120),
       status: 'new', sourceKey, createdAt: existing?.createdAt || now, updatedAt: now,
     };
-    const q = qualifyOffplanLead(draft);
+    const q = source === 'offplan-portal' ? qualifyOffplanLead(draft) : qualifyLead(draft);
     draft.priority = q.priority;
     const followUp = new Date(Date.now() + (q.priority === 'hot' ? 0 : 86400000)).toISOString().slice(0, 10);
     draft.nextFollowUp = followUp;
     draft.notes = [
-      `Off-plan portal enquiry — ${interest}${fields.emirate ? ` (${fields.emirate})` : ''}`,
+      `${source === 'offplan-portal' ? 'Off-plan portal enquiry' : `${source} lead (hourly inbox check)`} — ${interest}${fields.emirate ? ` (${fields.emirate})` : ''}`,
+      `Contact: ${contact}`,
       `Qualification: ${q.priority.toUpperCase()} (${q.score}/100)`,
       `Known: ${q.known.join('; ') || '—'}`,
       `Missing: ${q.missing.join('; ') || '—'}`,

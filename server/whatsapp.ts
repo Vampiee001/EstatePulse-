@@ -14,10 +14,12 @@
  * or on restart for users who already linked (capped, for 512MB instances).
  */
 import express from 'express';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import QRCode from 'qrcode';
 import { requireAuth } from './accounts';
+import { qualifyLead } from './leadflow';
 
 const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
 const WA_ROOT = path.join(DATA_DIR, 'whatsapp');
@@ -75,9 +77,70 @@ const loadMessages = (userId: string): WaMessage[] => {
 };
 function appendMessage(userId: string, msg: WaMessage) {
   const all = loadMessages(userId);
-  if (all.some((m) => m.id === msg.id)) return;
+  if (all.some((m) => m.id === msg.id)) return false;
   all.push(msg);
   writeJson(path.join(userDir(userId), 'conversations.json'), all.slice(-MAX_MESSAGES_PER_USER));
+  return true;
+}
+
+const PROPERTY_HINT = /price|budget|buy|sell|rent|lease|viewing|visit|apartment|villa|studio|bedroom|\bbhk\b|off.?plan|project|brochure|payment plan|handover|golden visa|mortgage|invest|property|listing|available|interested|enquir|inquir|arts district|globna|vincitore|derby heights|yas park|shahrukhz|missoni|maserati|meydan|arjan|\bjvc\b|marina|downtown|business bay|yas island|saadiyat|al reem|world islands|dubai|abu dhabi|sharjah|ras al khaimah/i;
+
+function budgetFromText(text: string): number | undefined {
+  const m = text.match(/(?:aed|budget[^\d]{0,12})\s*([\d][\d,]*\.?\d*)\s*(m|million|k)?/i)
+    || text.match(/([\d][\d,]*\.?\d*)\s*(m|million|k)\b/i);
+  if (!m) return undefined;
+  let n = parseFloat(m[1].replace(/,/g, ''));
+  if (!Number.isFinite(n)) return undefined;
+  if (/m|million/i.test(m[2] || '')) n *= 1_000_000;
+  else if (/k/i.test(m[2] || '')) n *= 1_000;
+  return n >= 10_000 ? n : undefined;
+}
+
+/**
+ * Push an incoming WhatsApp enquiry into the owner's CRM Pipeline.
+ * Existing lead (phone match) is always updated; a brand-new contact only
+ * becomes a lead when the message looks property-related, so personal
+ * chats do not pollute the Pipeline. Returns true if a lead was touched.
+ */
+export function upsertWhatsAppLead(userId: string, msg: WaMessage): boolean {
+  if (msg.fromMe || !msg.phone || !msg.text) return false;
+  const crmFile = path.join(DATA_DIR, 'crm.json');
+  const crm = readJson<any>(crmFile, { leads: [], units: [] });
+  if (!Array.isArray(crm.leads)) crm.leads = [];
+  const tail = msg.phone.slice(-9);
+  const existing = crm.leads.find((l: any) => l.userId === userId
+    && (l.sourceKey === `whatsapp:${msg.phone}`
+      || (tail.length === 9 && digits(l.whatsapp || l.contact).slice(-9) === tail)));
+  if (!existing && !PROPERTY_HINT.test(msg.text)) return false;
+  const now = new Date().toISOString();
+  const budgetAED = budgetFromText(msg.text) || existing?.budgetAED;
+  const name = existing?.name || msg.name || `WhatsApp …${msg.phone.slice(-4)}`;
+  const interest = existing?.interest || msg.text.slice(0, 120);
+  const q = qualifyLead({ name, whatsapp: msg.phone, budgetAED, interest });
+  const rank = { cold: 0, warm: 1, hot: 2 } as const;
+  const priority = existing?.priority && rank[existing.priority as keyof typeof rank] > rank[q.priority]
+    ? existing.priority : q.priority;
+  const note = `[WhatsApp ${msg.at.slice(0, 16).replace('T', ' ')}] ${msg.text.slice(0, 500)}`;
+  const notes = [existing?.notes, note].filter(Boolean).join('\n').slice(-4000);
+  const followUp = new Date(Date.now() + (priority === 'hot' ? 0 : 86400000)).toISOString().slice(0, 10);
+  if (existing) {
+    Object.assign(existing, {
+      name, contact: existing.contact || msg.phone, whatsapp: msg.phone,
+      budgetAED, interest, notes, priority, updatedAt: now,
+      nextFollowUp: existing.nextFollowUp && existing.nextFollowUp > followUp ? existing.nextFollowUp : followUp,
+    });
+    delete existing.readAt; // surface as unread/new activity in Pipeline
+  } else {
+    crm.leads.push({
+      id: crypto.randomUUID(), userId, name, contact: msg.phone, whatsapp: msg.phone,
+      budgetAED, interest, source: 'whatsapp', sourceKey: `whatsapp:${msg.phone}`,
+      status: 'new', priority, nextFollowUp: followUp,
+      notes: `${note}\nQualification: ${q.priority.toUpperCase()} (${q.score}/100)\nKnown: ${q.known.join('; ') || '—'}\nMissing: ${q.missing.join('; ') || '—'}`,
+      createdAt: now, updatedAt: now,
+    });
+  }
+  writeJson(crmFile, crm);
+  return true;
 }
 function hasLinkedSession(userId: string): boolean {
   try {
@@ -184,12 +247,18 @@ async function startSocket(userId: string): Promise<Session> {
             m?.message?.videoMessage?.caption || '';
           if (!phone || !text) continue;
           const fromMe = Boolean(m?.key?.fromMe);
-          appendMessage(userId, {
+          const waMsg: WaMessage = {
             id: String(m?.key?.id || `${phone}-${m?.messageTimestamp || Date.now()}`),
             phone, name: m?.pushName || undefined, fromMe,
             text: String(text).slice(0, 4000),
             at: new Date(Number(m?.messageTimestamp || Date.now() / 1000) * 1000).toISOString(),
-          });
+          };
+          const isNewMessage = appendMessage(userId, waMsg);
+          // Lead flow: incoming property enquiry -> CRM Pipeline (deduped
+          // by phone). Only once per message id, never for Mark's own sends.
+          if (isNewMessage && !fromMe) {
+            try { upsertWhatsAppLead(userId, waMsg); } catch { /* never crash socket */ }
+          }
           // Optional welcome acknowledgement: OFF by default, once/24h/contact.
           const settings = loadSettings(userId);
           if (!fromMe && settings.autoReplyEnabled && s.status === 'connected') {
