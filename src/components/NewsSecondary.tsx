@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, ExternalLink, Newspaper, Sparkles } from 'lucide-react';
+import { Building2, ExternalLink, Newspaper, RefreshCw, Sparkles } from 'lucide-react';
 import { PROJECTS } from './OffplanPortal';
 
 export const PublicNav:React.FC<{active:string}>=({active})=>{
@@ -22,17 +22,45 @@ const Shell=({active,children}:any)=><div className="min-h-screen bg-[#FAF8F3] f
   </header>
   <main className="mx-auto max-w-6xl px-3 pb-28 pt-6 sm:px-4 sm:pb-14">{children}</main>
 </div>;
-const fmtDate=(d:string)=>{const t=Date.parse(d);return Number.isFinite(t)?new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';};
+const fmtDate=(d:string)=>{const t=Date.parse(d);return Number.isFinite(t)?new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Dubai'}):'';};
+const aedShort=(n:number)=>n>=1e9?`AED ${(n/1e9).toFixed(2)}B`:n>=1e6?`AED ${(n/1e6).toFixed(1)}M`:`AED ${Math.round(n).toLocaleString()}`;
+const titleCase=(s:string)=>s.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
 
 export const NewsPage:React.FC=()=>{
   const [items,setItems]=useState<any[]>([]); const [topic,setTopic]=useState('All'); const [err,setErr]=useState('');
-  useEffect(()=>{document.title='UAE Business & Real Estate News | Master Dubai Realtor';fetch('/api/public/news').then(r=>r.json()).then(d=>setItems(d.items||[])).catch(()=>setErr('News is updating — please check back shortly.'));},[]);
+  const [updatedAt,setUpdatedAt]=useState(''); const [isToday,setIsToday]=useState(false); const [refreshing,setRefreshing]=useState(false);
+  const [dld,setDld]=useState<any>(null); const [dldErr,setDldErr]=useState(false);
+  const load=(force=false)=>{setRefreshing(true);
+    fetch(`/api/public/dld-transactions${force?'?refresh=1':''}`).then(r=>r.json()).then(d=>{if(d.totalCount){setDld(d);setDldErr(false);}else setDldErr(true);}).catch(()=>setDldErr(true));
+    fetch(`/api/public/news${force?'?refresh=1':''}`).then(r=>r.json()).then(d=>{setItems(d.items||[]);setUpdatedAt(d.updatedAt||'');setIsToday(Boolean(d.isToday));setErr('');}).catch(()=>setErr('News is updating — please check back shortly.')).finally(()=>setRefreshing(false));};
+  useEffect(()=>{document.title='UAE Business & Real Estate News | Master Dubai Realtor';load();},[]);
   const topics=['All','Real Estate','Upcoming Projects','Golden Visa','Business'];
   const shown=items.filter(i=>topic==='All'||i.topic===topic);
   const upcoming=[...PROJECTS].filter(p=>p.inventoryStatus==='Available').sort((a,b)=>Number(a.priceFrom.replace(/[^0-9]/g,''))-Number(b.priceFrom.replace(/[^0-9]/g,''))).slice(0,6);
   return <Shell active="news">
     <h1 className="flex items-center gap-2 text-[28px] font-black text-[#0F2A44]"><Newspaper className="h-7 w-7 text-[#087A52]"/> Business News</h1>
     <p className="mt-1 max-w-2xl text-sm text-[#52606D]">UAE business & real-estate headlines only — positive and neutral updates, upcoming projects and market opportunities. No bad-news topics.</p>
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-black text-[#087A52]">{updatedAt?(isToday?`Updated today · ${fmtDate(updatedAt)}`:`Updated ${fmtDate(updatedAt)}`):'Updating daily…'}</span>
+      <button onClick={()=>load(true)} disabled={refreshing} className="flex min-h-11 items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0F2A44] ring-1 ring-emerald-900/15 disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${refreshing?'animate-spin':''}`}/>{refreshing?'Refreshing…':'Refresh'}</button>
+      <span className="text-xs font-semibold text-slate-500">Fresh headlines every day (Dubai time)</span>
+    </div>
+    <section aria-label="DLD transactions" className="mt-6 rounded-3xl bg-[#0F2A44] p-4 text-white shadow-sm sm:p-5">
+      <h2 className="text-xl font-black">DLD Transactions</h2>
+      {dld?<>
+        <p className="mt-1 text-xs font-semibold text-white/70">Registered sales · {fmtDate(dld.windowFrom)} – {fmtDate(dld.windowTo)} · {dld.isToday?'Updated today':`Updated ${fmtDate(dld.updatedAt)}`}</p>
+        <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[['Latest day',fmtDate(dld.latestDay),`${dld.latestCount.toLocaleString()} sales`],['Latest day value',aedShort(dld.latestValue),'registered value'],['Last 7 days',`${dld.totalCount.toLocaleString()} sales`,aedShort(dld.totalValue)],['Off-plan share',`${Math.round(dld.offplan.count/dld.totalCount*100)}%`,`${dld.offplan.count.toLocaleString()} off-plan · ${dld.ready.count.toLocaleString()} ready`]].map(([l,v,s])=><div key={l} className="rounded-2xl bg-white/10 p-3"><p className="text-[11px] font-black uppercase text-emerald-200">{l}</p><p className="mt-1 text-lg font-black leading-tight">{v}</p><p className="text-xs font-semibold text-white/70">{s}</p></div>)}
+        </div>
+        <div className="mt-4">
+          <div className="flex justify-between text-xs font-black"><span>Off-plan {aedShort(dld.offplan.value)}</span><span>Ready / secondary {aedShort(dld.ready.value)}</span></div>
+          <div className="mt-1.5 flex h-3 overflow-hidden rounded-full bg-white/20"><div className="bg-emerald-400" style={{width:`${dld.offplan.value/(dld.offplan.value+dld.ready.value)*100}%`}}/><div className="bg-amber-300" style={{width:`${dld.ready.value/(dld.offplan.value+dld.ready.value)*100}%`}}/></div>
+        </div>
+        <p className="mt-4 text-xs font-black uppercase text-emerald-200">Top areas by sales (7 days)</p>
+        <div className="mt-2 flex flex-wrap gap-2">{dld.topAreas.map((a:any)=><span key={a.area} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold">{titleCase(a.area)} · {a.count.toLocaleString()} · {aedShort(a.value)}</span>)}</div>
+      </>:<p className="mt-2 text-sm font-semibold text-white/80">{dldErr?'DLD figures are updating — check the official source below.':'Loading DLD transactions…'}</p>}
+      <p className="mt-4 text-xs leading-relaxed text-white/60">Source: Dubai Land Department open data, registered sales only (mortgages/gifts excluded); recent days can revise with late registrations. <a className="font-bold text-emerald-200 underline" href="https://dubailand.gov.ae/en/open-data/real-estate-data/" target="_blank" rel="noreferrer">DLD Real Estate Data</a> · <a className="font-bold text-emerald-200 underline" href="https://dubailand.gov.ae/en/eservices/dubai-rest" target="_blank" rel="noreferrer">Dubai REST</a></p>
+    </section>
     <div className="ep-scroll -mx-3 mt-4 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">{topics.map(t=><button key={t} onClick={()=>setTopic(t)} className={`min-h-11 shrink-0 rounded-full px-4 py-2 text-sm font-bold ${topic===t?'bg-[#0F2A44] text-white':'bg-white text-slate-700 ring-1 ring-emerald-900/15'}`}>{t}</button>)}</div>
     {err&&<p className="mt-4 rounded-2xl bg-white p-4 font-semibold">{err}</p>}
     {!items.length&&!err&&<p className="mt-4 text-sm font-semibold text-slate-500">Loading latest headlines…</p>}
