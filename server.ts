@@ -824,11 +824,15 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(path.resolve(__dirname, 'dist'), { index: false }));
+    app.use(express.static(path.resolve(__dirname, 'dist'), { index: false, setHeaders: (res, filePath) => {
+      // Hashed Vite assets are immutable; everything else revalidates.
+      if (/\/assets\//.test(filePath)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      else res.setHeader('Cache-Control', 'public, max-age=3600');
+    } }));
     const indexHtml = fs.readFileSync(path.resolve(__dirname, 'dist', 'index.html'), 'utf8');
     app.get('*', (req, res) => {
       // Per-route SEO/AI meta + JSON-LD injected server-side for crawlers.
-      res.type('html').send(injectSeo(indexHtml, req.path, loadProjects(__dirname)));
+      res.set('Cache-Control', 'no-cache'); res.type('html').send(injectSeo(indexHtml, req.path, loadProjects(__dirname)));
     });
   }
 

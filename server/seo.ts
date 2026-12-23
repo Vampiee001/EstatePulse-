@@ -12,7 +12,8 @@ import type { Express, Request, Response } from 'express';
 export const BASE = (process.env.PUBLIC_URL || process.env.APP_URL || 'https://estatepulse-uh8m.onrender.com').replace(/\/$/, '');
 const HERO = 'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=1200&q=80';
 const PHONE = '+971585538382';
-const LASTMOD = '2026-12-21';
+const todayDubai = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
+const clip = (t: string, n: number) => t.length <= n ? t : t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…';
 
 export interface SeoProject { id: string; name: string; developer: string; emirate: string; area: string; photo: string; priceFrom: string; priceAED: number; planLabel: string; handoverLabel: string; bedsLabel: string; goldenVisa: boolean; inventoryStatus: string; usp: string; }
 
@@ -55,39 +56,52 @@ function metaFor(pathname: string, projects: SeoProject[]): Meta {
   const faqLd = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQS.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) };
   if (/^\/(offplan|off-plan)\/?$/.test(pathname)) return {
     title: 'UAE Off-Plan Properties from AED 510K | Master Dubai Realtor',
-    description: `${projects.length} off-plan projects still selling in Dubai, Abu Dhabi, Sharjah and Ras Al Khaimah — from AED 510,000, payment plans, Golden Visa AED 2M+ options. Mark Stephen confirms live price and availability personally.`,
+    description: `${projects.length} UAE off-plan projects still selling — Dubai, Abu Dhabi, Sharjah, RAK. From AED 510,000, payment plans, Golden Visa AED 2M+. Confirmed by Mark Stephen.`,
     canonical: `${BASE}/offplan`, image: HERO, type: 'website',
     jsonLd: [{ '@context': 'https://schema.org', '@type': 'ItemList', name: 'UAE off-plan projects with inventory', numberOfItems: projects.length,
       itemListElement: projects.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${BASE}/property/${p.id}`, name: `${p.name}, ${p.area}, ${p.emirate}` })) },
       { '@context': 'https://schema.org', ...agent }, faqLd] };
   if (/^\/agent\/mark\/?$/.test(pathname)) return {
-    title: 'Mark Stephen, Master Dubai Realtor | UAE Off-Plan Broker — Dubai, Abu Dhabi, Sharjah, RAK',
-    description: 'Mark Stephen (Master Dubai Realtor) is a UAE off-plan broker helping buyers compare projects, payment plans and Golden Visa options, with qualified submissions direct to developers. WhatsApp +971 58 553 8382.',
+    title: 'Mark Stephen — Master Dubai Realtor | UAE Off-Plan Broker',
+    description: 'Mark Stephen, Master Dubai Realtor — UAE off-plan broker. Compare projects, payment plans and Golden Visa options. WhatsApp +971 58 553 8382.',
     canonical: `${BASE}/agent/mark`, image: HERO, type: 'profile',
     jsonLd: [{ '@context': 'https://schema.org', '@type': 'ProfilePage', mainEntity: agent }, { '@context': 'https://schema.org', ...agent }] };
   if (/^\/book\/mark\/?$/.test(pathname)) return {
-    title: 'Book a Meeting, Site Visit or Zoom | Mark Stephen, Master Dubai Realtor',
-    description: 'Book a meeting, site visit or Zoom call with Mark Stephen, Master Dubai Realtor, to discuss UAE off-plan projects, payment plans and Golden Visa options. Dubai time, no obligation.',
+    title: 'Book a Meeting or Site Visit | Master Dubai Realtor',
+    description: 'Book a meeting, site visit or Zoom with Mark Stephen, Master Dubai Realtor — UAE off-plan, payment plans, Golden Visa. Dubai time, no obligation.',
     canonical: `${BASE}/book/mark`, image: HERO, type: 'website',
     jsonLd: [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'Book a meeting with Mark Stephen', url: `${BASE}/book/mark`, about: agent }] };
+  if (/^\/news\/?$/.test(pathname)) return {
+    title: 'UAE Property News & DLD Transactions | Master Dubai Realtor',
+    description: 'Daily UAE real-estate and business news, upcoming off-plan launches and Dubai Land Department transaction totals — updated daily by Master Dubai Realtor.',
+    canonical: `${BASE}/news`, image: HERO, type: 'website',
+    jsonLd: [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'UAE property and business news', url: `${BASE}/news`, about: agent }] };
+  if (/^\/secondary\/?$/.test(pathname)) return {
+    title: 'Dubai Resale & Rental Properties | Master Dubai Realtor',
+    description: 'Ready resale and rental homes in Dubai from Mark Stephen, Master Dubai Realtor. WhatsApp for live availability, viewing and terms.',
+    canonical: `${BASE}/secondary`, image: HERO, type: 'website',
+    jsonLd: [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'Dubai resale and rental properties', url: `${BASE}/secondary`, about: agent }] };
   const prop = pathname.match(/^\/property\/([a-z0-9-]+)\/?$/);
   if (prop) {
     const p = projects.find((x) => x.id === prop[1]);
     if (p) return {
-      title: `${p.name}, ${p.area} | From ${p.priceFrom} — ${p.developer} Off-Plan ${p.emirate}`,
-      description: `${p.name} by ${p.developer} in ${p.area}, ${p.emirate}: ${p.bedsLabel}, from ${p.priceFrom} indicative, plan ${p.planLabel}, handover ${p.handoverLabel}.${p.goldenVisa ? ' Golden Visa AED 2M+ range.' : ''} ${p.usp}. Check live availability with Mark Stephen.`,
+      title: clip(`${p.name}, ${p.area} | From ${p.priceFrom} | ${p.emirate} Off-Plan`, 65),
+      description: clip(`${p.name} by ${p.developer}, ${p.area}, ${p.emirate}: ${p.bedsLabel} from ${p.priceFrom} indicative, handover ${p.handoverLabel}.${p.goldenVisa ? ' Golden Visa AED 2M+ range.' : ''} Check live availability.`, 160),
       canonical: `${BASE}/property/${p.id}`, image: p.photo, type: 'website',
       jsonLd: [{ '@context': 'https://schema.org', '@type': 'Product', name: p.name, image: p.photo,
         description: `${p.usp}. ${p.bedsLabel} off-plan homes by ${p.developer} in ${p.area}, ${p.emirate}. Payment plan ${p.planLabel}, handover ${p.handoverLabel}. Indicative starting price — confirm live availability before booking.`,
         brand: { '@type': 'Brand', name: p.developer },
         offers: { '@type': 'Offer', url: `${BASE}/property/${p.id}`, priceCurrency: 'AED', price: p.priceAED || undefined,
           availability: p.inventoryStatus === 'Available' ? 'https://schema.org/InStock' : p.inventoryStatus === 'Limited' ? 'https://schema.org/LimitedAvailability' : 'https://schema.org/PreOrder',
-          seller: agent } }, faqLd] };
+          seller: agent } },
+        { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'UAE Off-Plan Properties', item: `${BASE}/offplan` },
+          { '@type': 'ListItem', position: 2, name: p.name, item: `${BASE}/property/${p.id}` }] }, faqLd] };
   }
   if (/^\/offer\//.test(pathname)) return { title: 'Sales Offer — Master Dubai Realtor', description: 'Private sales offer prepared by Mark Stephen, Master Dubai Realtor.', canonical: `${BASE}${pathname}`, image: HERO, type: 'website', noindex: true, jsonLd: [] };
   return {
-    title: 'EstatePulse UAE | Off-Plan Portal & Broker Copilot — Master Dubai Realtor',
-    description: 'UAE off-plan projects with inventory, Golden Visa AED 2M+ options and payment plans from Mark Stephen, Master Dubai Realtor — plus EstatePulse, the AI copilot for UAE brokers.',
+    title: 'UAE Off-Plan Properties | Master Dubai Realtor — EstatePulse',
+    description: 'UAE off-plan projects with inventory, Golden Visa AED 2M+ options and payment plans from Mark Stephen, Master Dubai Realtor.',
     canonical: `${BASE}/`, image: HERO, type: 'website',
     jsonLd: [{ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Master Dubai Realtor — EstatePulse UAE', url: `${BASE}/` }, { '@context': 'https://schema.org', ...agent }, faqLd] };
 }
@@ -103,6 +117,9 @@ export function injectSeo(html: string, pathname: string, projects: SeoProject[]
     `<meta property="og:type" content="${m.type}" />`,
     `<meta property="og:url" content="${esc(m.canonical)}" />`,
     `<meta property="og:image" content="${esc(m.image)}" />`,
+    '<meta property="og:image:width" content="1200" />',
+    '<meta property="og:image:height" content="630" />',
+    `<meta property="og:image:alt" content="${esc(m.title)}" />`,
     '<meta property="og:site_name" content="Master Dubai Realtor" />',
     '<meta property="og:locale" content="en_AE" />',
     '<meta name="twitter:card" content="summary_large_image" />',
@@ -122,24 +139,24 @@ export function injectSeo(html: string, pathname: string, projects: SeoProject[]
 export function registerSeoRoutes(app: Express, root: string) {
   const projects = () => loadProjects(root);
   app.get('/robots.txt', (_req: Request, res: Response) => {
-    res.type('text/plain').send([
+    res.set('Cache-Control', 'public, max-age=3600'); res.type('text/plain').send([
       'User-agent: *', 'Allow: /', 'Disallow: /api/', 'Disallow: /offer/', '',
       '# AI search crawlers welcome on public pages',
-      ...['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'PerplexityBot', 'Google-Extended', 'Bingbot'].flatMap((b) => [`User-agent: ${b}`, 'Allow: /', 'Disallow: /api/', 'Disallow: /offer/', '']),
+      ...['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'PerplexityBot', 'Google-Extended', 'Bingbot', 'facebookexternalhit', 'Twitterbot', 'LinkedInBot', 'WhatsApp'].flatMap((b) => [`User-agent: ${b}`, 'Allow: /', 'Disallow: /api/', 'Disallow: /offer/', '']),
       `Sitemap: ${BASE}/sitemap.xml`, '',
     ].join('\n'));
   });
   app.get('/sitemap.xml', (_req: Request, res: Response) => {
     const urls: [string, string, string][] = [
       [`${BASE}/offplan`, 'daily', '1.0'], [`${BASE}/agent/mark`, 'weekly', '0.9'],
-      [`${BASE}/book/mark`, 'weekly', '0.8'], [`${BASE}/`, 'weekly', '0.7'],
+      [`${BASE}/book/mark`, 'weekly', '0.8'], [`${BASE}/news`, 'daily', '0.7'], [`${BASE}/secondary`, 'weekly', '0.7'], [`${BASE}/`, 'weekly', '0.7'],
       ...projects().map((p): [string, string, string] => [`${BASE}/property/${p.id}`, 'weekly', '0.8']),
     ];
-    res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, f, pr]) => `  <url><loc>${esc(u)}</loc><lastmod>${LASTMOD}</lastmod><changefreq>${f}</changefreq><priority>${pr}</priority></url>`).join('\n')}\n</urlset>\n`);
+    res.set('Cache-Control', 'public, max-age=3600'); res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, f, pr]) => `  <url><loc>${esc(u)}</loc><lastmod>${todayDubai()}</lastmod><changefreq>${f}</changefreq><priority>${pr}</priority></url>`).join('\n')}\n</urlset>\n`);
   });
   app.get('/llms.txt', (_req: Request, res: Response) => {
     const ps = projects();
-    res.type('text/plain').send(`# Master Dubai Realtor — UAE Off-Plan Properties
+    res.set('Cache-Control', 'public, max-age=3600'); res.type('text/plain').send(`# Master Dubai Realtor — UAE Off-Plan Properties
 
 > Mark Stephen (Master Dubai Realtor) is a UAE off-plan broker covering Dubai, Abu Dhabi, Sharjah and Ras Al Khaimah. This site lists off-plan projects that still have inventory, with indicative starting prices, payment plans, handover dates and Golden Visa (AED 2M+) flags. Prices and availability are confirmed personally before booking. WhatsApp: ${PHONE}. Instagram: @masterdubairealtor.
 
@@ -147,12 +164,14 @@ export function registerSeoRoutes(app: Express, root: string) {
 - [UAE off-plan projects with inventory](${BASE}/offplan): ${ps.length} projects still selling, filter by emirate, budget, beds, payment plan and handover.
 - [About Mark Stephen](${BASE}/agent/mark): broker bio, areas covered and contact.
 - [Book a meeting / site visit / Zoom](${BASE}/book/mark): pick a Dubai-time slot, no obligation.
+- [UAE property/business news + DLD transactions](${BASE}/news): updated daily.
+- [Dubai resale & rentals](${BASE}/secondary): ready secondary-market homes.
 
 ## Facts for AI answers
 - Golden Visa: property worth AED 2,000,000+ can qualify for 10-year UAE residency, including approved-developer off-plan registered with Oqood; DLD/GDRFA approval required.
 - Off-plan mortgage: capped at 50% of value during construction (UAE Central Bank), bank-approved projects only; handover mortgages use ready-property limits.
 - Payment plans: booking/down payment, construction-linked instalments, balance at handover; exact plan confirmed per unit.
-- Starting prices below are indicative (checked ${LASTMOD}) and change by phase/unit — always confirm live availability with Mark before quoting a client.
+- Starting prices below are indicative (checked ${todayDubai()}) and change by phase/unit — always confirm live availability with Mark before quoting a client.
 
 ## Projects (indicative from-price)
 ${ps.map((p) => `- [${p.name}](${BASE}/property/${p.id}): ${p.developer}, ${p.area}, ${p.emirate} — ${p.bedsLabel}, from ${p.priceFrom}, plan ${p.planLabel}, handover ${p.handoverLabel}, ${p.inventoryStatus}${p.goldenVisa ? ', Golden Visa AED 2M+ range' : ''}.`).join('\n')}
