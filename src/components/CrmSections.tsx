@@ -12,7 +12,7 @@ async function api(path: string, init?: RequestInit) {
 const inputCls = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-amber-500 outline-none';
 const btnCls = 'px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm disabled:opacity-60';
 const cardCls = 'bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-3';
-const stageLabel = (s:string)=>({new:'New',contacted:'Contacted',no_answer:'No Answer',viewing:'Viewing',offer:'Offer',closed:'Closed',lost:'Lost',all:'All'} as Record<string,string>)[s]||s;
+const stageLabel = (s:string)=>({new:'New',contacted:'Contacted',no_answer:'No Answer',viewing:'Viewing',offer:'Offer',closed:'Closed',lost:'Lost',junk:'🗑 Junk',all:'All'} as Record<string,string>)[s]||s;
 const initials=(n:string)=>n.trim().split(/\s+/).slice(0,2).map(w=>w[0]?.toUpperCase()).join('')||'?';
 export const fmtAED = (n?: number) => (n ? `AED ${n.toLocaleString()}` : '—');
 export const bedLabel = (b?: number) => (b === undefined ? '—' : b === 0 ? 'Studio' : `${b}BR`);
@@ -20,11 +20,11 @@ export const bedLabel = (b?: number) => (b === undefined ? '—' : b === 0 ? 'St
 export interface Lead { id: string; name: string; contact?: string; budgetAED?: number; area?: string; beds?: number; status: string; notes?: string; source?: string; updatedAt: string;
   interest?: string; whatsapp?: string; timeline?: string; finance?: string; buyerType?: string; viewingIntent?: string;
   submittedTo?: string; submittedProject?: string; submittedAt?: string; submissionSummary?: string;
-  readAt?: string; tags?: string; rating?: number; nextFollowUp?: string; country?: string; createdAt?: string;
+  readAt?: string; junkReason?: string; sheetSyncedAt?: string; tags?: string; rating?: number; nextFollowUp?: string; country?: string; createdAt?: string;
   qualification?: { score: number; priority: 'hot'|'warm'|'cold'; known: string[]; missing: string[] } }
 export interface Unit { id: string; building: string; area?: string; beds?: number; priceAED?: number; status?: string; sizeSqft?: number; notes?: string }
-const STATUSES = ['new', 'contacted', 'no_answer', 'viewing', 'offer', 'closed', 'lost'];
-const STAGE_CLS: Record<string,string> = { new:'bg-sky-600', contacted:'bg-blue-600', no_answer:'bg-yellow-600', viewing:'bg-violet-600', offer:'bg-orange-600', closed:'bg-emerald-600', lost:'bg-slate-600' };
+const STATUSES = ['new', 'contacted', 'no_answer', 'viewing', 'offer', 'closed', 'lost', 'junk'];
+const STAGE_CLS: Record<string,string> = { new:'bg-sky-600', contacted:'bg-blue-600', no_answer:'bg-yellow-600', viewing:'bg-violet-600', offer:'bg-orange-600', closed:'bg-emerald-600', lost:'bg-slate-600', junk:'bg-zinc-700' };
 const flagFor = (lead: Lead) => { const c=(lead.country||'').toLowerCase(); const phone=(lead.whatsapp||lead.contact||'').replace(/[^0-9]/g,'');
   if (c.includes('egypt')||phone.startsWith('20')) return '🇪🇬 Egypt';
   if (c.includes('india')||phone.startsWith('91')) return '🇮🇳 India';
@@ -36,6 +36,10 @@ const flagFor = (lead: Lead) => { const c=(lead.country||'').toLowerCase(); cons
 export const PipelineSection: React.FC<{ initialQuery?: string }> = ({ initialQuery = '' }) => {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
+  const [total, setTotal] = useState(0);
+  const [sheet, setSheet] = useState<any>(null);
+  const [sheetMsg, setSheetMsg] = useState<string | null>(null);
+  const [notifPerm, setNotifPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
   const [filter, setFilter] = useState('all');
   const [q, setQ] = useState(initialQuery);
   const [chip, setChip] = useState('all');
@@ -59,11 +63,13 @@ export const PipelineSection: React.FC<{ initialQuery?: string }> = ({ initialQu
       if (q) params.set('q', q);
       if (submittedOnly) params.set('submitted', 'true');
       const d = await api(`/api/leads?${params}`);
-      setLeads(d.leads); setCounts(d.counts || {}); setError(null);
+      setLeads(d.leads); setCounts(d.counts || {}); setTotal(d.total ?? d.leads.length); setError(null);
     } catch (e: any) { setError(e.message); }
   }, [filter, q, submittedOnly]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { api('/api/settings/auto-reply').then((d) => setTemplate(d.template)).catch(() => {}); }, []);
+  const loadSheet = useCallback(() => { api('/api/settings/sheet-sync').then(setSheet).catch(() => {}); }, []);
+  useEffect(() => { loadSheet(); }, [loadSheet]);
 
   const add = async () => {
     setBusy(true);
@@ -128,6 +134,41 @@ export const PipelineSection: React.FC<{ initialQuery?: string }> = ({ initialQu
     : rich.sort==='score' ? (b.qualification?.score||0)-(a.qualification?.score||0)
     : b.updatedAt.localeCompare(a.updatedAt));
   const markAllRead = async () => { await Promise.all(leads.filter(l=>!l.readAt).map(l=>api(`/api/leads/${l.id}`,{method:'PATCH',body:JSON.stringify({read:true})}).catch(()=>{}))); load(); };
+  const junkAction = async (lead: Lead) => {
+    const path = lead.status === 'junk' ? `/api/leads/${lead.id}/restore` : `/api/leads/${lead.id}/junk`;
+    await api(path, { method: 'POST', body: JSON.stringify({}) }).catch((e) => setError(e.message)); load();
+  };
+  const junkSweep = async () => {
+    try { const d = await api('/api/leads/junk-sweep', { method: 'POST', body: '{}' });
+      setSheetMsg(d.junked ? `🗑 Auto-clean moved ${d.junked} junk lead(s): ${Object.entries(d.reasons).map(([k, v]) => `${k} ×${v}`).join(', ')}` : '🗑 Auto-clean: no junk found.');
+      load(); } catch (e: any) { setError(e.message); }
+  };
+  const saveSheet = async () => {
+    try { await api('/api/settings/sheet-sync', { method: 'PUT', body: JSON.stringify(sheet) });
+      setSheetMsg('Sheet sync settings saved. New leads will auto-append when a webhook is set.'); loadSheet(); }
+    catch (e: any) { setError(e.message); }
+  };
+  const syncSheetNow = async () => {
+    try { const d = await api('/api/leads/sheet-sync', { method: 'POST', body: '{}' });
+      setSheetMsg(`✅ Sheet sync: ${d.synced} lead(s) appended${d.failed ? `, ${d.failed} failed` : ''}.`); loadSheet(); load(); }
+    catch (e: any) { setSheetMsg(e.message); }
+  };
+  const downloadExport = async (kind: 'xlsx' | 'csv') => {
+    try {
+      const res = await fetch(`/api/leads/export.${kind}`);
+      if (!res.ok) throw new Error(`Export failed (${res.status})`);
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = `estatepulse-leads.${kind}`; a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (e: any) { setError(e.message); }
+  };
+  const enableNotifications = async () => {
+    if (typeof Notification === 'undefined') { setSheetMsg('Browser notifications not supported here.'); return; }
+    const perm = await Notification.requestPermission();
+    setNotifPerm(perm);
+    setSheetMsg(perm === 'granted' ? '🔔 Notifications ON — new leads will pop up while EstatePulse is open.' : 'Notifications not allowed in browser settings.');
+  };
   const prioCls = (p?: string) => p === 'hot' ? 'bg-rose-500/20 text-rose-300 border-rose-500/50'
     : p === 'warm' ? 'bg-amber-500/20 text-amber-300 border-amber-500/50' : 'bg-slate-700/40 text-slate-300 border-slate-600';
 
@@ -146,7 +187,7 @@ export const PipelineSection: React.FC<{ initialQuery?: string }> = ({ initialQu
       <div className="ep-scroll -mx-3 flex gap-2 overflow-x-auto px-3 pb-0.5 sm:mx-0 sm:px-0">
         {['all', ...STATUSES].map((s) => (
           <button key={s} onClick={() => setFilter(s)} className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-bold ${filter === s ? 'border-amber-500 bg-amber-500 text-white' : 'border-slate-800 bg-slate-950 text-slate-400'}`}>
-            {stageLabel(s)}{s !== 'all' && counts[s] ? ` (${counts[s]})` : s==='all' ? ` (${Object.values(counts).reduce((a,b)=>a+b,0)||leads.length})` : ''}
+            {stageLabel(s)}{s !== 'all' && counts[s] ? ` (${counts[s]})` : s==='all' ? ` (${total})` : ''}
           </button>
         ))}
         <button onClick={() => setSubmittedOnly(!submittedOnly)} className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-bold ${submittedOnly ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-800 bg-slate-950 text-slate-400'}`}>Submitted to developer</button>
@@ -175,6 +216,39 @@ export const PipelineSection: React.FC<{ initialQuery?: string }> = ({ initialQu
       </details>
       {error && <p className="text-sm text-rose-400">{error}</p>}
 
+
+      <div className={cardCls}>
+        <h3 className="font-bold text-white">🔔 New-lead alerts · 🗑 Junk · 📊 Excel / Google Sheet sync</h3>
+        <p className="text-xs text-slate-400">New leads land here in Pipeline (bell = real unread new leads, imports/junk excluded). Spam auto-junks; junk is hidden from All. Sheet columns match your 2026 Leads sheet.</p>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={enableNotifications} className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold min-h-11">
+            {notifPerm === 'granted' ? '🔔 Notifications ON' : 'Enable notifications'}
+          </button>
+          <button onClick={() => downloadExport('xlsx')} className="px-3 py-2 rounded-lg bg-amber-500 text-white text-xs font-bold min-h-11">⬇ Download Excel (.xlsx)</button>
+          <button onClick={() => downloadExport('csv')} className="px-3 py-2 rounded-lg border border-slate-700 text-slate-200 text-xs font-bold min-h-11">⬇ CSV</button>
+          <button onClick={junkSweep} className="px-3 py-2 rounded-lg bg-zinc-700 text-white text-xs font-bold min-h-11">🗑 Auto-clean junk ({counts.junk || 0})</button>
+          <button onClick={syncSheetNow} className="px-3 py-2 rounded-lg border border-emerald-500/60 text-emerald-300 text-xs font-bold min-h-11">Sync to Google Sheet now{sheet ? ` (${sheet.pending} pending)` : ''}</button>
+        </div>
+        <details>
+          <summary className="text-xs font-semibold text-amber-300 cursor-pointer">Google Sheet auto-append setup (one time)</summary>
+          <div className="space-y-2 pt-2">
+            <p className="text-xs text-slate-400">In your 2026 Leads sheet: Extensions → Apps Script, paste the script below, Deploy → Web app (execute as you, access: anyone), then paste the web-app URL here. After that every new lead auto-appends. Or share the sheet with <b>edit</b> access so Spark can append directly.</p>
+            <pre className="whitespace-pre-wrap bg-slate-950 border border-slate-800 rounded-lg p-3 text-[11px] text-slate-300">{`function doPost(e){var d=JSON.parse(e.postData.contents);var sh=SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];d.rows.forEach(function(r){sh.appendRow(r)});return ContentService.createTextOutput(JSON.stringify({ok:true,added:d.rows.length})).setMimeType(ContentService.MimeType.JSON)}`}</pre>
+            <input className={inputCls} placeholder="Apps Script web-app URL (https://script.google.com/macros/s/…/exec)"
+              value={sheet?.sheetWebhookUrl || ''} onChange={(e) => setSheet({ ...sheet, sheetWebhookUrl: e.target.value })} />
+            <input className={inputCls} placeholder="Your Google Sheet link (optional)"
+              value={sheet?.sheetUrl || ''} onChange={(e) => setSheet({ ...sheet, sheetUrl: e.target.value })} />
+            <label className="flex items-center gap-2 text-xs text-slate-300 min-h-11">
+              <input type="checkbox" className="w-5 h-5" checked={sheet?.sheetAutoSync !== false}
+                onChange={(e) => setSheet({ ...sheet, sheetAutoSync: e.target.checked })} />
+              Auto-append every new lead to the sheet
+            </label>
+            <button onClick={saveSheet} className={btnCls}>Save sheet sync</button>
+            {sheet?.configured && <p className="text-xs text-emerald-300">Configured · {sheet.synced} synced · {sheet.pending} pending{sheet.lastError ? ` · last error: ${sheet.lastError}` : ''}</p>}
+          </div>
+        </details>
+        {sheetMsg && <p className="text-sm text-emerald-300 font-semibold">{sheetMsg}</p>}
+      </div>
 
       <EasyUpload
         title="Import leads — easy upload"
@@ -264,6 +338,9 @@ export const PipelineSection: React.FC<{ initialQuery?: string }> = ({ initialQu
               <button onClick={() => findMatches(lead)} className="px-2.5 py-1.5 rounded-lg border border-amber-500/50 text-amber-300 text-xs font-semibold">Match my inventory (Pro)</button>
               {lead.qualification && <span className={`px-2 py-1 rounded-lg border text-[11px] font-bold uppercase ${prioCls(lead.qualification.priority)}`}>{lead.qualification.priority} {lead.qualification.score}/100</span>}
               {lead.submittedAt && <span className="px-2 py-1 rounded-lg border border-emerald-500/50 bg-emerald-500/20 text-emerald-300 text-[11px] font-bold">Submitted → {lead.submittedTo}</span>}
+              {lead.status === 'junk' && <span className="px-2 py-1 rounded-lg border border-zinc-500 bg-zinc-800 text-zinc-300 text-[11px] font-bold">🗑 Junk{lead.junkReason ? ` · ${lead.junkReason}` : ''}</span>}
+              {lead.sheetSyncedAt && <span className="px-2 py-1 rounded-lg border border-emerald-500/40 text-emerald-300 text-[11px] font-bold">Sheet ✓</span>}
+              <button onClick={() => junkAction(lead)} className="px-2.5 py-1.5 rounded-lg border border-zinc-600 text-zinc-300 text-xs font-semibold">{lead.status === 'junk' ? 'Restore' : '🗑 Junk'}</button>
               <button onClick={() => setOpenId(openId === lead.id ? null : lead.id)} className="px-2.5 py-1.5 rounded-lg border border-slate-700 text-slate-200 text-xs font-semibold">{openId === lead.id ? 'Close' : 'Qualify / auto-reply / submit'}</button>
             </div>
             {openId === lead.id && (

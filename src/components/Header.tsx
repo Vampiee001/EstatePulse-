@@ -66,9 +66,9 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab, invento
           <Search className="w-4 h-4 absolute left-2.5 top-2.5 text-slate-500" />
           <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search leads…" className="w-40 lg:w-56 bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-2 text-sm text-white placeholder:text-slate-500 outline-none focus:border-amber-500" />
         </form>
-        <button onClick={()=>setActiveTab('pipeline')} aria-label="Notifications" className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 text-slate-200">
+        <button onClick={()=>setActiveTab('pipeline')} aria-label={`Notifications: ${notifyCount} unread new leads`} title={`${notifyCount} unread new lead(s)`} className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 text-slate-200">
           <Bell className="h-4 w-4" />
-          {notifyCount>0 && <span className="absolute -right-1.5 -top-1.5 rounded-full bg-rose-600 px-1 py-px text-[9px] font-bold leading-none text-white">{notifyCount>99?"99+":notifyCount}</span>}
+          {notifyCount>0 && <span className="absolute -right-1.5 -top-1.5 rounded-full bg-rose-600 px-1 py-px text-[9px] font-bold leading-none text-white">{notifyCount}</span>}
         </button>
         <button onClick={()=>setAddOpen(true)} aria-label="Quick add" aria-haspopup="dialog" className="flex h-11 shrink-0 items-center gap-1 rounded-full bg-emerald-600 pl-2.5 pr-3.5 text-sm font-bold text-white shadow-md shadow-emerald-600/25 active:scale-95">
           <Plus className="h-5 w-5" strokeWidth={2.75} />Add

@@ -106,7 +106,26 @@ function BrokerApp() {
     fetch('/api/workspace/summary').then(r=>r.json()).then(setSummary).catch(()=>{});
   },[account,activeTab]);
   const [leadStats, setLeadStats] = useState<{total:number;hot:number;fresh:number;unread:number;overdue:number}>({total:0,hot:0,fresh:0,unread:0,overdue:0});
-  useEffect(()=>{ if(!account) return; fetch('/api/leads').then(r=>r.json()).then(d=>{ const leads=d.leads||[]; const today=new Date().toISOString().slice(0,10); setLeadStats({total:leads.length,hot:leads.filter((l:any)=>l.qualification?.priority==='hot').length,fresh:leads.filter((l:any)=>l.status==='new').length,unread:leads.filter((l:any)=>!l.readAt).length,overdue:leads.filter((l:any)=>l.nextFollowUp&&l.nextFollowUp<today&&!['closed','lost'].includes(l.status)).length}); }).catch(()=>{}); },[account,activeTab]);
+  useEffect(()=>{ if(!account) return; fetch('/api/leads').then(r=>r.json()).then(d=>{ const leads=d.leads||[]; const today=new Date().toISOString().slice(0,10); setLeadStats({total:d.total??leads.length,hot:leads.filter((l:any)=>l.qualification?.priority==='hot').length,fresh:leads.filter((l:any)=>l.status==='new').length,unread:leads.filter((l:any)=>!l.readAt).length,overdue:leads.filter((l:any)=>l.nextFollowUp&&l.nextFollowUp<today&&!['closed','lost','junk'].includes(l.status)).length}); }).catch(()=>{}); },[account,activeTab]);
+  // Real new-lead notifications: bell = unread new leads only (imports/junk
+  // excluded server-side). Polls each minute; browser notification pops for
+  // genuinely new leads if Mark enabled notifications in Pipeline.
+  const [notify, setNotify] = useState<{unreadNew:number;overdue:number;latest:any[]}>({unreadNew:0,overdue:0,latest:[]});
+  useEffect(()=>{ if(!account) return; let first=true;
+    const seenKey='estatepulse_seen_lead_ids';
+    const poll=()=>fetch('/api/notifications').then(r=>r.json()).then(d=>{
+      setNotify({unreadNew:d.unreadNew||0,overdue:d.overdue||0,latest:d.latest||[]});
+      const seen=new Set<string>(JSON.parse(localStorage.getItem(seenKey)||'[]'));
+      const fresh=(d.latest||[]).filter((l:any)=>!seen.has(l.id));
+      if(!first && fresh.length && typeof Notification!=='undefined' && Notification.permission==='granted'){
+        fresh.slice(0,3).forEach((l:any)=>{ try{ new Notification(`New lead: ${l.name}`,{body:`${l.interest||'Property enquiry'} · ${l.source||''} · ${(l.priority||'').toUpperCase()}`,tag:l.id}); }catch{} });
+      }
+      (d.latest||[]).forEach((l:any)=>seen.add(l.id));
+      localStorage.setItem(seenKey,JSON.stringify([...seen].slice(-200)));
+      first=false;
+    }).catch(()=>{});
+    poll(); const t=setInterval(poll,60000); return ()=>clearInterval(t);
+  },[account,activeTab]);
   const [inventory, setInventory] = useState<InventoryProperty[]>(INITIAL_INVENTORY);
   const [notification, setNotification] = useState<string | null>(null);
 
@@ -198,7 +217,7 @@ function BrokerApp() {
         onLogout={handleLogout}
         onUpgrade={account.billingConfigured && account.plan !== 'pro' ? () => startCheckout('pro').catch((e)=>setNotification(e.message)) : undefined}
         onBilling={account.billingConfigured && account.plan ? () => openBillingPortal().catch((e)=>setNotification(e.message)) : undefined}
-        notifyCount={leadStats.unread + leadStats.overdue + (summary.publishPending||0) + (summary.ticketsOpen||0)}
+        notifyCount={notify.unreadNew}
         onSearch={(q)=>{setSearchQuery(q); setActiveTab('pipeline');}}
         theme={theme} onTheme={applyTheme} />
 

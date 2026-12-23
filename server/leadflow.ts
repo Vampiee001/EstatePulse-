@@ -130,3 +130,26 @@ export function buildSubmissionSummary(l: QualifiableLead & { source?: string },
   ];
   return lines.join('\n');
 }
+
+/** Clear-spam / junk detection. Conservative: real enquiries with no budget
+ * are NOT junk on their own — only solicitation/spam patterns, link floods,
+ * and test entries are auto-junked. Repeated no-budget duplicates are
+ * handled by the CRM junk sweep. */
+export function detectJunkLead(l: { name?: string; contact?: string; whatsapp?: string; budgetAED?: number; interest?: string; notes?: string; message?: string }): string | null {
+  const text = `${l.name || ''} ${l.interest || ''} ${l.notes || ''} ${l.message || ''}`.toLowerCase();
+  const links = (text.match(/https?:\/\/|www\.|t\.me\/|bit\.ly/g) || []).length;
+  if (links >= 3) return 'Link flood (spam)';
+  const spam: [RegExp, string][] = [
+    [/crypto|bitcoin|forex|binary option|trading signal|investment scheme|guaranteed (profit|return)/, 'Crypto/forex spam'],
+    [/casino|betting|gambling|slot game/, 'Gambling spam'],
+    [/earn (money|\$|aed)|work from home|passive income|make money online/, 'Money-making spam'],
+    [/(seo|digital marketing|social media marketing|lead generation) (services|agency|offer)|buy (followers|likes|reviews)|increase your (sales|traffic|followers)/, 'Marketing solicitation'],
+    [/loan (approved|offer)|credit card offer|debt relief/, 'Loan/credit spam'],
+    [/viagra|pharmacy|weight loss|adult dating|sex chat/, 'Adult/pharma spam'],
+    [/we (can|will) (sell|rent) your|list your property with us|partner with us to sell/, 'Broker solicitation'],
+  ];
+  for (const [re, reason] of spam) if (re.test(text)) return reason;
+  if (/^(test|testing|asdf|qwerty|xxx|abc|demo|sample)(\s|\d)*$/.test((l.name || '').trim().toLowerCase()) && !l.budgetAED) return 'Test entry';
+  if (!l.contact && !l.whatsapp && !l.budgetAED && text.replace(/[^a-z]/g, '').length < 8) return 'Empty enquiry (no contact, no budget, no detail)';
+  return null;
+}

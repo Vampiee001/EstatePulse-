@@ -155,3 +155,19 @@ by default. Optional env: `WHATSAPP_MAX_SESSIONS` (default 5).
 
 ## Off-plan portal projects (researched 21 Dec 2026)
 `/offplan` lists 13 real projects; starting prices/plans/handovers are indicative from the cited source on each card — verify live availability with the developer before booking. Sources: OffPlan Insider Dubai Dec 2026 launches; Dubai Unpacked (checked 10–20 Dec 2026); Ahyan Real Estate Dec 2026; Zone Immo Abu Dhabi catalogue (20 Dec 2026); Emarat Offplan / Asset Homez / Haven Homes Sharjah (Dec 2026); Homes.me Al Marjan catalogue (21 Dec 2026); OPPS Al Marjan broker guide (Nov 2026); RFR RAK price guide (Dec 2026). Full URLs are in `src/components/OffplanPortal.tsx` project data. Photos are Unsplash, indicative of area only.
+
+## Junk leads, notifications, Excel/Google Sheet sync
+
+- **Junk stage**: spam/solicitation enquiries auto-junk on intake (portal,
+  social push, WhatsApp); Pipeline has a Junk filter, per-lead Junk/Restore,
+  and an Auto-clean sweep (spam + repeated no-budget duplicates). Junk is
+  hidden from All, notifications, and exports.
+- **Notifications**: header bell = real unread *new* leads only (imports and
+  junk excluded), polled every minute. Enable browser notifications in
+  Pipeline for pop-ups while EstatePulse is open.
+- **Excel export**: Pipeline → Download Excel (.xlsx) / CSV, columns matching
+  the "2026 Leads" sheet.
+- **Google Sheet auto-append**: Pipeline → sheet sync setup — paste a Google
+  Apps Script web-app URL (script shown in the UI) and every new lead appends
+  automatically; or set `GOOGLE_SHEET_WEBHOOK_URL` in the server env.
+  Manual "Sync to Google Sheet now" pushes anything pending.

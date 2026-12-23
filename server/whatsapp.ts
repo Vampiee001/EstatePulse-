@@ -19,7 +19,8 @@ import fs from 'fs';
 import path from 'path';
 import QRCode from 'qrcode';
 import { requireAuth } from './accounts';
-import { qualifyLead, buildAutoReply } from './leadflow';
+import { qualifyLead, buildAutoReply, detectJunkLead } from './leadflow';
+import { autoSheetSync } from './crm';
 
 const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
 const WA_ROOT = path.join(DATA_DIR, 'whatsapp');
@@ -111,7 +112,8 @@ export function upsertWhatsAppLead(userId: string, msg: WaMessage): boolean {
   const existing = crm.leads.find((l: any) => l.userId === userId
     && (l.sourceKey === `whatsapp:${msg.phone}`
       || (tail.length === 9 && digits(l.whatsapp || l.contact).slice(-9) === tail)));
-  if (!existing && !PROPERTY_HINT.test(msg.text)) return false;
+  const junkReason = detectJunkLead({ name: msg.name, whatsapp: msg.phone, message: msg.text });
+  if (!existing && !junkReason && !PROPERTY_HINT.test(msg.text)) return false;
   const now = new Date().toISOString();
   const budgetAED = budgetFromText(msg.text) || existing?.budgetAED;
   const name = existing?.name || msg.name || `WhatsApp …${msg.phone.slice(-4)}`;
@@ -135,12 +137,16 @@ export function upsertWhatsAppLead(userId: string, msg: WaMessage): boolean {
     crm.leads.push({
       id: crypto.randomUUID(), userId, name, contact: msg.phone, whatsapp: msg.phone,
       budgetAED, interest, source: 'whatsapp', channels: ['whatsapp'], sourceKey: `whatsapp:${msg.phone}`,
-      status: 'new', priority, nextFollowUp: followUp,
+      status: junkReason ? 'junk' : 'new', junkReason: junkReason || undefined,
+      junkedAt: junkReason ? now : undefined, readAt: junkReason ? now : undefined,
+      priority: junkReason ? 'cold' : priority, nextFollowUp: junkReason ? undefined : followUp,
       notes: `${note}\nQualification: ${q.priority.toUpperCase()} (${q.score}/100)\nKnown: ${q.known.join('; ') || '—'}\nMissing: ${q.missing.join('; ') || '—'}`,
       createdAt: now, updatedAt: now,
     });
   }
   writeJson(crmFile, crm);
+  const saved = existing || crm.leads[crm.leads.length - 1];
+  if (saved && saved.status !== 'junk') autoSheetSync(userId, saved.id);
   return true;
 }
 function hasLinkedSession(userId: string): boolean {

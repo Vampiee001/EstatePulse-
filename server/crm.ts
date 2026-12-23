@@ -10,11 +10,11 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { requireAuth, requireSubscription } from './accounts';
-import { rowsFromXlsxBase64 } from './xlsx';
-import { qualifyLead, qualifyOffplanLead, buildAutoReply, buildSubmissionSummary, DEFAULT_AUTO_REPLY_TEMPLATE } from './leadflow';
+import { rowsFromXlsxBase64, xlsxFromRows } from './xlsx';
+import { qualifyLead, qualifyOffplanLead, buildAutoReply, buildSubmissionSummary, detectJunkLead, DEFAULT_AUTO_REPLY_TEMPLATE } from './leadflow';
 
-export type LeadStatus = 'new' | 'contacted' | 'no_answer' | 'viewing' | 'offer' | 'closed' | 'lost';
-const LEAD_STATUSES: LeadStatus[] = ['new', 'contacted', 'no_answer', 'viewing', 'offer', 'closed', 'lost'];
+export type LeadStatus = 'new' | 'contacted' | 'no_answer' | 'viewing' | 'offer' | 'closed' | 'lost' | 'junk';
+const LEAD_STATUSES: LeadStatus[] = ['new', 'contacted', 'no_answer', 'viewing', 'offer', 'closed', 'lost', 'junk'];
 
 interface Lead {
   id: string; userId: string; name: string; contact?: string;
@@ -29,6 +29,8 @@ interface Lead {
   downPayment?: string; paymentPlan?: string; handoverTimeline?: string;
   goldenVisa?: string; bookingTimeline?: string; emirate?: string;
   channels?: string[]; autoRepliedAt?: string; autoReplyChannel?: string; autoReplyInterest?: string;
+  junkReason?: string; junkedAt?: string; previousStatus?: LeadStatus;
+  sheetSyncedAt?: string; sheetSyncError?: string;
   createdAt: string; updatedAt: string;
 }
 interface Unit {
@@ -36,7 +38,8 @@ interface Unit {
   beds?: number; priceAED?: number; status?: string; sizeSqft?: number;
   notes?: string; createdAt: string;
 }
-interface UserSettings { autoReplyTemplate?: string; agentName?: string; agentCode?: string }
+interface UserSettings { autoReplyTemplate?: string; agentName?: string; agentCode?: string;
+  sheetWebhookUrl?: string; sheetUrl?: string; sheetAutoSync?: boolean }
 interface CrmStore { leads: Lead[]; units: Unit[]; settings?: Record<string, UserSettings> }
 
 const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
@@ -235,7 +238,8 @@ function mapImportedLead(row:Record<string,any>,userId:string): Lead|null {
   const rawPriority=String(pick(row,'priority')??'').trim().toLowerCase();
   let importedPriority: Lead['importedPriority'];
   let status: LeadStatus='new';
-  if(/drop|lost|dead/.test(rawStatus)){importedPriority='cold';status='lost';}
+  if(/junk|spam/.test(rawStatus)){importedPriority='cold';status='junk';}
+  else if(/drop|lost|dead/.test(rawStatus)){importedPriority='cold';status='lost';}
   else if(/hot/.test(rawStatus)||rawPriority==='hot'){importedPriority='hot';status='contacted';}
   else if(/warm/.test(rawStatus)||rawPriority==='warm'){importedPriority='warm';status='contacted';}
   else if(/cold/.test(rawStatus)||rawPriority==='cold'){importedPriority='cold';status='contacted';}
@@ -252,11 +256,75 @@ function mapImportedLead(row:Record<string,any>,userId:string): Lead|null {
     budgetAED:num(pick(row,'budgetAED')),area:str(pick(row,'area'),120),beds:parseBeds(pick(row,'beds')),
     interest,notes,source:str(pick(row,'source'),80)||'import',status,importedPriority,
     tags:[str(pick(row,'tags'),160),importedPriority?`imported-${importedPriority}`:undefined].filter(Boolean).join(', ')||undefined,
-    nextFollowUp,sourceKey:'import:'+crypto.createHash('sha256').update(normKey(contact||name)+'|'+normKey(interest)).digest('hex').slice(0,32),
+    nextFollowUp:status==='junk'?undefined:nextFollowUp,readAt:now,junkReason:status==='junk'?'Imported as junk/spam':undefined,junkedAt:status==='junk'?now:undefined,sourceKey:'import:'+crypto.createHash('sha256').update(normKey(contact||name)+'|'+normKey(interest)).digest('hex').slice(0,32),
     createdAt:now,updatedAt:now};
   lead.priority=importedPriority||qualifyLead(lead).priority;
   return lead;
 }
+
+
+/** Row matching Mark's "2026 Leads" sheet columns, plus budget/id. */
+export function leadSheetRow(l: Lead): (string | number)[] {
+  const email = (l.contact || '').match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0] || '';
+  const phone = l.whatsapp || (l.contact || '').replace(email, '').replace(/[·|]/g, ' ').trim();
+  const status = l.status === 'junk' ? 'Junk'
+    : l.priority === 'hot' ? 'Hot Lead' : l.priority === 'warm' ? 'Warm Lead' : l.priority === 'cold' ? 'Cold Lead' : l.status;
+  return [
+    l.createdAt.slice(0, 10), l.name, phone, email, status,
+    /rent|studio|bedspace|partition/i.test(l.interest || '') ? 'Rent' : 'Sale',
+    l.interest || l.area || '', (l.notes || '').slice(0, 1000), '',
+    (l.channels?.join('+') || l.source || ''), l.nextFollowUp || '',
+    l.budgetAED || '', l.id,
+  ];
+}
+export const LEAD_EXPORT_HEADERS = ['Date', 'Name', 'Contact', 'E-mail', 'Status', 'Inquiry', 'Interest', 'Notes', 'Offers', 'Source', 'First Call', 'Budget AED', 'EstatePulse ID'];
+
+function sheetWebhookFor(store: CrmStore, userId: string): string | undefined {
+  const s = store.settings?.[userId];
+  if (s?.sheetAutoSync === false) return undefined;
+  return s?.sheetWebhookUrl || process.env.GOOGLE_SHEET_WEBHOOK_URL || undefined;
+}
+function assertPublicHttps(url: string): URL {
+  const parsed = new URL(url);
+  const host = parsed.hostname.toLowerCase();
+  if (parsed.protocol !== 'https:' || host === 'localhost' || host.endsWith('.local')
+    || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.)/.test(host)) {
+    throw new Error('Sheet webhook must be a public https:// URL (Google Apps Script web app).');
+  }
+  return parsed;
+}
+/** Append leads to Mark's Google Sheet via his Apps Script webhook.
+ * Marks sheetSyncedAt / sheetSyncError on each lead. */
+export async function syncLeadsToSheet(userId: string, leadIds?: string[]): Promise<{ synced: number; failed: number; configured: boolean; error?: string }> {
+  const store = load();
+  const webhook = sheetWebhookFor(store, userId);
+  const targets = store.leads.filter((l) => l.userId === userId && l.status !== 'junk'
+    && !l.sheetSyncedAt && (!leadIds || leadIds.includes(l.id)));
+  if (!webhook) return { synced: 0, failed: 0, configured: false };
+  if (!targets.length) return { synced: 0, failed: 0, configured: true };
+  try {
+    const url = assertPublicHttps(webhook);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 10_000);
+    try {
+      const res = await fetch(url, {
+        method: 'POST', signal: ctrl.signal, redirect: 'follow',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ headers: LEAD_EXPORT_HEADERS, rows: targets.map(leadSheetRow) }),
+      });
+      if (!res.ok) throw new Error(`Sheet webhook HTTP ${res.status}`);
+    } finally { clearTimeout(timer); }
+    const now = new Date().toISOString();
+    for (const l of targets) { l.sheetSyncedAt = now; delete l.sheetSyncError; }
+    save(store);
+    return { synced: targets.length, failed: 0, configured: true };
+  } catch (e: any) {
+    for (const l of targets) l.sheetSyncError = String(e.message || e).slice(0, 200);
+    save(store);
+    return { synced: 0, failed: targets.length, configured: true, error: e.message };
+  }
+}
+export const autoSheetSync = (userId: string, leadId: string) => { void syncLeadsToSheet(userId, [leadId]).catch(() => {}); };
 
 export function registerCrmRoutes(app: express.Express) {
   const r = express.Router();
@@ -271,14 +339,16 @@ export function registerCrmRoutes(app: express.Express) {
   // ---- Leads (Starter) ----
   r.get('/leads', requireAuth, requireSubscription(false), (req, res) => {
     const { status, q, submitted, priority } = req.query as Record<string, string>;
-    let leads = load().leads.filter((l) => l.userId === req.user!.id);
+    const allMine = load().leads.filter((l) => l.userId === req.user!.id);
+    let leads = allMine;
     if (status && LEAD_STATUSES.includes(status as LeadStatus)) leads = leads.filter((l) => l.status === status);
+    else if (req.query.includeJunk !== 'true') leads = leads.filter((l) => l.status !== 'junk');
     if (q) { const s = q.toLowerCase(); leads = leads.filter((l) => [l.name, l.contact, l.area, l.notes].join(' ').toLowerCase().includes(s)); }
     if (submitted === 'true') leads = leads.filter((l) => l.submittedAt);
     if (submitted === 'false') leads = leads.filter((l) => !l.submittedAt);
     if (priority) leads = leads.filter((l) => (l.importedPriority || qualifyLead(l).priority) === priority);
     leads.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    res.json({ leads: leads.map(enrich), counts: Object.fromEntries(LEAD_STATUSES.map((s) => [s, load().leads.filter((l) => l.userId === req.user!.id && l.status === s).length])) });
+    res.json({ leads: leads.map(enrich), total: allMine.filter((l) => l.status !== 'junk').length, junkTotal: allMine.filter((l) => l.status === 'junk').length, counts: Object.fromEntries(LEAD_STATUSES.map((s) => [s, allMine.filter((l) => l.status === s).length])) });
   });
 
   r.post('/leads', requireAuth, requireSubscription(false), (req, res) => {
@@ -295,7 +365,7 @@ export function registerCrmRoutes(app: express.Express) {
       createdAt: now, updatedAt: now,
     };
     lead.priority = qualifyLead(lead).priority;
-    const store = load(); store.leads.push(lead); save(store);
+    const store = load(); store.leads.push(lead); save(store); autoSheetSync(req.user!.id, lead.id);
     res.status(201).json({ lead: enrich(lead) });
   });
 
@@ -318,6 +388,11 @@ export function registerCrmRoutes(app: express.Express) {
     if (b.read !== undefined) lead.readAt = b.read ? new Date().toISOString() : undefined;
     if (b.status !== undefined) {
       if (!LEAD_STATUSES.includes(b.status)) return res.status(400).json({ error: `Status must be one of: ${LEAD_STATUSES.join(', ')}` });
+      if (b.status === 'junk' && lead.status !== 'junk') {
+        lead.previousStatus = lead.status; lead.junkReason = str(b.junkReason, 200) || 'Marked junk by Mark';
+        lead.junkedAt = new Date().toISOString(); lead.readAt = lead.readAt || lead.junkedAt; lead.nextFollowUp = undefined;
+      }
+      if (b.status !== 'junk' && lead.status === 'junk') { lead.junkReason = undefined; lead.junkedAt = undefined; lead.previousStatus = undefined; }
       lead.status = b.status;
     }
     lead.priority = qualifyLead(lead).priority;
@@ -359,6 +434,118 @@ export function registerCrmRoutes(app: express.Express) {
       store.leads.push(...fresh); save(store);
       res.status(201).json({imported:fresh.length,...preview,total:store.leads.filter(l=>l.userId===req.user!.id).length});
     }catch(e:any){res.status(400).json({error:e.message||'Lead import failed.'});}
+  });
+
+
+  // ---- Notifications: REAL unread new leads (imports/junk excluded) ----
+  r.get('/notifications', requireAuth, requireSubscription(false), (req, res) => {
+    const mine = load().leads.filter((l) => l.userId === req.user!.id && l.status !== 'junk');
+    const isImported = (l: Lead) => l.source === 'import' || (l.tags || '').includes('imported-');
+    const unreadNew = mine.filter((l) => !l.readAt && !isImported(l));
+    const today = new Date().toISOString().slice(0, 10);
+    const overdue = mine.filter((l) => l.nextFollowUp && l.nextFollowUp < today && !['closed', 'lost'].includes(l.status));
+    res.json({
+      unreadNew: unreadNew.length, overdue: overdue.length,
+      latest: [...unreadNew].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 10)
+        .map((l) => ({ id: l.id, name: l.name, interest: l.interest, source: l.channels?.join('+') || l.source, priority: l.priority, createdAt: l.createdAt })),
+    });
+  });
+
+  // ---- Excel / CSV export (2026 Leads sheet columns) ----
+  const exportLeads = (req: any) => load().leads
+    .filter((l) => l.userId === req.user!.id && (req.query.includeJunk === 'true' || l.status !== 'junk'))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  r.get('/leads/export.xlsx', requireAuth, requireSubscription(false), (req, res) => {
+    const rows = [LEAD_EXPORT_HEADERS, ...exportLeads(req).map(leadSheetRow)];
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="estatepulse-leads-${new Date().toISOString().slice(0, 10)}.xlsx"`);
+    res.send(xlsxFromRows(rows, '2026 Leads'));
+  });
+  r.get('/leads/export.csv', requireAuth, requireSubscription(false), (req, res) => {
+    const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csv = [LEAD_EXPORT_HEADERS, ...exportLeads(req).map(leadSheetRow)].map((r2) => r2.map(cell).join(',')).join('\r\n');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="estatepulse-leads-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.send('﻿' + csv);
+  });
+
+  // ---- Google Sheet auto-sync settings + manual sync ----
+  r.get('/settings/sheet-sync', requireAuth, requireSubscription(false), (req, res) => {
+    const s = load().settings?.[req.user!.id] || {};
+    const mine = load().leads.filter((l) => l.userId === req.user!.id && l.status !== 'junk');
+    res.json({
+      sheetWebhookUrl: s.sheetWebhookUrl || '', sheetUrl: s.sheetUrl || '',
+      sheetAutoSync: s.sheetAutoSync !== false,
+      configured: Boolean(s.sheetWebhookUrl || process.env.GOOGLE_SHEET_WEBHOOK_URL),
+      synced: mine.filter((l) => l.sheetSyncedAt).length,
+      pending: mine.filter((l) => !l.sheetSyncedAt).length,
+      lastError: mine.find((l) => l.sheetSyncError)?.sheetSyncError || null,
+    });
+  });
+  r.put('/settings/sheet-sync', requireAuth, requireSubscription(false), (req, res) => {
+    const webhook = str(req.body?.sheetWebhookUrl, 500);
+    if (webhook) { try { assertPublicHttps(webhook); } catch (e: any) { return res.status(400).json({ error: e.message }); } }
+    const store = load(); store.settings = store.settings || {};
+    store.settings[req.user!.id] = {
+      ...store.settings[req.user!.id],
+      sheetWebhookUrl: webhook, sheetUrl: str(req.body?.sheetUrl, 500),
+      sheetAutoSync: req.body?.sheetAutoSync !== false,
+    };
+    save(store); res.json({ ok: true });
+  });
+  r.post('/leads/sheet-sync', requireAuth, requireSubscription(false), async (req, res) => {
+    const result = await syncLeadsToSheet(req.user!.id);
+    if (!result.configured) return res.status(400).json({ error: 'No Google Sheet webhook saved yet. Paste your Apps Script web-app URL in Pipeline sheet sync, or download the Excel file instead.', ...result });
+    res.json(result);
+  });
+
+  // ---- Junk: mark / restore / auto-clean sweep ----
+  const junkLead = (lead: Lead, reason: string) => {
+    if (lead.status !== 'junk') lead.previousStatus = lead.status;
+    lead.status = 'junk'; lead.junkReason = reason; lead.junkedAt = new Date().toISOString();
+    lead.readAt = lead.readAt || lead.junkedAt; lead.nextFollowUp = undefined;
+  };
+  r.post('/leads/:id/junk', requireAuth, requireSubscription(false), (req, res) => {
+    const store = load();
+    const lead = store.leads.find((l) => l.id === req.params.id && l.userId === req.user!.id);
+    if (!lead) return res.status(404).json({ error: 'Lead not found.' });
+    junkLead(lead, str(req.body?.reason, 200) || 'Marked junk by Mark');
+    lead.updatedAt = new Date().toISOString(); save(store);
+    res.json({ lead: enrich(lead) });
+  });
+  r.post('/leads/:id/restore', requireAuth, requireSubscription(false), (req, res) => {
+    const store = load();
+    const lead = store.leads.find((l) => l.id === req.params.id && l.userId === req.user!.id);
+    if (!lead) return res.status(404).json({ error: 'Lead not found.' });
+    lead.status = lead.previousStatus && lead.previousStatus !== 'junk' ? lead.previousStatus : 'new';
+    lead.junkReason = undefined; lead.junkedAt = undefined; lead.previousStatus = undefined;
+    lead.updatedAt = new Date().toISOString(); save(store);
+    res.json({ lead: enrich(lead) });
+  });
+  r.post('/leads/junk-sweep', requireAuth, requireSubscription(false), (req, res) => {
+    const store = load();
+    const mine = store.leads.filter((l) => l.userId === req.user!.id && l.status !== 'junk'
+      && !['closed', 'offer', 'viewing'].includes(l.status));
+    let junked = 0; const reasons: Record<string, number> = {};
+    for (const lead of mine) {
+      const reason = detectJunkLead(lead);
+      if (reason) { junkLead(lead, reason); lead.updatedAt = new Date().toISOString(); junked++; reasons[reason] = (reasons[reason] || 0) + 1; }
+    }
+    const groups = new Map<string, Lead[]>();
+    for (const lead of mine.filter((l) => l.status !== 'junk' && !l.budgetAED)) {
+      const key = normKey(lead.contact || lead.whatsapp || lead.name);
+      if (key.length >= 4) groups.set(key, [...(groups.get(key) || []), lead]);
+    }
+    for (const group of groups.values()) {
+      if (group.length < 3) continue;
+      const sorted = [...group].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      for (const dup of sorted.slice(1)) {
+        junkLead(dup, 'Repeated no-budget duplicate'); dup.updatedAt = new Date().toISOString();
+        junked++; reasons['Repeated no-budget duplicate'] = (reasons['Repeated no-budget duplicate'] || 0) + 1;
+      }
+    }
+    save(store);
+    res.json({ junked, reasons, junkTotal: store.leads.filter((l) => l.userId === req.user!.id && l.status === 'junk').length });
   });
 
   // ---- Auto-reply template (generation only, never sends) ----
@@ -523,8 +710,11 @@ export function registerCrmRoutes(app: express.Express) {
       sourceKey, status: 'new', createdAt: now, updatedAt: now,
     };
     lead.priority = qualifyLead(lead).priority;
+    const junkReason = detectJunkLead({ ...lead, message: str(body.message, 1500) });
+    if (junkReason) { lead.status = 'junk'; lead.junkReason = junkReason; lead.junkedAt = now; lead.readAt = now; lead.priority = 'cold'; }
     store.leads.push(lead); save(store);
-    res.status(201).json({ ok: true, duplicate: false, leadId: lead.id, priority: lead.priority });
+    if (!junkReason) autoSheetSync(ownerId, lead.id);
+    res.status(201).json({ ok: true, duplicate: false, leadId: lead.id, priority: lead.priority, junk: Boolean(junkReason), junkReason });
   });
 
   // ---- Public off-plan portal enquiry (/offplan, no login) ----
@@ -640,17 +830,23 @@ export function registerCrmRoutes(app: express.Express) {
       fields.goldenVisa ? `Golden Visa interest: ${fields.goldenVisa}` : undefined,
       str(b.message, 1000) ? `Message: ${str(b.message, 1000)}` : undefined,
     ].filter(Boolean).join('\n').slice(-6000);
+    const junkReason = !existing ? detectJunkLead({ name, contact, whatsapp, budgetAED: fields.budgetAED, interest, message: str(b.message, 1000) }) : null;
+    if (junkReason) {
+      draft.status = 'junk'; draft.junkReason = junkReason; draft.junkedAt = now; draft.readAt = now;
+      draft.priority = 'cold'; draft.nextFollowUp = undefined;
+    }
     if (existing) {
       Object.assign(existing, draft, { id: existing.id, status: existing.status, createdAt: existing.createdAt });
     } else {
       store.leads.push(draft);
     }
     save(store);
+    if (!junkReason && !existing) autoSheetSync(ownerId, draft.id);
     const first = name.split(/\s+/)[0];
     const questions = q.missing.slice(0, 4);
     res.status(existing ? 200 : 201).json({
       ok: true, duplicate: Boolean(existing), leadId: draft.id, channels,
-      shouldAutoReply: !alreadyAutoReplied, alreadyAutoReplied,
+      shouldAutoReply: !alreadyAutoReplied && !junkReason && draft.status !== 'junk', alreadyAutoReplied, junk: draft.status === 'junk', junkReason: draft.junkReason,
       autoReplyChannel: draft.autoReplyChannel, priority: draft.priority, score: q.score,
       acknowledgement: `Hi ${first}, thanks for your enquiry about ${interest}. I have received your details and will confirm the details for you shortly. — Mark, Master Dubai Realtor`,
       questions,
