@@ -7,7 +7,7 @@ export const PublicNav:React.FC<{active:string}>=({active})=>{
   return <nav aria-label="Main" className="border-t border-emerald-900/10 bg-white">
     <div className="ep-scroll mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto px-3 py-2 sm:px-4">
       {links.map(([k,label,href])=><a key={k} href={href} aria-current={active===k?'page':undefined} className={`min-h-11 shrink-0 rounded-full px-4 py-2.5 text-sm font-black ${active===k?'bg-[#087A52] text-white':'bg-[#FAF8F3] text-[#0F2A44] ring-1 ring-emerald-900/10'}`}>{label}</a>)}
-      <a href="/" className="ml-auto min-h-11 shrink-0 rounded-full bg-[#0F2A44] px-5 py-2.5 text-sm font-black text-white">Broker Login</a>
+      <a href="/login" className="ml-auto min-h-11 shrink-0 whitespace-nowrap rounded-full bg-[#0F2A44] px-5 py-2.5 text-sm font-black text-white">Broker Login</a>
     </div>
   </nav>;
 };

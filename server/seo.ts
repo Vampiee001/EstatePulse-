@@ -98,6 +98,7 @@ function metaFor(pathname: string, projects: SeoProject[]): Meta {
           { '@type': 'ListItem', position: 1, name: 'UAE Off-Plan Properties', item: `${BASE}/offplan` },
           { '@type': 'ListItem', position: 2, name: p.name, item: `${BASE}/property/${p.id}` }] }, faqLd] };
   }
+  if (/^\/login\/?$/.test(pathname)) return { title: 'Broker Login — EstatePulse', description: 'Broker login for EstatePulse. Clients can browse UAE off-plan projects without an account.', canonical: `${BASE}/login`, image: HERO, type: 'website', noindex: true, jsonLd: [] };
   if (/^\/offer\//.test(pathname)) return { title: 'Sales Offer — Master Dubai Realtor', description: 'Private sales offer prepared by Mark Stephen, Master Dubai Realtor.', canonical: `${BASE}${pathname}`, image: HERO, type: 'website', noindex: true, jsonLd: [] };
   return {
     title: 'UAE Off-Plan Properties | Master Dubai Realtor — EstatePulse',

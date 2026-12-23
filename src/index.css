@@ -200,7 +200,7 @@ img.absolute{ height:100%; }
   button,[role="button"],select,input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),textarea{
     min-height:44px;
   }
-  a[class*="rounded-full"],a[class*="rounded-xl"],a[class*="rounded-lg"]{
+  a[class*="rounded-full"]:not(.hidden),a[class*="rounded-xl"]:not(.hidden),a[class*="rounded-lg"]:not(.hidden){
     min-height:44px; display:inline-flex; align-items:center; justify-content:center;
   }
   input[type="checkbox"],input[type="radio"]{ width:20px; height:20px; flex-shrink:0; }

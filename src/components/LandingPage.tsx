@@ -146,7 +146,7 @@ const PLANS = [
 ];
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billingNotice }) => {
-  const [mode, setMode] = useState<'signup' | 'login'>('signup');
+  const [mode, setMode] = useState<'signup' | 'login'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -219,21 +219,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-300 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/30"><Building2 className="w-5 h-5 text-slate-950" /></span>
-            <span className="font-display font-bold text-white text-lg tracking-tight">
+            <span className="font-display font-bold text-white text-base sm:text-lg tracking-tight whitespace-nowrap">
               EstatePulse <span className="text-amber-400">UAE</span>
             </span>
           </div>
           <div className="flex items-center gap-2 text-sm sm:gap-3">
-            <a href="/offplan" className="inline-flex min-h-11 items-center font-semibold text-emerald-300 hover:text-emerald-200">UAE Off-Plan</a>
+            <a href="/offplan" className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap font-semibold text-emerald-300 hover:text-emerald-200">Off-Plan</a>
             <a href="/book/mark" className="hidden min-h-11 items-center text-slate-300 hover:text-white min-[430px]:inline-flex">Book a meeting</a>
             <button
               onClick={() => {
                 switchMode('login');
                 document.getElementById('auth-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
               }}
-              className="min-h-11 px-3.5 py-2 rounded-xl border border-slate-700 text-slate-200 hover:border-amber-500"
+              className="min-h-11 shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl border border-slate-700 text-slate-200 hover:border-amber-500"
             >
-              Log in
+              Broker Login
             </button>
           </div>
         </div>
@@ -297,6 +297,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAuthenticated, billi
           </div>
 
           <div id="auth-box" className="scroll-mt-20 bg-[#07182e]/90 backdrop-blur-xl border border-amber-500/25 rounded-3xl p-4 sm:p-6 shadow-2xl shadow-black/60">
+            <h2 className="font-display text-xl font-black text-white">Broker Login</h2>
+            <p className="mt-1 mb-4 text-sm text-slate-300">For Mark and brokers only. Clients: browse <a href="/offplan" className="font-bold text-emerald-300 underline">UAE off-plan projects</a> — no account needed.</p>
             <div className="flex rounded-lg bg-slate-950 border border-slate-800 p-1 mb-5 text-sm">
               {(['signup', 'login'] as const).map((m) => (
                 <button

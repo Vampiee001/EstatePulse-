@@ -381,10 +381,10 @@ export function OffplanPortal() {
       {/* Header */}
       <header className="sticky top-0 z-40 border-b border-emerald-900/10 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-700 text-white"><Building2 className="h-5 w-5" /></span>
-            <div className="leading-tight">
-              <p className="font-bold text-slate-900">Master Dubai Realtor</p>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white"><Building2 className="h-5 w-5" /></span>
+            <div className="min-w-0 leading-tight">
+              <p className="whitespace-nowrap font-bold text-slate-900">Master Dubai Realtor</p>
               <p className="truncate text-xs text-slate-500">Mark Stephen · Broker · UAE Off-Plan</p>
             </div>
           </div>
@@ -393,10 +393,10 @@ export function OffplanPortal() {
               <Copy className="h-4 w-4" />{copied ? 'Copied!' : 'Copy link'}
             </button>
             <a href={`https://wa.me/?text=${encodeURIComponent(`${shareText} ${portalUrl}`)}`} target="_blank" rel="noreferrer"
-              className="hidden min-h-11 items-center gap-1.5 rounded-full bg-emerald-700 px-3.5 py-2 text-[13px] font-semibold text-white min-[400px]:flex">
+              className="hidden min-h-11 items-center gap-1.5 rounded-full bg-emerald-700 px-3.5 py-2 text-[13px] font-semibold text-white sm:flex">
               <Share2 className="h-4 w-4" />Share
             </a>
-            <a href="/" className="flex min-h-11 items-center rounded-full bg-[#0F2A44] px-4 py-2 text-[13px] font-black text-white">Broker Login</a>
+            <a href="/login" className="flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full bg-[#0F2A44] px-4 py-2 text-[13px] font-black text-white">Broker Login</a>
           </div>
         </div>
         <PublicNav active="offplan" />
@@ -699,7 +699,7 @@ export function OffplanPortal() {
       <footer className="border-t border-emerald-900/10 bg-white py-6">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-center text-xs text-slate-500 sm:flex-row sm:text-left">
           <p><strong className="text-slate-700">Mark Stephen</strong> · Master Dubai Realtor (broker) · UAE off-plan specialist</p>
-          <nav aria-label="Site" className="flex flex-wrap justify-center gap-x-3 gap-y-1"><a href="/offplan" className="font-semibold text-emerald-700">Off-plan projects</a><a href="/agent/mark" className="font-semibold text-emerald-700">About Mark</a><a href="/book/mark" className="font-semibold text-emerald-700">Book a meeting</a><a href="/" className="font-semibold text-emerald-700">EstatePulse for brokers</a></nav>
+          <nav aria-label="Site" className="flex flex-wrap justify-center gap-x-3 gap-y-1"><a href="/offplan" className="font-semibold text-emerald-700">Off-plan projects</a><a href="/agent/mark" className="font-semibold text-emerald-700">About Mark</a><a href="/book/mark" className="font-semibold text-emerald-700">Book a meeting</a><a href="/login" className="font-semibold text-emerald-700">EstatePulse for brokers</a></nav>
         </div>
       </footer>
 

@@ -11,7 +11,8 @@ const DISMISS_DAYS = 7;
  * Mark's Android phone this banner is the visible way to add EstatePulse to
  * the home screen. Shows the native prompt when Chrome offers it, otherwise
  * opens step-by-step instructions. Hidden once installed or dismissed
- * (reappears after 7 days).
+ * (reappears after 7 days). Stacked ABOVE the Vampiee AI pill
+ * (bottom 5.75rem + its height) so the two never overlap on mobile.
  */
 export const InstallBanner: React.FC = () => {
   const { isInstallable, isInstalled, install } = usePWAInstall();
@@ -51,17 +52,17 @@ export const InstallBanner: React.FC = () => {
       <div
         role="region"
         aria-label="Install EstatePulse app"
-        className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 md:hidden"
+        className="fixed inset-x-3 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-40 md:hidden"
       >
         <div className="flex items-center gap-3 rounded-2xl border border-emerald-500/40 bg-[#0B1220]/97 p-3 shadow-2xl shadow-black/50 backdrop-blur-xl">
           <img src="/pwa-192x192.png" alt="" className="h-11 w-11 shrink-0 rounded-xl" />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold leading-tight text-white">Install EstatePulse</p>
+            <p className="whitespace-nowrap text-[13px] font-bold leading-tight text-white">Install EstatePulse</p>
             <p className="truncate text-xs text-slate-400">Leads &amp; off-plan on your home screen</p>
           </div>
           <button
             onClick={handleInstall}
-            className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-sm font-bold text-white shadow-md shadow-emerald-600/25 active:scale-95"
+            className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 text-sm font-bold text-white shadow-md shadow-emerald-600/25 active:scale-95"
           >
             <Download className="h-4 w-4" /> Install
           </button>

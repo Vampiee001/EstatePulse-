@@ -7,7 +7,7 @@ const AgentBioPage = React.lazy(() => import('./components/AgentOffer').then(m =
 const PropertySharePage = React.lazy(() => import('./components/AgentOffer').then(m => ({ default: m.PropertySharePage })));
 const OfferPage = React.lazy(() => import('./components/AgentOffer').then(m => ({ default: m.OfferPage })));
 const OfferBuilderSection = React.lazy(() => import('./components/AgentOffer').then(m => ({ default: m.OfferBuilderSection })));
-import { clearToken, fetchMe, openBillingPortal, startCheckout, type AccountUser } from './lib/auth';
+import { clearToken, fetchMe, getToken, openBillingPortal, startCheckout, type AccountUser } from './lib/auth';
 import { Header, NAV } from './components/Header';
 const lazySection = (load: () => Promise<any>, name: string): React.LazyExoticComponent<React.ComponentType<any>> => React.lazy(() => load().then(m => ({ default: m[name] })));
 const LeadGenSection = lazySection(() => import('./components/LeadGenSection'), 'LeadGenSection');
@@ -57,7 +57,13 @@ export default function App() {
   // Public UAE off-plan portal — same service, no login (/offplan).
   if (typeof window !== 'undefined') {
     const path = window.location.pathname;
-    if (/^\/(offplan|off-plan)\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><OffplanPortal /><VampieeAssistant /></></React.Suspense>;
+    if (/^\/(offplan|off-plan)\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><OffplanPortal /><VampieeAssistant /><InstallBanner /></></React.Suspense>;
+    // Broker login is its own clear route; clients never need an account.
+    if (/^\/login\/?$/.test(path)) return <BrokerApp />;
+    // Root defaults to the client off-plan portal (no login wall). If Mark
+    // is already logged in on this device (installed PWA start_url is /),
+    // open his broker app instead.
+    if (path === '/' && !getToken()) return <React.Suspense fallback={<PageFallback />}><><OffplanPortal /><VampieeAssistant /><InstallBanner /></></React.Suspense>;
     if (/^\/news\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><NewsPage /><VampieeAssistant /></></React.Suspense>;
     if (/^\/secondary\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><SecondaryPage /><VampieeAssistant /></></React.Suspense>;
     if (/^\/book\/mark\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><PublicBookingPage /><VampieeAssistant /></></React.Suspense>;
