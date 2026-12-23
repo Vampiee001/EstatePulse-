@@ -36,6 +36,7 @@ const BusinessSection = lazySection(() => import('./components/WorkspaceSections
 const CopilotAssistantDrawer = lazySection(() => import('./components/CopilotAssistantDrawer'), 'CopilotAssistantDrawer');
 const PageFallback = () => <div className="min-h-[60vh] bg-[#F4F7F5]" aria-label="Loading" />;
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { InstallBanner } from './components/InstallBanner';
 import { INITIAL_INVENTORY } from './data/mockInventory';
 import { INITIAL_BROKER_PROPERTIES } from './data/mockBrokerProperties';
 import { InventoryProperty, BrokerProperty } from './types';
@@ -193,7 +194,7 @@ function BrokerApp() {
   }
 
   if (!account) {
-    return <React.Suspense fallback={<PageFallback />}><><LandingPage onAuthenticated={setAccount} billingNotice={billingNotice} /><VampieeAssistant /></></React.Suspense>;
+    return <React.Suspense fallback={<PageFallback />}><><LandingPage onAuthenticated={setAccount} billingNotice={billingNotice} /><VampieeAssistant /><InstallBanner /></></React.Suspense>;
   }
 
   return (
@@ -434,6 +435,9 @@ function BrokerApp() {
 
       {/* Offline Connectivity Indicator */}
       <OfflineIndicator />
+
+      {/* Mobile install prompt (Android home screen) */}
+      <InstallBanner />
     </div>
   );
 }

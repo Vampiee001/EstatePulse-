@@ -14,15 +14,24 @@ export default defineConfig(() => {
         includeAssets: ['apple-touch-icon.png', 'icon.svg', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
           id: '/',
-          name: 'EstatePulse UAE - Real Estate AI Broker Copilot',
+          name: 'EstatePulse — Master Dubai Realtor',
           short_name: 'EstatePulse',
-          description: 'AI Real Estate Brokerage Copilot specialized in Dubai & Sharjah markets.',
-          theme_color: '#F4F7F5',
-          background_color: '#F4F7F5',
+          description: 'Mark Stephen, Master Dubai Realtor: UAE off-plan projects, lead Pipeline, qualification and booking in one app.',
+          lang: 'en-AE',
+          dir: 'ltr',
+          categories: ['business', 'productivity'],
+          theme_color: '#0B1220',
+          background_color: '#0B1220',
           display: 'standalone',
+          display_override: ['standalone', 'minimal-ui'],
           orientation: 'portrait-primary',
           start_url: '/',
           scope: '/',
+          shortcuts: [
+            { name: 'UAE Off-Plan', short_name: 'Off-Plan', description: 'Browse UAE off-plan projects', url: '/offplan', icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }] },
+            { name: 'Secondary Market', short_name: 'Secondary', description: 'Resale and rent listings', url: '/secondary', icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }] },
+            { name: 'Book a Meeting', short_name: 'Book', description: 'Book a meeting or site visit with Mark', url: '/book/mark', icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }] },
+          ],
           icons: [
             {
               src: '/pwa-192x192.png',
@@ -46,6 +55,11 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          cleanupOutdatedCaches: true,
+          // Offline navigation falls back to the app shell; API/data routes
+          // are never served from cache (leads must always be live).
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api\//],
         },
         devOptions: {
           enabled: true,
