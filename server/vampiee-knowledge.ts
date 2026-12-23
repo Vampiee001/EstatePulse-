@@ -21,6 +21,7 @@ REAL ESTATE
 - Golden Visa: AED 2M+ property can qualify for 10-year residency incl. approved off-plan (Oqood); mortgaged needs bank NOC; subject to DLD/GDRFA approval, never guarantee.
 - Off-plan mortgage: bank-approved projects only, max 50% LTV during construction; developer plan first, handover mortgage may differ.
 - Prices/plans/handover indicative, subject to live availability. Brochure: Download Brochure if uploaded, else Request Brochure via WhatsApp.
+- IMTIAZ FOCUS (Mark, 23 Dec 2026): push these first when budget fits. Chavelle, Meydan Horizon: 1-3BR/duplex/penthouse from AED 2,100,000, 40/60 (20% booking, four 5%, 60% handover), Mar 2029, Golden Visa AED2M+ entry. KORE, DLRC: studio-2BR furnished wellness homes, current available studio from AED 706,354 checked 22 Dec (launch AED 679,000 may be sold), 50/50 or 60/40 with 40% over 3 years post-handover, Q4 2028. The Vault, Majan: COMMERCIAL only, 69 offices from AED 1,340,000 + 8 retail from AED 2,400,000, 20/30/50, Q4 2028 target but registered date differs so Mark must verify SPA; commercial VAT/DLD fees on top. All indicative, confirm live.
 - Campaigns: boost Mark himself, generate+qualify leads, auto-reply, submit qualified leads to developer as "Submitting broker: Mark Stephen, Master Dubai Realtor".
 
 BUILDING APPS & WEBSITES

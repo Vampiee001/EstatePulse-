@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Building2, ExternalLink, Newspaper, RefreshCw, Sparkles } from 'lucide-react';
-import { PROJECTS } from './OffplanPortal';
+import { PROJECTS, IMTIAZ_FOCUS_IDS } from './OffplanPortal';
 
 export const PublicNav:React.FC<{active:string}>=({active})=>{
   const links=[['offplan','Off-Plan','/offplan'],['secondary','Secondary','/secondary'],['news','News','/news'],['bio','Bio','/agent/mark'],['book','Book','/book/mark']];
@@ -36,7 +36,7 @@ export const NewsPage:React.FC=()=>{
   useEffect(()=>{document.title='UAE Business & Real Estate News | Master Dubai Realtor';load();},[]);
   const topics=['All','Real Estate','Upcoming Projects','Golden Visa','Business'];
   const shown=items.filter(i=>topic==='All'||i.topic===topic);
-  const upcoming=[...PROJECTS].filter(p=>p.inventoryStatus==='Available').sort((a,b)=>Number(a.priceFrom.replace(/[^0-9]/g,''))-Number(b.priceFrom.replace(/[^0-9]/g,''))).slice(0,6);
+  const upcoming=[...PROJECTS].filter(p=>p.inventoryStatus!=='Verify availability').sort((a,b)=>{const r=(x:typeof a)=>{const i=IMTIAZ_FOCUS_IDS.indexOf(x.id);return i===-1?99:i;};return r(a)-r(b)||Number(a.priceFrom.replace(/[^0-9]/g,''))-Number(b.priceFrom.replace(/[^0-9]/g,''));}).slice(0,6);
   return <Shell active="news">
     <h1 className="flex items-center gap-2 text-[28px] font-black text-[#0F2A44]"><Newspaper className="h-7 w-7 text-[#087A52]"/> Business News</h1>
     <p className="mt-1 max-w-2xl text-sm text-[#52606D]">UAE business & real-estate headlines only — positive and neutral updates, upcoming projects and market opportunities. No bad-news topics.</p>

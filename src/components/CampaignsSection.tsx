@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Megaphone, Copy, Check, Save, Plus, Trash2, RefreshCw, ShieldCheck, ExternalLink, MessageCircle } from 'lucide-react';
-import { PROJECTS, cleanCredit, type Project } from './OffplanPortal';
+import { PROJECTS, IMTIAZ_FOCUS_IDS, cleanCredit, type Project } from './OffplanPortal';
 
 /**
  * Campaigns tab: build a complete Meta campaign plan inside EstatePulse —
@@ -97,8 +97,10 @@ async function copyText(text: string) {
 }
 
 export const CampaignsSection: React.FC = () => {
-  const sorted = useMemo(() => [...PROJECTS].sort((a, b) =>
-    (a.inventoryStatus === 'Available' ? 0 : 1) - (b.inventoryStatus === 'Available' ? 0 : 1)), []);
+  const sorted = useMemo(() => [...PROJECTS].sort((a, b) => {
+    const r = (x: Project) => { const i = IMTIAZ_FOCUS_IDS.indexOf(x.id); return i === -1 ? 99 : i; };
+    return r(a) - r(b) || (a.inventoryStatus === 'Available' ? 0 : 1) - (b.inventoryStatus === 'Available' ? 0 : 1);
+  }), []);
   const [saved, setSaved] = useState<Campaign[]>([]);
   const [form, setForm] = useState<Campaign>(() => blankCampaign(sorted[0]));
   const [msg, setMsg] = useState<string | null>(null);

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Building2, Copy, Download, MessageCircle, Share2 } from 'lucide-react';
-import { PROJECTS, cleanCredit } from './OffplanPortal';
+import { PROJECTS, IMTIAZ_FOCUS_IDS, cleanCredit } from './OffplanPortal';
 import { BrochureButton } from './VampieeAssistant';
 
 const aed = (n?: number) => n ? `AED ${Math.round(n).toLocaleString()}` : 'Price on enquiry';
@@ -46,7 +46,7 @@ const StickyBar = ({ children }: any) => <div className="fixed inset-x-3 bottom-
 export const AgentBioPage: React.FC = () => {
   const [agent, setAgent] = useState<any>(DEFAULT_AGENT);
   useEffect(() => { api('/api/public/agent').then(d => setAgent({ ...DEFAULT_AGENT, ...d.agent })).catch(() => {}); }, []);
-  const featured = PROJECTS.filter(p => p.inventoryStatus === 'Available').slice(0, 6);
+  const featured = [...PROJECTS].sort((a,b)=>{const r=(x:typeof a)=>{const i=IMTIAZ_FOCUS_IDS.indexOf(x.id);return i===-1?99:i;};return r(a)-r(b);}).filter(p => p.inventoryStatus !== 'Verify availability').slice(0, 6);
   return <Shell>
     <div className="overflow-hidden rounded-[28px] bg-white shadow-sm">
       <div className="relative overflow-hidden bg-[#0B3B2E] px-5 pb-6 pt-10 text-white sm:p-8 sm:pt-14">

@@ -105,7 +105,7 @@ const hideOnError = (e: React.SyntheticEvent<HTMLImageElement>) => {
 };
 
 const STATS = [
-  { value: '32', label: 'Projects with inventory' },
+  { value: '37', label: 'Projects with inventory' },
   { value: 'AED 510K+', label: 'Indicative entry prices' },
   { value: 'AED 2M+', label: 'Golden Visa options' },
   { value: '1-to-1', label: 'Personal broker guidance' },

@@ -165,12 +165,12 @@ export const PROJECTS: Project[] = [
     source:'OffPlan Insider project page, verified with developer', sourceUrl:'https://offplaninsider.com/projects/the-grounds-by-aldar/', sourceDate:'14 Dec 2026',
     photoCredit:'Developer marketing image © Aldar, via OffPlan Insider', photoSourceUrl:'https://offplaninsider.com/projects/the-grounds-by-aldar/',
     budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['3+ years'], inventoryStatus:'Available', inventoryNote:'Phase 1 townhouses/twin villas shown Available; bookings by appointment', lastChecked:'21 Dec 2026' },
-  { id:'chavelle-imtiaz-meydan', name:'Chavelle by Imtiaz', developer:'Imtiaz Developments', emirate:'Dubai', area:'Mohammed Bin Rashid City / Meydan', photo:'https://media.offplaninsider.com/2026/12/chavelle-by-imtiaz-tower-meydan-skyline-800.webp',
+  { id:'chavelle-imtiaz-meydan', name:'Chavelle by Imtiaz', developer:'Imtiaz Developments', emirate:'Dubai', area:'Meydan Horizon', photo:'https://media.offplaninsider.com/2026/12/chavelle-by-imtiaz-tower-meydan-skyline-800.webp',
     usp:'Meydan Horizon launch — 60% on handover, Golden Visa entry', highlights:['1 BR 800 sq ft from AED 2.1M','40/60 plan, only 20% on booking','Launched 8 Dec 2026'],
     goldenVisa:true, gvLabel:'Golden Visa AED 2M+', beds:[1,2,3], bedsLabel:'1 – 3 BR + duplex/penthouse', priceFrom:'AED 2,100,000', planLabel:'20/5/5/5/5/60', handoverLabel:'Mar 2029',
     source:'OffPlan Insider project page, verified with developer', sourceUrl:'https://offplaninsider.com/projects/chavelle-by-imtiaz/', sourceDate:'18 Dec 2026',
     photoCredit:'Developer marketing image © Imtiaz Developments, via OffPlan Insider', photoSourceUrl:'https://offplaninsider.com/projects/chavelle-by-imtiaz/',
-    budgetBands:['2m+'], planStyles:['Construction-linked','Post-handover'], handover:['2-3 years'], inventoryStatus:'Available', inventoryNote:'All unit types shown Available on developer price list', lastChecked:'21 Dec 2026' },
+    budgetBands:['2m+'], planStyles:['Construction-linked','Post-handover'], handover:['2-3 years'], inventoryStatus:'Available', inventoryNote:'Focus project — unit types shown Available, confirm live allocation', lastChecked:'23 Dec 2026' },
   { id:'marsa-view-imkan', name:'Marsa View Residences', developer:'IMKAN Properties', emirate:'Abu Dhabi', area:'Al Reem Island', photo:'https://media.offplaninsider.com/2026/12/marsa-view-residences-balcony-sea-view-2400.webp',
     usp:'Waterfront Al Reem launch, 60% on handover', highlights:['232 homes, 1–4 BR, direct beach access','1 BR from AED 1.75M, 40/60 plan','Launched December 2026'],
     goldenVisa:true, gvLabel:'Golden Visa possible (2M+ units)', beds:[1,2,3], bedsLabel:'1 – 4 BR', priceFrom:'AED 1,750,000', planLabel:'40/60', handoverLabel:'Q1 2030',
@@ -259,8 +259,22 @@ export const PROJECTS: Project[] = [
     photoCredit:'Developer marketing image © Samana Collecta', photoSourceUrl:'https://uae.hsproperty.ae/off-plan-projects/',
     budgetBands:['1-2m','2m+'], planStyles:['Construction-linked','1% monthly style','Post-handover'], handover:['3+ years'], inventoryStatus:'Available', inventoryNote:'On sale — first release, confirm allocation', lastChecked:'21 Dec 2026' },
 
+  // --- Mark's Imtiaz focus (23 Dec 2026); sources internal only, never shown publicly ---
+  { id:'kore-imtiaz-dlrc', name:'KORE by Imtiaz', developer:'Imtiaz Developments', emirate:'Dubai', area:'Dubai Land Residence Complex (DLRC)', photo:'https://smproperties.ae/images/projects/kore-1.jpg',
+    usp:'Wellness-focused furnished homes — post-handover plan option', highlights:['Current available studio from AED 706,354 checked 22 Dec; launch price was AED 679,000','50/50 plan or 60/40 with 40% over 3 years after handover','Studio, 1 and 2 BR; gym, padel, rooftop pools and recovery spaces'],
+    goldenVisa:false, beds:[0,1,2], bedsLabel:'Studio – 2 BR', priceFrom:'AED 706,354', planLabel:'20% down · 50/50 or 60/40 post-handover', handoverLabel:'Q4 2028',
+    source:'Developer factsheet via broker project pages + current price list checked 22 Dec 2026', sourceUrl:'https://impalarealestate.com/projects/kore-by-imtiaz/', sourceDate:'22 Dec 2026',
+    photoCredit:'Developer marketing image © Imtiaz Developments', photoSourceUrl:'https://smproperties.ae/blog-kore-by-imtiaz-dubai-land-residence-complex',
+    budgetBands:['under-1m','1-2m'], planStyles:['Construction-linked','Post-handover'], handover:['2-3 years'], inventoryStatus:'Available', inventoryNote:'Focus project — 18 released homes unsold checked 22 Dec 2026', lastChecked:'23 Dec 2026' },
+  { id:'the-vault-imtiaz-majan', name:'The Vault by Imtiaz', developer:'Imtiaz Developments', emirate:'Dubai', area:'Majan', photo:'https://graf.ae/images/projects/the-vault/hero.webp',
+    usp:'Commercial focus: boutique freehold offices + retail in Majan', highlights:['69 offices from 676 sq ft and 8 retail units from 893 sq ft','Offices from AED 1,340,000; retail from AED 2,400,000','Commercial purchase: confirm VAT, DLD fee and live unit before booking'],
+    goldenVisa:false, beds:[], bedsLabel:'Offices & retail (commercial)', priceFrom:'AED 1,340,000', planLabel:'20/30/50', handoverLabel:'Q4 2028 target — verify',
+    source:'Developer launch terms + current price list checked 22 Dec 2026; DLD planned completion differs', sourceUrl:'https://impalarealestate.com/projects/the-vault-by-imtiaz/', sourceDate:'22 Dec 2026',
+    photoCredit:'Developer marketing image © Imtiaz Developments', photoSourceUrl:'https://graf.ae/imtiaz/the-vault/',
+    budgetBands:['1-2m','2m+'], planStyles:['Construction-linked'], handover:['2-3 years'], inventoryStatus:'Limited', inventoryNote:'Focus project — 2 units unsold on checked price list 22 Dec; handover date to verify in SPA', lastChecked:'23 Dec 2026' },
 ];
 
+export const IMTIAZ_FOCUS_IDS = ['chavelle-imtiaz-meydan','kore-imtiaz-dlrc','the-vault-imtiaz-majan'];
 
 const EMIRATES = ['All UAE', 'Dubai', 'Abu Dhabi', 'Sharjah', 'Ras Al Khaimah'];
 const BUDGETS = [
@@ -326,6 +340,7 @@ export function OffplanPortal() {
   );
   const priceNum = (p: Project) => Number(p.priceFrom.replace(/[^0-9]/g, '')) || Number.MAX_SAFE_INTEGER;
   const invRank = (p: Project) => (p.inventoryStatus === 'Available' ? 0 : p.inventoryStatus === 'Limited' ? 1 : 2);
+  const focusRank = (p: Project) => { const i = IMTIAZ_FOCUS_IDS.indexOf(p.id); return i === -1 ? 99 : i; };
   const filtered = PROJECTS.filter((p) =>
     (emirate === 'All UAE' || p.emirate === emirate) &&
     (!area || p.area === area) &&
@@ -337,7 +352,7 @@ export function OffplanPortal() {
   ).sort((a, b) =>
     sortBy === 'price-asc' ? priceNum(a) - priceNum(b)
     : sortBy === 'price-desc' ? priceNum(b) - priceNum(a)
-    : invRank(a) - invRank(b) || priceNum(a) - priceNum(b),
+    : focusRank(a) - focusRank(b) || invRank(a) - invRank(b) || priceNum(a) - priceNum(b),
   );
   const availableCount = PROJECTS.filter((p) => p.inventoryStatus === 'Available').length;
 
@@ -408,7 +423,7 @@ export function OffplanPortal() {
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/35 to-black/20" />
         <div className="relative mx-auto max-w-6xl px-4 pb-10 pt-8 sm:py-20">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-white backdrop-blur">
-            <Sparkles className="h-3.5 w-3.5" /> {PROJECTS.length} projects with inventory · checked 21 Dec 2026
+            <Sparkles className="h-3.5 w-3.5" /> {PROJECTS.length} projects with inventory · Imtiaz focus checked 23 Dec 2026
           </span>
           <h1 className="mt-3 max-w-2xl text-[32px] font-black leading-[1.1] text-white sm:text-5xl">
             UAE off-plan homes from <span className="text-amber-300">AED 510K</span>
@@ -443,10 +458,20 @@ export function OffplanPortal() {
         </div>
       </section>
 
+      {/* Mark's Imtiaz focus */}
+      <section aria-label="Imtiaz focus projects" className="mx-auto max-w-6xl px-3 pt-6 sm:px-4">
+        <div className="rounded-3xl bg-[#0F2A44] p-4 text-white sm:p-5">
+          <p className="text-xs font-black uppercase tracking-widest text-amber-300">★ Focus projects · Imtiaz</p>
+          <h2 className="mt-1 text-xl font-black">Chavelle · KORE · The Vault</h2>
+          <p className="mt-1 text-sm text-white/85">Meydan Horizon homes from AED 2,100,000 · DLRC wellness homes from AED 706,354 · Majan offices/retail from AED 1,340,000. Indicative — Mark confirms live unit, plan and handover.</p>
+          <div className="mt-3 flex flex-wrap gap-2">{IMTIAZ_FOCUS_IDS.map(id=>{const p=PROJECTS.find(x=>x.id===id)!;return <a key={id} href={`/property/${id}`} className="rounded-full bg-white px-3.5 py-2 text-[13px] font-black text-[#0F2A44]">{p.name} · {p.priceFrom}</a>;})}</div>
+        </div>
+      </section>
+
       {/* Filters */}
       <section id="projects" className="mx-auto max-w-6xl scroll-mt-20 px-3 pt-7 sm:px-4 sm:pt-8">
         <h2 className="text-2xl font-black text-slate-900">Off-plan projects with inventory</h2>
-        <p className="mt-1 text-sm text-slate-500">Only projects still selling — {availableCount} Available, plus Limited / Verify-availability stock, checked 21 Dec 2026. Sold-out and completed projects are removed. Starting prices are indicative; Mark confirms live units before you book. Photos are developer marketing images unless labelled indicative.</p>
+        <p className="mt-1 text-sm text-slate-500">Only projects still selling — {availableCount} Available, plus Limited / Verify-availability stock, Imtiaz focus projects checked 23 Dec 2026. Sold-out and completed projects are removed. Starting prices are indicative; Mark confirms live units before you book. Photos are developer marketing images unless labelled indicative.</p>
         <div className="ep-scroll -mx-3 mt-4 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
           {EMIRATES.map((e) => (
             <button key={e} onClick={() => { setEmirate(e); setArea(''); }}
@@ -474,7 +499,7 @@ export function OffplanPortal() {
             {showFilters ? 'Hide filters' : 'More filters: area, beds, plan, handover'}
             <ChevronDown className={`h-4 w-4 transition ${showFilters ? 'rotate-180' : ''}`} />
           </button>
-          <span className="text-sm text-slate-500" aria-live="polite">{filtered.length} projects · Available first, then lowest price</span>
+          <span className="text-sm text-slate-500" aria-live="polite">{filtered.length} projects · Imtiaz focus first, then Available</span>
           {(area || beds || plan || handover || budget || availableOnly || emirate !== 'All UAE') && (
             <button onClick={() => { setEmirate('All UAE'); setArea(''); setBudget(''); setBeds(''); setPlan(''); setHandover(''); setAvailableOnly(false); }}
               className="min-h-11 rounded-full px-3 py-2 text-sm font-bold text-rose-700 underline">Clear all</button>
@@ -515,6 +540,7 @@ export function OffplanPortal() {
                 <img src={p.photo} alt={`${p.name} by ${p.developer} in ${p.area}, ${p.emirate} — off-plan project`} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="ep-img w-full" />
                 <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-white backdrop-blur">{p.emirate}</span>
                 <span className={`absolute bottom-3 left-3 rounded-full px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-white ${p.inventoryStatus === 'Available' ? 'bg-[#087A52]' : p.inventoryStatus === 'Limited' ? 'bg-[#B45309]' : 'bg-[#475569]'}`}>● {p.inventoryStatus}</span>
+                {IMTIAZ_FOCUS_IDS.includes(p.id) && (<span className="absolute bottom-3 right-3 rounded-full bg-[#0F2A44] px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-amber-300">★ Imtiaz Focus</span>)}
                 {p.goldenVisa && (
                   <span className="absolute right-3 top-3 rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-amber-950">{p.gvLabel || 'Golden Visa'}</span>
                 )}
