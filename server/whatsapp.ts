@@ -19,7 +19,7 @@ import fs from 'fs';
 import path from 'path';
 import QRCode from 'qrcode';
 import { requireAuth } from './accounts';
-import { qualifyLead } from './leadflow';
+import { qualifyLead, buildAutoReply } from './leadflow';
 
 const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
 const WA_ROOT = path.join(DATA_DIR, 'whatsapp');
@@ -32,9 +32,9 @@ interface WaMessage {
   id: string; phone: string; name?: string; fromMe: boolean;
   text: string; at: string;
 }
-interface WaSettings { autoReplyEnabled: boolean; autoReplyTemplate: string }
+interface WaSettings { autoReplyEnabled: boolean; autoReplyTemplate: string; autoRepliedAt?: Record<string, number> }
 const DEFAULT_TEMPLATE =
-  'Hi, thanks for your message. I have received it and will reply shortly. — Mark, Master Dubai Realtor';
+  'Hi {name}, thanks for your enquiry about {listing}. I have received your message and will confirm the details for you shortly. To help me assist you faster, may I know: {questions} — Mark, Master Dubai Realtor';
 
 interface Session {
   userId: string;
@@ -126,6 +126,7 @@ export function upsertWhatsAppLead(userId: string, msg: WaMessage): boolean {
   if (existing) {
     Object.assign(existing, {
       name, contact: existing.contact || msg.phone, whatsapp: msg.phone,
+      channels: [...new Set([...(existing.channels || []), existing.source, 'whatsapp'].filter(Boolean))],
       budgetAED, interest, notes, priority, updatedAt: now,
       nextFollowUp: existing.nextFollowUp && existing.nextFollowUp > followUp ? existing.nextFollowUp : followUp,
     });
@@ -133,7 +134,7 @@ export function upsertWhatsAppLead(userId: string, msg: WaMessage): boolean {
   } else {
     crm.leads.push({
       id: crypto.randomUUID(), userId, name, contact: msg.phone, whatsapp: msg.phone,
-      budgetAED, interest, source: 'whatsapp', sourceKey: `whatsapp:${msg.phone}`,
+      budgetAED, interest, source: 'whatsapp', channels: ['whatsapp'], sourceKey: `whatsapp:${msg.phone}`,
       status: 'new', priority, nextFollowUp: followUp,
       notes: `${note}\nQualification: ${q.priority.toUpperCase()} (${q.score}/100)\nKnown: ${q.known.join('; ') || '—'}\nMissing: ${q.missing.join('; ') || '—'}`,
       createdAt: now, updatedAt: now,
@@ -259,19 +260,47 @@ async function startSocket(userId: string): Promise<Session> {
           if (isNewMessage && !fromMe) {
             try { upsertWhatsAppLead(userId, waMsg); } catch { /* never crash socket */ }
           }
-          // Optional welcome acknowledgement: OFF by default, once/24h/contact.
+          // Synced welcome acknowledgement: OFF by default (Mark enables in
+          // WhatsApp tab after QR scan), same template/qualification as
+          // Marketplace/Instagram/Messenger/Gmail/Outlook, once per contact
+          // per 24h, persisted across restarts, suppressed if this lead was
+          // already auto-replied on another channel for the same interest.
           const settings = loadSettings(userId);
-          if (!fromMe && settings.autoReplyEnabled && s.status === 'connected') {
-            const last = s.autoRepliedAt[phone] || 0;
-            if (Date.now() - last > 24 * 60 * 60 * 1000) {
-              s.autoRepliedAt[phone] = Date.now();
-              const reply = (settings.autoReplyTemplate || DEFAULT_TEMPLATE).slice(0, 1000);
+          if (isNewMessage && !fromMe && settings.autoReplyEnabled && s.status === 'connected'
+              && (PROPERTY_HINT.test(text) || leadForPhone(userId, phone).leadId)) {
+            const persisted = settings.autoRepliedAt || {};
+            const last = Math.max(s.autoRepliedAt[phone] || 0, persisted[phone] || 0);
+            const crm = readJson<any>(path.join(DATA_DIR, 'crm.json'), { leads: [] });
+            const tail = phone.slice(-9);
+            const lead = (crm.leads || []).find((l: any) => l.userId === userId
+              && digits(l.whatsapp || l.contact).slice(-9) === tail && tail.length === 9);
+            const alreadyOtherChannel = Boolean(lead?.autoRepliedAt && lead.autoReplyChannel
+              && lead.autoReplyChannel !== 'whatsapp'
+              && Date.now() - Date.parse(lead.autoRepliedAt) < 24 * 60 * 60 * 1000);
+            if (!alreadyOtherChannel && Date.now() - last > 24 * 60 * 60 * 1000) {
+              const claimAt = Date.now();
+              s.autoRepliedAt[phone] = claimAt;
+              writeJson(path.join(userDir(userId), 'settings.json'),
+                { ...settings, autoRepliedAt: { ...persisted, [phone]: claimAt } });
+              const budgetAED = budgetFromText(text) || lead?.budgetAED;
+              const reply = buildAutoReply(
+                { name: lead?.name || waMsg.name || 'there', whatsapp: phone, budgetAED,
+                  interest: lead?.interest || text.slice(0, 120) },
+                (settings.autoReplyTemplate || DEFAULT_TEMPLATE).slice(0, 1000)).slice(0, 1000);
               setTimeout(async () => {
                 try {
                   await sock.sendMessage(jid, { text: reply });
                   appendMessage(userId, { id: `auto-${Date.now()}`, phone, fromMe: true,
                     text: reply, at: new Date().toISOString() });
-                } catch { /* phone offline etc — never crash */ }
+                  if (lead) {
+                    lead.autoRepliedAt = new Date().toISOString();
+                    lead.autoReplyChannel = 'whatsapp';
+                    lead.autoReplyInterest = lead.interest;
+                    lead.channels = [...new Set([...(lead.channels || []), lead.source, 'whatsapp'].filter(Boolean))];
+                    lead.notes = [lead.notes, '[whatsapp] Auto-reply sent (synced template)'].filter(Boolean).join('\n').slice(-6000);
+                    writeJson(path.join(DATA_DIR, 'crm.json'), crm);
+                  }
+                } catch { /* claim stays recorded: never retry-duplicate */ }
               }, 2000);
             }
           }

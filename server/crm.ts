@@ -28,6 +28,7 @@ interface Lead {
   readAt?: string; tags?: string; rating?: number; nextFollowUp?: string; country?: string;
   downPayment?: string; paymentPlan?: string; handoverTimeline?: string;
   goldenVisa?: string; bookingTimeline?: string; emirate?: string;
+  channels?: string[]; autoRepliedAt?: string; autoReplyChannel?: string; autoReplyInterest?: string;
   createdAt: string; updatedAt: string;
 }
 interface Unit {
@@ -568,7 +569,19 @@ export function registerCrmRoutes(app: express.Express) {
     const sourceKey = source + ':' + crypto.createHash('sha256')
       .update(contactKey + '|' + interest.toLowerCase()).digest('hex').slice(0, 32);
     const store = load();
-    const existing = store.leads.find((l) => l.userId === ownerId && l.sourceKey === sourceKey);
+    // SYNC: one lead record per person across Marketplace/Instagram/
+    // Messenger/WhatsApp/Gmail/Outlook/portal. Match by phone tail-9,
+    // normalized email/handle, legacy sourceKey, or exact name+interest.
+    const phoneTail = (v?: string) => { const d = (v || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : ''; };
+    const normContact = (v?: string) => (v || '').toLowerCase().replace(/[^a-z0-9@.]/g, '');
+    const normText = (v?: string) => (v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const inTail = phoneTail(whatsapp || contact);
+    const existing = store.leads.find((l) => l.userId === ownerId && (
+      l.sourceKey === sourceKey
+      || (inTail && (phoneTail(l.whatsapp) === inTail || phoneTail(l.contact) === inTail))
+      || (contactKey.length >= 4 && (normContact(l.contact) === contactKey || normContact(l.whatsapp) === contactKey))
+      || (normText(l.name) === normText(name) && normText(l.interest) === normText(interest))
+    ));
     const now = new Date().toISOString();
     const fields = {
       budgetAED: num(b.budgetAED ?? b.budget), area: str(b.area, 120), beds: parseBeds(b.beds),
@@ -577,19 +590,47 @@ export function registerCrmRoutes(app: express.Express) {
       finance: str(b.finance, 80), buyerType: str(b.purpose, 60) || str(b.buyerType, 60),
       goldenVisa: str(b.goldenVisa, 40), bookingTimeline: str(b.bookingTimeline, 80),
     };
+    const channels = [...new Set([...(existing?.channels || []), existing?.source, source].filter(Boolean) as string[])];
     const draft: Lead = {
-      id: existing?.id || crypto.randomUUID(), userId: ownerId, name,
-      contact, whatsapp, interest, source,
-      timeline: fields.bookingTimeline || str(b.timeline, 120), ...fields,
-      viewingIntent: str(b.viewingIntent, 120),
-      status: 'new', sourceKey, createdAt: existing?.createdAt || now, updatedAt: now,
+      ...(existing || {} as Lead),
+      id: existing?.id || crypto.randomUUID(), userId: ownerId, name: existing?.name || name,
+      contact: existing?.contact || contact, whatsapp: whatsapp || existing?.whatsapp,
+      interest: existing?.interest || interest, source: existing?.source || source, channels,
+      timeline: fields.bookingTimeline || str(b.timeline, 120) || existing?.timeline,
+      budgetAED: fields.budgetAED ?? existing?.budgetAED, area: fields.area || existing?.area,
+      beds: fields.beds ?? existing?.beds, emirate: fields.emirate || existing?.emirate,
+      downPayment: fields.downPayment || existing?.downPayment,
+      paymentPlan: fields.paymentPlan || existing?.paymentPlan,
+      handoverTimeline: fields.handoverTimeline || existing?.handoverTimeline,
+      finance: fields.finance || existing?.finance, buyerType: fields.buyerType || existing?.buyerType,
+      goldenVisa: fields.goldenVisa || existing?.goldenVisa,
+      bookingTimeline: fields.bookingTimeline || existing?.bookingTimeline,
+      viewingIntent: str(b.viewingIntent, 120) || existing?.viewingIntent,
+      status: existing?.status || 'new', sourceKey: existing?.sourceKey || sourceKey,
+      createdAt: existing?.createdAt || now, updatedAt: now,
     };
     const q = source === 'offplan-portal' ? qualifyOffplanLead(draft) : qualifyLead(draft);
-    draft.priority = q.priority;
+    const rank = { cold: 0, warm: 1, hot: 2 } as const;
+    draft.priority = existing?.priority && rank[existing.priority] > rank[q.priority] ? existing.priority : q.priority;
+    // Cross-channel auto-reply claim: same person + same interest already
+    // auto-replied on ANY channel => suppress another reply.
+    const autoReplied = b.autoReplied === true || b.autoReplied === 'true';
+    const alreadyAutoReplied = Boolean(existing?.autoRepliedAt
+      && normText(existing.autoReplyInterest || existing.interest) === normText(interest));
+    if (autoReplied && !alreadyAutoReplied) {
+      draft.autoRepliedAt = now; draft.autoReplyChannel = source; draft.autoReplyInterest = interest;
+    }
     const followUp = new Date(Date.now() + (q.priority === 'hot' ? 0 : 86400000)).toISOString().slice(0, 10);
     draft.nextFollowUp = followUp;
+    const channelNote = [
+      `[${source} ${now.slice(0, 16).replace('T', ' ')}] ${interest}${str(b.message, 1000) ? ` — ${str(b.message, 1000)}` : ''}`,
+      `Channels synced: ${channels.join(', ')}`,
+      autoReplied ? `Auto-reply sent via ${source} (acknowledgement + qualifying questions only)` : alreadyAutoReplied ? `Auto-reply suppressed: already sent via ${existing?.autoReplyChannel || 'another channel'}` : undefined,
+    ].filter(Boolean).join('\n');
     draft.notes = [
-      `${source === 'offplan-portal' ? 'Off-plan portal enquiry' : `${source} lead (hourly inbox check)`} — ${interest}${fields.emirate ? ` (${fields.emirate})` : ''}`,
+      existing?.notes,
+      channelNote,
+      `${source === 'offplan-portal' ? 'Off-plan portal enquiry' : `${source} lead (15-min inbox check)`} — ${interest}${fields.emirate ? ` (${fields.emirate})` : ''}`,
       `Contact: ${contact}`,
       `Qualification: ${q.priority.toUpperCase()} (${q.score}/100)`,
       `Known: ${q.known.join('; ') || '—'}`,
@@ -598,7 +639,7 @@ export function registerCrmRoutes(app: express.Express) {
       fields.handoverTimeline ? `Handover timeline: ${fields.handoverTimeline}` : undefined,
       fields.goldenVisa ? `Golden Visa interest: ${fields.goldenVisa}` : undefined,
       str(b.message, 1000) ? `Message: ${str(b.message, 1000)}` : undefined,
-    ].filter(Boolean).join('\n');
+    ].filter(Boolean).join('\n').slice(-6000);
     if (existing) {
       Object.assign(existing, draft, { id: existing.id, status: existing.status, createdAt: existing.createdAt });
     } else {
@@ -608,8 +649,10 @@ export function registerCrmRoutes(app: express.Express) {
     const first = name.split(/\s+/)[0];
     const questions = q.missing.slice(0, 4);
     res.status(existing ? 200 : 201).json({
-      ok: true, duplicate: Boolean(existing), priority: q.priority, score: q.score,
-      acknowledgement: `Hi ${first}, thanks for your enquiry about ${interest}. I have received your details and will confirm availability, price and payment plan for you shortly. — Mark, Master Dubai Realtor`,
+      ok: true, duplicate: Boolean(existing), leadId: draft.id, channels,
+      shouldAutoReply: !alreadyAutoReplied, alreadyAutoReplied,
+      autoReplyChannel: draft.autoReplyChannel, priority: draft.priority, score: q.score,
+      acknowledgement: `Hi ${first}, thanks for your enquiry about ${interest}. I have received your details and will confirm the details for you shortly. — Mark, Master Dubai Realtor`,
       questions,
     });
   });
