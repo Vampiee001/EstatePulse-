@@ -24,28 +24,40 @@ const hasPhone = (l: QualifiableLead) => /\d{7,}/.test(`${l.whatsapp || ''} ${l.
  * most; mortgage is capped at 50% LTV during construction, so finance route
  * is scored on clarity, not on mortgage size. */
 export function qualifyOffplanLead(l: QualifiableLead): Qualification {
+  // Required enquiry fields (budget, timeline, finance, buyer type, viewing,
+  // phone) carry most of the score; down-payment readiness and Golden Visa /
+  // plan clarity separate Hot from Warm. Hot >= 70, Warm >= 40, else Cold.
   let score = 0; const known: string[] = []; const missing: string[] = [];
   if (l.budgetAED) { score += 20; known.push(`budget AED ${l.budgetAED.toLocaleString()}`); }
   else missing.push('budget');
-  if (hasPhone(l)) { score += 20; known.push('WhatsApp'); }
+  if (hasPhone(l)) { score += 15; known.push('WhatsApp'); }
   else missing.push('WhatsApp number');
-  if (l.downPayment && /ready|yes|available/i.test(l.downPayment)) { score += 20; known.push(`down payment: ${l.downPayment}`); }
-  else if (l.downPayment && !/no|not/i.test(l.downPayment)) { score += 10; known.push(`down payment: ${l.downPayment}`); missing.push('down payment ready date'); }
-  else missing.push('down payment / booking amount ready');
   const booking = l.bookingTimeline || l.timeline;
   if (booking) {
-    score += /now|immediate|this month|30 days|asap|ready/i.test(booking) ? 15 : 8;
+    score += /now|immediate|this month|30 days|asap|ready/i.test(booking) ? 15 : /just researching|research/i.test(booking) ? 4 : 10;
     known.push(`booking timeline: ${booking}`);
   } else missing.push('booking timeline');
-  if (l.finance && l.finance !== 'unknown') { score += 10; known.push(`finance: ${l.finance}`); }
-  else missing.push('finance route (developer plan / mortgage / cash)');
-  if (l.buyerType) { score += 5; known.push(l.buyerType); }
+  if (l.finance && l.finance !== 'unknown') {
+    score += /not sure|advise/i.test(l.finance) ? 5 : 10;
+    known.push(`finance: ${l.finance}`);
+  } else missing.push('finance route (developer plan / mortgage / cash)');
+  if (l.buyerType) { score += 10; known.push(`buyer type: ${l.buyerType}`); }
   else missing.push('investment vs end-use');
+  if (l.viewingIntent) {
+    score += /site visit|sales gallery|zoom|video|this week|weekend/i.test(l.viewingIntent) ? 10
+      : /whatsapp|details first|call/i.test(l.viewingIntent) ? 6 : 3;
+    known.push(`viewing: ${l.viewingIntent}`);
+  } else missing.push('viewing preference');
+  if (l.downPayment && /ready now|yes|available/i.test(l.downPayment)) { score += 10; known.push(`down payment: ${l.downPayment}`); }
+  else if (l.downPayment && /within|month/i.test(l.downPayment)) { score += 6; known.push(`down payment: ${l.downPayment}`); }
+  else if (l.downPayment) { score += 2; known.push(`down payment: ${l.downPayment}`); missing.push('down payment ready date'); }
+  else missing.push('down payment / booking amount ready');
   if (l.goldenVisa && /yes|interested/i.test(l.goldenVisa)) {
-    score += l.budgetAED && l.budgetAED >= 2_000_000 ? 10 : 5;
+    score += l.budgetAED && l.budgetAED >= 2_000_000 ? 5 : 3;
     known.push(`Golden Visa interest${l.budgetAED && l.budgetAED >= 2_000_000 ? ' (budget AED 2M+)' : ''}`);
-  } else if (l.paymentPlan) { score += 5; known.push(`payment plan: ${l.paymentPlan}`); }
+  } else if (l.paymentPlan && !/not sure/i.test(l.paymentPlan)) { score += 5; known.push(`payment plan: ${l.paymentPlan}`); }
   if (l.handoverTimeline) known.push(`handover: ${l.handoverTimeline}`);
+  score = Math.min(100, score);
   const priority: Priority = score >= 70 ? 'hot' : score >= 40 ? 'warm' : 'cold';
   return { score, priority, known, missing };
 }
@@ -90,6 +102,7 @@ const QUESTION_FOR: Record<string, string> = {
   'booking timeline': 'when you plan to book',
   'finance route (developer plan / mortgage / cash)': 'your preferred finance route (developer payment plan, mortgage or cash)',
   'investment vs end-use': 'whether this is for investment or end-use',
+  'viewing preference': 'whether you prefer a site visit, Zoom call, or details on WhatsApp first',
 };
 
 /** Fill template; ask only missing qualifying questions. Template only — never sends. */
@@ -149,6 +162,10 @@ export function detectJunkLead(l: { name?: string; contact?: string; whatsapp?: 
     [/we (can|will) (sell|rent) your|list your property with us|partner with us to sell/, 'Broker solicitation'],
   ];
   for (const [re, reason] of spam) if (re.test(text)) return reason;
+  const phoneDigits = `${l.whatsapp || ''} ${l.contact || ''}`.replace(/\D/g, '');
+  if (phoneDigits.length >= 7 && (/^(\d)\1+$/.test(phoneDigits) || /(\d)\1{6,}/.test(phoneDigits))) return 'Fake phone number';
+  const nameLetters = (l.name || '').replace(/[^a-z]/gi, '');
+  if (nameLetters.length >= 12 && !/[aeiou]/i.test(nameLetters)) return 'Gibberish name (likely bot)';
   if (/^(test|testing|asdf|qwerty|xxx|abc|demo|sample)(\s|\d)*$/.test((l.name || '').trim().toLowerCase()) && !l.budgetAED) return 'Test entry';
   if (!l.contact && !l.whatsapp && !l.budgetAED && text.replace(/[^a-z]/g, '').length < 8) return 'Empty enquiry (no contact, no budget, no detail)';
   return null;

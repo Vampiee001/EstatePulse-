@@ -21,7 +21,7 @@ export const BrochureButton:React.FC<{projectId?:string;projectName:string;class
 interface Msg{sender:'user'|'assistant';text:string;projects?:any[]}
 export const VampieeAssistant:React.FC<{projectId?:string;projectName?:string}>=({projectId,projectName})=>{
   const [open,setOpen]=useState(false); const [input,setInput]=useState(''); const [busy,setBusy]=useState(false);
-  const [leadOpen,setLeadOpen]=useState(false); const [lead,setLead]=useState({name:'',whatsapp:'',budgetAED:''}); const [leadMsg,setLeadMsg]=useState('');
+  const [leadOpen,setLeadOpen]=useState(false); const [lead,setLead]=useState({name:'',whatsapp:'',budgetAED:'',bookingTimeline:'',finance:'',buyerType:'',viewingIntent:''}); const [leadMsg,setLeadMsg]=useState('');
   const [msgs,setMsgs]=useState<Msg[]>([{sender:'assistant',text:`Hi, I'm Vampiee 👋 ${projectName?`Ask me about ${projectName}.`:'Ask about projects, plans or Golden Visa.'}`}]);
   const endRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{ if(open)endRef.current?.scrollIntoView({behavior:'smooth'}); },[msgs,open,leadOpen]);
@@ -39,7 +39,7 @@ export const VampieeAssistant:React.FC<{projectId?:string;projectName?:string}>=
     e.preventDefault(); setLeadMsg('Saving…');
     try{
       const transcript=msgs.slice(-6).map(m=>`${m.sender==='user'?'Client':'Vampiee'}: ${m.text}`).join('\n').slice(0,900);
-      const r=await fetch('/api/public/offplan-enquiry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:lead.name,whatsapp:lead.whatsapp,budgetAED:lead.budgetAED,project:projectName||'UAE off-plan (Vampiee chat)',message:`Vampiee AI chat lead\n${transcript}`})});
+      const r=await fetch('/api/public/offplan-enquiry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...lead,project:projectName||'UAE off-plan (Vampiee chat)',message:`Vampiee AI chat lead\n${transcript}`})});
       const d=await r.json().catch(()=>({})); if(!r.ok)throw new Error(d.error||'Could not save. WhatsApp Mark instead.');
       setLeadMsg('Saved ✅ Mark will reply on WhatsApp.'); setMsgs(m=>[...m,{sender:'assistant',text:d.acknowledgement||'Saved — Mark will reply on WhatsApp shortly.'}]);
     }catch(err:any){setLeadMsg(err.message);}
@@ -63,9 +63,14 @@ export const VampieeAssistant:React.FC<{projectId?:string;projectName?:string}>=
         {msgs.length<=1&&<div className="grid grid-cols-2 gap-1.5">{chips.map(c=><button key={c.value} onClick={()=>send(c.value)} className="min-h-9 rounded-full bg-white px-2 py-1 text-[11px] font-bold leading-tight text-[#0F2A44] ring-1 ring-slate-900/10">{c.label}</button>)}</div>}
         {leadOpen&&<form onSubmit={submitLead} className="space-y-1.5 rounded-2xl bg-white p-2.5 ring-1 ring-emerald-700/20">
           <p className="text-sm font-black text-[#0F2A44]">Get shortlist / brochure from Mark</p>
-          <input required value={lead.name} onChange={e=>setLead({...lead,name:e.target.value})} placeholder="Your name" autoComplete="name" className="min-h-10 w-full rounded-xl border px-3 text-base"/>
-          <input required value={lead.whatsapp} onChange={e=>setLead({...lead,whatsapp:e.target.value})} placeholder="WhatsApp + country code" autoComplete="tel" inputMode="tel" className="min-h-10 w-full rounded-xl border px-3 text-base"/>
-          <input value={lead.budgetAED} onChange={e=>setLead({...lead,budgetAED:e.target.value})} placeholder="Budget AED (optional)" inputMode="numeric" className="min-h-10 w-full rounded-xl border px-3 text-base"/>
+          <input required value={lead.name} onChange={e=>setLead({...lead,name:e.target.value})} placeholder="Your name *" autoComplete="name" className="min-h-10 w-full rounded-xl border px-3 text-base"/>
+          <input required value={lead.whatsapp} onChange={e=>setLead({...lead,whatsapp:e.target.value})} placeholder="WhatsApp / phone + country code *" autoComplete="tel" inputMode="tel" className="min-h-10 w-full rounded-xl border px-3 text-base"/>
+          <input required value={lead.budgetAED} onChange={e=>setLead({...lead,budgetAED:e.target.value})} placeholder="Budget AED *" inputMode="numeric" className="min-h-10 w-full rounded-xl border px-3 text-base"/>
+          <select required value={lead.bookingTimeline} onChange={e=>setLead({...lead,bookingTimeline:e.target.value})} className="min-h-10 w-full rounded-xl border bg-white px-3 text-base" aria-label="Booking timeline"><option value="">When do you plan to book? *</option><option>Ready now</option><option>This month</option><option>1-3 months</option><option>3-6 months</option><option>Just researching</option></select>
+          <select required value={lead.finance} onChange={e=>setLead({...lead,finance:e.target.value})} className="min-h-10 w-full rounded-xl border bg-white px-3 text-base" aria-label="Finance route"><option value="">Finance route *</option><option>Developer payment plan</option><option>Off-plan mortgage (max 50% during construction)</option><option>Handover mortgage</option><option>Full cash</option><option>Not sure — advise me</option></select>
+          <select required value={lead.buyerType} onChange={e=>setLead({...lead,buyerType:e.target.value})} className="min-h-10 w-full rounded-xl border bg-white px-3 text-base" aria-label="Buyer type"><option value="">Buyer type *</option><option>Investment</option><option>End-use (to live in)</option><option>Holiday home</option><option>Golden Visa buyer</option></select>
+          <select required value={lead.viewingIntent} onChange={e=>setLead({...lead,viewingIntent:e.target.value})} className="min-h-10 w-full rounded-xl border bg-white px-3 text-base" aria-label="Viewing preference"><option value="">Viewing preference *</option><option>Site visit / sales gallery</option><option>Zoom / video call with Mark</option><option>WhatsApp details first</option><option>Not yet — just researching</option></select>
+          <p className="text-[11px] leading-tight text-slate-500">No obligation — price, availability, plan and viewing are subject to confirmation by Mark Stephen, Master Dubai Realtor.</p>
           <button className="min-h-10 w-full rounded-full bg-[#087A52] text-sm font-black text-white">Save — Mark replies on WhatsApp</button>
           {leadMsg&&<p className="text-xs font-semibold text-slate-600">{leadMsg}</p>}
         </form>}

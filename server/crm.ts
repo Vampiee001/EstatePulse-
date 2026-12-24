@@ -745,6 +745,22 @@ export function registerCrmRoutes(app: express.Express) {
       return res.status(400).json({ error: 'Please enter a valid WhatsApp number with country code.' });
     }
     if (!contact) return res.status(400).json({ error: 'A contact handle, phone or email is required.' });
+    if (source === 'offplan-portal') {
+      // Project enquiry form requires budget, timeline, finance, buyer type,
+      // viewing preference and phone — enforced server-side too, so a lead
+      // always arrives pre-qualified (Hot/Warm/Cold) for Mark.
+      const missing: string[] = [];
+      const budgetVal = num(b.budgetAED ?? b.budget);
+      if (!budgetVal || budgetVal < 1000) missing.push('budget (AED)');
+      if (!str(b.bookingTimeline, 80) && !str(b.timeline, 120)) missing.push('booking timeline');
+      if (!str(b.finance, 80)) missing.push('finance route');
+      if (!str(b.buyerType, 60) && !str(b.purpose, 60)) missing.push('buyer type (investment / end-use)');
+      if (!str(b.viewingIntent, 120) && !str(b.viewing, 120)) missing.push('viewing preference');
+      if (missing.length) return res.status(400).json({
+        error: `Please complete: ${missing.join(', ')}. This helps Mark shortlist correctly — no obligation.`,
+        missing,
+      });
+    }
     const ownerEmail = (process.env.LEAD_INTAKE_OWNER_EMAIL || '').toLowerCase();
     if (!ownerEmail) return res.status(503).json({ error: 'Enquiries are not configured yet. Please contact Mark directly.' });
     let ownerId: string | undefined;
@@ -777,7 +793,7 @@ export function registerCrmRoutes(app: express.Express) {
       budgetAED: num(b.budgetAED ?? b.budget), area: str(b.area, 120), beds: parseBeds(b.beds),
       emirate: str(b.emirate, 40), downPayment: str(b.downPayment, 80),
       paymentPlan: str(b.paymentPlan, 80), handoverTimeline: str(b.handoverTimeline, 80),
-      finance: str(b.finance, 80), buyerType: str(b.purpose, 60) || str(b.buyerType, 60),
+      finance: str(b.finance, 80), buyerType: str(b.buyerType, 60) || str(b.purpose, 60),
       goldenVisa: str(b.goldenVisa, 40), bookingTimeline: str(b.bookingTimeline, 80),
     };
     const channels = [...new Set([...(existing?.channels || []), existing?.source, source].filter(Boolean) as string[])];
@@ -795,7 +811,7 @@ export function registerCrmRoutes(app: express.Express) {
       finance: fields.finance || existing?.finance, buyerType: fields.buyerType || existing?.buyerType,
       goldenVisa: fields.goldenVisa || existing?.goldenVisa,
       bookingTimeline: fields.bookingTimeline || existing?.bookingTimeline,
-      viewingIntent: str(b.viewingIntent, 120) || existing?.viewingIntent,
+      viewingIntent: str(b.viewingIntent, 120) || str(b.viewing, 120) || existing?.viewingIntent,
       status: existing?.status || 'new', sourceKey: existing?.sourceKey || sourceKey,
       createdAt: existing?.createdAt || now, updatedAt: now,
     };
@@ -848,7 +864,7 @@ export function registerCrmRoutes(app: express.Express) {
       ok: true, duplicate: Boolean(existing), leadId: draft.id, channels,
       shouldAutoReply: !alreadyAutoReplied && !junkReason && draft.status !== 'junk', alreadyAutoReplied, junk: draft.status === 'junk', junkReason: draft.junkReason,
       autoReplyChannel: draft.autoReplyChannel, priority: draft.priority, score: q.score,
-      acknowledgement: `Hi ${first}, thanks for your enquiry about ${interest}. I have received your details and will confirm the details for you shortly. — Mark, Master Dubai Realtor`,
+      acknowledgement: `Hi ${first}, thanks for your enquiry about ${interest}. I have received your details and will reply personally on WhatsApp. Price, availability, payment plan and viewing are subject to confirmation — nothing is reserved or promised until I confirm with you directly. — Mark Stephen, Master Dubai Realtor`,
       questions,
     });
   });

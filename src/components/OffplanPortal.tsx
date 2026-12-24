@@ -303,8 +303,8 @@ export function OffplanPortal() {
 
   const [form, setForm] = useState({
     name: '', whatsapp: '', budgetAED: '', downPayment: '', paymentPlan: '',
-    handoverTimeline: '', purpose: '', finance: '', goldenVisa: '',
-    bookingTimeline: '', message: '', website: '',
+    handoverTimeline: '', buyerType: '', finance: '', goldenVisa: '',
+    bookingTimeline: '', viewingIntent: '', message: '', website: '',
   });
   const [sending, setSending] = useState(false);
   const [visibleCount, setVisibleCount] = useState(9);
@@ -369,7 +369,18 @@ export function OffplanPortal() {
   };
 
   const submit = async (e: React.FormEvent) => {
-    e.preventDefault(); setError(''); setSending(true);
+    e.preventDefault(); setError('');
+    const missing = [
+      !form.name.trim() && 'your name',
+      form.whatsapp.replace(/\D/g, '').length < 7 && 'a valid WhatsApp number with country code',
+      !(Number(form.budgetAED.replace(/[^0-9.]/g, '')) >= 1000) && 'your budget (AED)',
+      !form.bookingTimeline && 'booking timeline',
+      !form.finance && 'finance route',
+      !form.buyerType && 'buyer type (investment / end-use)',
+      !form.viewingIntent && 'viewing preference',
+    ].filter(Boolean) as string[];
+    if (missing.length) { setError(`Please complete: ${missing.join(', ')}. This helps Mark shortlist correctly — no obligation.`); return; }
+    setSending(true);
     try {
       const res = await fetch('/api/public/offplan-enquiry', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -641,8 +652,8 @@ export function OffplanPortal() {
       {/* Enquiry form */}
       <section ref={formRef} className="mx-auto max-w-3xl scroll-mt-20 px-3 pb-28 sm:px-4 sm:pb-14">
         <div className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-emerald-900/10 sm:p-8">
-          <h2 className="text-2xl font-black text-[#0F2A44]">Get price &amp; availability</h2>
-          <p className="mt-1 text-sm text-slate-500">30 seconds: name, WhatsApp and budget is enough. <br className="sm:hidden" />
+          <h2 className="text-2xl font-black text-[#0F2A44]">Enquire with Mark Stephen</h2>
+          <p className="mt-1 text-sm text-slate-500">Please complete the required fields (*) so Mark can shortlist correctly. <br className="sm:hidden" />
             {selected ? <>Enquiring about <strong className="text-slate-800">{selected.name}</strong>. </> : 'Tell Mark what you are looking for. '}
             He replies personally on WhatsApp — no obligation. Prefer to talk first? <a href="/book/mark" className="font-bold text-[#087A52] underline">Book a meeting, site visit or Zoom</a>.
           </p>
@@ -663,9 +674,35 @@ export function OffplanPortal() {
           ) : (
             <form onSubmit={submit} className="mt-6 grid gap-4 sm:grid-cols-2">
               <div><label className={labelCls}>Your name *</label><input required value={form.name} onChange={set('name')} placeholder="Full name" className={inputCls} autoComplete="name" /></div>
-              <div><label className={labelCls}>WhatsApp number *</label><input required value={form.whatsapp} onChange={set('whatsapp')} placeholder="+971 50 000 0000" className={inputCls} autoComplete="tel" inputMode="tel" /></div>
-              <div><label className={labelCls}>Budget (AED) — helps Mark shortlist</label><input value={form.budgetAED} onChange={set('budgetAED')} placeholder="e.g. 1,500,000" className={inputCls} inputMode="numeric" /></div>
-              <button type="button" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore} className="flex min-h-11 items-center justify-between rounded-2xl border border-emerald-700/25 px-4 py-2.5 text-left text-sm font-bold text-emerald-800 sm:col-span-2"><span>{showMore ? 'Hide extra details' : 'Add details (optional) — plan, timeline, Golden Visa'}</span><ChevronDown className={`h-4 w-4 transition ${showMore ? 'rotate-180' : ''}`} /></button>
+              <div><label className={labelCls}>WhatsApp / phone number *</label><input required value={form.whatsapp} onChange={set('whatsapp')} placeholder="+971 50 000 0000" className={inputCls} autoComplete="tel" inputMode="tel" /></div>
+              <div><label className={labelCls}>Budget (AED) *</label><input required value={form.budgetAED} onChange={set('budgetAED')} placeholder="e.g. 1,500,000" className={inputCls} inputMode="numeric" /></div>
+              <div><label className={labelCls}>When do you plan to book? *</label>
+                <select required value={form.bookingTimeline} onChange={set('bookingTimeline')} className={inputCls}>
+                  <option value="">Select timeline…</option><option>Ready now</option><option>This month</option><option>1-3 months</option><option>3-6 months</option><option>Just researching</option>
+                </select></div>
+              <div><label className={labelCls}>Finance route *</label>
+                <select required value={form.finance} onChange={set('finance')} className={inputCls}>
+                  <option value="">Select finance…</option>
+                  <option>Developer payment plan</option>
+                  <option>Off-plan mortgage (max 50% during construction)</option>
+                  <option>Handover mortgage</option>
+                  <option>Full cash</option>
+                  <option>Not sure — advise me</option>
+                </select></div>
+              <div><label className={labelCls}>Buyer type *</label>
+                <select required value={form.buyerType} onChange={set('buyerType')} className={inputCls}>
+                  <option value="">Select buyer type…</option><option>Investment</option><option>End-use (to live in)</option><option>Holiday home</option><option>Golden Visa buyer</option>
+                </select></div>
+              <div className="sm:col-span-2"><label className={labelCls}>Viewing preference *</label>
+                <select required value={form.viewingIntent} onChange={set('viewingIntent')} className={inputCls}>
+                  <option value="">Select viewing preference…</option>
+                  <option>Site visit / sales gallery</option>
+                  <option>Zoom / video call with Mark</option>
+                  <option>WhatsApp details first</option>
+                  <option>Not yet — just researching</option>
+                </select>
+                <p className="mt-1 text-xs text-slate-400">Preference only — Mark confirms any viewing with you directly; submitting does not book or reserve anything.</p></div>
+              <button type="button" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore} className="flex min-h-11 items-center justify-between rounded-2xl border border-emerald-700/25 px-4 py-2.5 text-left text-sm font-bold text-emerald-800 sm:col-span-2"><span>{showMore ? 'Hide extra details' : 'Add details (optional) — down payment, plan, handover, Golden Visa'}</span><ChevronDown className={`h-4 w-4 transition ${showMore ? 'rotate-180' : ''}`} /></button>
               {showMore && (<>
               <div><label className={labelCls}>Down payment / booking amount ready?</label>
                 <select value={form.downPayment} onChange={set('downPayment')} className={inputCls}>
@@ -679,26 +716,9 @@ export function OffplanPortal() {
                 <select value={form.handoverTimeline} onChange={set('handoverTimeline')} className={inputCls}>
                   <option value="">Select…</option><option>Ready soon (1-2 years)</option><option>2-3 years</option><option>3+ years — best price</option><option>Flexible</option>
                 </select></div>
-              <div><label className={labelCls}>Purpose</label>
-                <select value={form.purpose} onChange={set('purpose')} className={inputCls}>
-                  <option value="">Select…</option><option>Investment</option><option>End-use (to live in)</option><option>Holiday home</option>
-                </select></div>
-              <div><label className={labelCls}>Finance route</label>
-                <select value={form.finance} onChange={set('finance')} className={inputCls}>
-                  <option value="">Select…</option>
-                  <option>Developer payment plan</option>
-                  <option>Off-plan mortgage (max 50% during construction)</option>
-                  <option>Handover mortgage</option>
-                  <option>Full cash</option>
-                  <option>Not sure — advise me</option>
-                </select></div>
               <div><label className={labelCls}>Golden Visa interest?</label>
                 <select value={form.goldenVisa} onChange={set('goldenVisa')} className={inputCls}>
                   <option value="">Select…</option><option>Yes — interested</option><option>No</option><option>Already have one</option>
-                </select></div>
-              <div><label className={labelCls}>When do you plan to book?</label>
-                <select value={form.bookingTimeline} onChange={set('bookingTimeline')} className={inputCls}>
-                  <option value="">Select…</option><option>Ready now</option><option>This month</option><option>1-3 months</option><option>Just researching</option>
                 </select></div>
               <div className="sm:col-span-2"><label className={labelCls}>Message (optional)</label>
                 <textarea value={form.message} onChange={set('message')} rows={3} placeholder="Anything Mark should know — area, beds, developer preference…" className={inputCls} /></div>
@@ -709,9 +729,10 @@ export function OffplanPortal() {
                 <MessageCircle className="h-5 w-5" />{sending ? 'Sending…' : 'Send — Mark replies on WhatsApp'}
               </button>
               <p className="text-xs text-slate-400 sm:col-span-2">
-                Off-plan mortgage is capped at 50% LTV during construction and subject to bank approval.
-                Golden Visa requires AED 2M+ property and DLD/GDRFA approval. Price, availability and
-                payment plan are confirmed by Mark before any booking.
+                Submitting this form does not reserve a unit or promise any price, discount,
+                availability, payment plan or viewing. Off-plan mortgage is capped at 50% LTV during
+                construction and subject to bank approval. Golden Visa requires AED 2M+ property and
+                DLD/GDRFA approval. Mark Stephen confirms live details with you before any booking.
               </p>
             </form>
           )}
@@ -720,7 +741,7 @@ export function OffplanPortal() {
 
       <div aria-hidden={formVisible} className={`fixed inset-x-3 bottom-[calc(.75rem+env(safe-area-inset-bottom))] z-40 flex gap-2 rounded-full bg-white/85 p-1.5 shadow-xl ring-1 ring-emerald-900/10 backdrop-blur transition-transform duration-300 sm:hidden ${formVisible ? 'pointer-events-none translate-y-[140%]' : ''}`}>
         <a href="https://wa.me/971585538382?text=Hi%20Mark%2C%20I%27m%20interested%20in%20UAE%20off-plan." target="_blank" rel="noreferrer" className="ep-cta-wa flex-1 rounded-full py-3.5 text-center text-sm font-black shadow-lg">WhatsApp Mark</a>
-        <button onClick={() => enquire(selected)} className="ep-cta-navy flex-1 rounded-full py-3.5 text-sm font-black shadow-lg">Get availability</button>
+        <button onClick={() => enquire(selected)} className="ep-cta-navy flex-1 rounded-full py-3.5 text-sm font-black shadow-lg">Enquire now</button>
       </div>
       <footer className="border-t border-emerald-900/10 bg-white py-6">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-center text-xs text-slate-500 sm:flex-row sm:text-left">
