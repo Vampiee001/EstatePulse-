@@ -1,5 +1,4 @@
 import express from 'express';
-import { createServer as createViteServer } from 'vite';
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -23,6 +22,10 @@ import { registerSeoRoutes, injectSeo, loadProjects } from './server/seo';
 import fs from 'fs';
 
 dotenv.config();
+
+// Baileys/WhatsApp socket errors must never take the whole site down (502).
+process.on('unhandledRejection', (err: any) => console.warn('[unhandledRejection]', err?.message || err));
+process.on('uncaughtException', (err: any) => console.warn('[uncaughtException]', err?.message || err));
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -51,7 +54,8 @@ registerNewsRoutes(app);
 registerSeoRoutes(app, __dirname);
 // WhatsApp QR linked-device connect (/api/whatsapp/*, lazy Baileys sessions)
 registerWhatsAppRoutes(app);
-initWhatsApp();
+// initWhatsApp() is called after listen (see startServer) so a slow/crashing
+// WhatsApp reconnect can never block or kill web startup.
 
 // Initialize Google GenAI
 const ai = new GoogleGenAI({
@@ -817,7 +821,12 @@ app.post('/api/listing-pack', requireAuth, requireSubscription(false), async (re
 
 // Serve Vite frontend in dev or dist in production
 async function startServer() {
-  if (process.env.NODE_ENV !== 'production') {
+  // Serve built dist whenever it exists (Render sets PORT/RENDER but may not
+  // set NODE_ENV; running Vite dev middleware in prod OOMs -> 502).
+  const distIndex = path.resolve(__dirname, 'dist', 'index.html');
+  const useDist = process.env.NODE_ENV !== 'development' && fs.existsSync(distIndex);
+  if (!useDist) {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -838,7 +847,8 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Dubai Real Estate Copilot server running on http://0.0.0.0:${PORT}`);
+    setTimeout(() => { try { initWhatsApp(); } catch (e: any) { console.warn('[whatsapp] init failed', e?.message); } }, 3000);
   });
 }
 
-startServer();
+startServer().catch((err) => { console.error('startServer failed', err); process.exit(1); });
