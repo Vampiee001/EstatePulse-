@@ -352,7 +352,7 @@ function statusPayload(s: Session) {
     qr: s.status === 'qr' ? s.qrDataUrl : null,
     qrAgeSeconds: s.qrAt ? Math.round((Date.now() - s.qrAt) / 1000) : null,
     lastError: s.lastError,
-    settings: loadSettings(s.userId),
+    settings: (({ autoRepliedAt: _claims, ...rest }) => rest)(loadSettings(s.userId)),
   };
 }
 
@@ -451,9 +451,13 @@ export function registerWhatsAppRoutes(app: express.Express) {
         ? req.body.autoReplyEnabled : current.autoReplyEnabled,
       autoReplyTemplate: typeof req.body?.autoReplyTemplate === 'string' && req.body.autoReplyTemplate.trim()
         ? req.body.autoReplyTemplate.trim().slice(0, 1000) : current.autoReplyTemplate,
+      // Preserve per-contact auto-reply claims: wiping them on a settings
+      // save would allow a duplicate welcome reply within 24h.
+      autoRepliedAt: current.autoRepliedAt,
     };
     writeJson(path.join(userDir(userId), 'settings.json'), next);
-    res.json({ settings: next });
+    const { autoRepliedAt: _claims, ...publicSettings } = next;
+    res.json({ settings: publicSettings });
   });
 
   app.use('/api', router);
