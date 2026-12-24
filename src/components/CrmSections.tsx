@@ -24,7 +24,6 @@ export interface Lead { id: string; name: string; contact?: string; budgetAED?: 
   qualification?: { score: number; priority: 'hot'|'warm'|'cold'; known: string[]; missing: string[] } }
 export interface Unit { id: string; building: string; area?: string; beds?: number; priceAED?: number; status?: string; sizeSqft?: number; notes?: string }
 const STATUSES = ['new', 'contacted', 'no_answer', 'viewing', 'offer', 'closed', 'lost', 'junk'];
-const STAGE_CLS: Record<string,string> = { new:'bg-sky-600', contacted:'bg-blue-600', no_answer:'bg-yellow-600', viewing:'bg-violet-600', offer:'bg-orange-600', closed:'bg-emerald-600', lost:'bg-slate-600', junk:'bg-zinc-700' };
 const flagFor = (lead: Lead) => { const c=(lead.country||'').toLowerCase(); const phone=(lead.whatsapp||lead.contact||'').replace(/[^0-9]/g,'');
   if (c.includes('egypt')||phone.startsWith('20')) return '🇪🇬 Egypt';
   if (c.includes('india')||phone.startsWith('91')) return '🇮🇳 India';
@@ -174,16 +173,9 @@ export const PipelineSection: React.FC<{ initialQuery?: string }> = ({ initialQu
 
   return (
     <div className="space-y-4">
-      {/* Stage KPI row — horizontal scroll */}
-      <div className="ep-scroll -mx-3 flex snap-x gap-2.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
-        {STATUSES.map(s=>(
-          <button key={s} onClick={()=>setFilter(filter===s?'all':s)} aria-pressed={filter===s}
-            className={`w-32 shrink-0 snap-start rounded-3xl p-3.5 text-left text-white transition ${STAGE_CLS[s]} ${filter===s?'ring-2 ring-emerald-600 ring-offset-2 ring-offset-transparent':''}`}>
-            <span className="block truncate text-[11px] font-bold uppercase tracking-wide opacity-90">● {stageLabel(s)}</span>
-            <span className="mt-1 block text-[28px] font-extrabold leading-none">{counts[s]||0}</span>
-          </button>))}
-      </div>
-      {/* Stage chips — single scroll row */}
+      {/* One clean count line + one stage row (no duplicate KPI cards) */}
+      <p className="text-sm font-semibold text-slate-400">Showing <span className="font-extrabold text-white">{shownLeads.length}</span> of {total} leads{filter !== 'all' ? ` · ${stageLabel(filter)}` : ''}{chip !== 'all' ? ` · ${chip}` : ''}</p>
+      {/* Stage chips — the only stage/count row */}
       <div className="ep-scroll -mx-3 flex gap-2 overflow-x-auto px-3 pb-0.5 sm:mx-0 sm:px-0">
         {['all', ...STATUSES].map((s) => (
           <button key={s} onClick={() => setFilter(s)} className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-bold ${filter === s ? 'border-amber-500 bg-amber-500 text-white' : 'border-slate-800 bg-slate-950 text-slate-400'}`}>
@@ -197,8 +189,8 @@ export const PipelineSection: React.FC<{ initialQuery?: string }> = ({ initialQu
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search leads…" className={`${inputCls} !rounded-full py-2.5 pl-9`} />
       </span>
       <div className="ep-scroll -mx-3 flex items-center gap-2 overflow-x-auto px-3 pb-0.5 sm:mx-0 sm:px-0">
-        {[['all',`All ${shownLeads.length}`],['unread','Unread'],['hot','🔥 Hot'],['overdue','Overdue']].map(([k,label])=>(
-          <button key={k} onClick={()=>setChip(k)} className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-bold ${chip===k?'border-amber-500 bg-amber-500 text-white':'border-slate-700 text-slate-300'}`}>{label}</button>))}
+        {[['unread','Unread'],['hot','🔥 Hot'],['overdue','Overdue']].map(([k,label])=>(
+          <button key={k} onClick={()=>setChip(chip===k?'all':k)} aria-pressed={chip===k} className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-bold ${chip===k?'border-amber-500 bg-amber-500 text-white':'border-slate-700 text-slate-300'}`}>{label}</button>))}
         <button onClick={markAllRead} className="shrink-0 whitespace-nowrap rounded-full border border-slate-700 px-3.5 py-2 text-xs font-bold text-slate-300">✓ Mark all read</button>
       </div>
       <details className={cardCls}>
@@ -217,8 +209,8 @@ export const PipelineSection: React.FC<{ initialQuery?: string }> = ({ initialQu
       {error && <p className="text-sm text-rose-400">{error}</p>}
 
 
-      <div className={cardCls}>
-        <h3 className="font-bold text-white">🔔 New-lead alerts · 🗑 Junk · 📊 Excel / Google Sheet sync</h3>
+      <details className={cardCls}>
+        <summary className="font-bold text-white cursor-pointer">🔔 New-lead alerts · 🗑 Junk · 📊 Excel / Google Sheet sync</summary>
         <p className="text-xs text-slate-400">New leads land here in Pipeline (bell = real unread new leads, imports/junk excluded). Spam auto-junks; junk is hidden from All. Sheet columns match your 2026 Leads sheet.</p>
         <div className="flex flex-wrap gap-2">
           <button onClick={enableNotifications} className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold min-h-11">
@@ -248,7 +240,7 @@ export const PipelineSection: React.FC<{ initialQuery?: string }> = ({ initialQu
           </div>
         </details>
         {sheetMsg && <p className="text-sm text-emerald-300 font-semibold">{sheetMsg}</p>}
-      </div>
+      </details>
 
       <EasyUpload
         title="Import leads — easy upload"
