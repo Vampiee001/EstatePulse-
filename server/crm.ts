@@ -57,6 +57,15 @@ try {
   for (const f of fs.readdirSync(DATA_DIR)) {
     if (f.endsWith('.tmp')) { try { fs.unlinkSync(path.join(DATA_DIR, f)); } catch { /* ignore */ } }
   }
+  // Disk nearly full: drop regenerable news/DLD caches (never leads, users,
+  // brochures or WhatsApp auth) so lead saves can use the primary store.
+  const st: any = (fs as any).statfsSync?.(DATA_DIR);
+  const freeBytes = st ? Number(st.bavail) * Number(st.bsize) : Infinity;
+  if (freeBytes < 50 * 1024 * 1024) {
+    for (const f of ['news-cache.json', 'dld-cache.json']) {
+      try { fs.unlinkSync(path.join(DATA_DIR, f)); console.error(`Pruned regenerable cache ${f} (disk low).`); } catch { /* absent */ }
+    }
+  }
 } catch { /* data dir may not exist yet */ }
 
 function readStoreFile(file: string): CrmStore | null {
