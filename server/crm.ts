@@ -44,19 +44,75 @@ interface CrmStore { leads: Lead[]; units: Unit[]; settings?: Record<string, Use
 
 const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
 const CRM_FILE = path.join(DATA_DIR, 'crm.json');
+// If the primary data disk ever becomes unwritable (full / read-only mount),
+// lead saves must not be lost: fall back to a local store that load() merges
+// back in, and the next successful primary save self-heals everything.
+const FALLBACK_DIR = process.env.DATA_FALLBACK_DIR || path.resolve(process.cwd(), '.data-fallback');
+const FALLBACK_FILE = path.join(FALLBACK_DIR, 'crm.json');
+let lastSaveErrorCode: string | undefined;
 
-function load(): CrmStore {
+function readStoreFile(file: string): CrmStore | null {
   try {
-    const p = JSON.parse(fs.readFileSync(CRM_FILE, 'utf8'));
-    return { leads: Array.isArray(p.leads) ? p.leads : [], units: Array.isArray(p.units) ? p.units : [], settings: p.settings && typeof p.settings === 'object' ? p.settings : {} };
-  } catch { return { leads: [], units: [] }; }
+    const p = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const clean = (rows: any) => (Array.isArray(rows) ? rows.filter((x) => x && typeof x === 'object' && typeof x.id === 'string') : []);
+    return { leads: clean(p.leads), units: clean(p.units), settings: p.settings && typeof p.settings === 'object' ? p.settings : {} };
+  } catch { return null; }
+}
+function load(): CrmStore {
+  const primary = readStoreFile(CRM_FILE);
+  const fallback = readStoreFile(FALLBACK_FILE);
+  if (!primary && !fallback) return { leads: [], units: [], settings: {} };
+  if (!fallback) return primary!;
+  if (!primary) return fallback;
+  const mergeById = (a: any[], b: any[]) => {
+    const seen = new Set(a.map((x) => x.id));
+    return [...a, ...b.filter((x) => !seen.has(x.id))];
+  };
+  return {
+    leads: mergeById(primary.leads, fallback.leads),
+    units: mergeById(primary.units, fallback.units),
+    settings: { ...fallback.settings, ...primary.settings },
+  };
+}
+function writeStoreFile(dir: string, file: string, store: CrmStore) {
+  fs.mkdirSync(dir, { recursive: true });
+  // Unique tmp name: concurrent saves (intake + sheet sync + WhatsApp) must
+  // not rename each other's tmp file away (ENOENT -> HTTP 500).
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(store, null, 2), { mode: 0o600 });
+    fs.renameSync(tmp, file);
+  } catch (err) {
+    try { fs.unlinkSync(tmp); } catch { /* already gone */ }
+    throw err;
+  }
 }
 function save(store: CrmStore) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = `${CRM_FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(store, null, 2), { mode: 0o600 });
-  fs.renameSync(tmp, CRM_FILE);
+  try {
+    writeStoreFile(DATA_DIR, CRM_FILE, store);
+    lastSaveErrorCode = undefined;
+  } catch (err: any) {
+    lastSaveErrorCode = err?.code || 'WRITE_FAILED';
+    console.error(`CRM primary save failed (${lastSaveErrorCode}); writing fallback store so the lead is not lost.`);
+    writeStoreFile(FALLBACK_DIR, FALLBACK_FILE, store);
+  }
 }
+/** For /api/health: is the primary data disk writable right now? (cached) */
+let writableCache: { at: number; ok: boolean; code?: string } | null = null;
+export function crmDataWritable(): { ok: boolean; code?: string } {
+  if (writableCache && Date.now() - writableCache.at < 60_000) return writableCache;
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const probe = path.join(DATA_DIR, `.write-probe-${process.pid}`);
+    fs.writeFileSync(probe, 'ok');
+    fs.unlinkSync(probe);
+    writableCache = { at: Date.now(), ok: true };
+  } catch (err: any) {
+    writableCache = { at: Date.now(), ok: false, code: err?.code || 'WRITE_FAILED' };
+  }
+  return writableCache;
+}
+export const crmLastSaveErrorCode = () => lastSaveErrorCode;
 const str = (v: unknown, max = 500) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
 const num = (v: unknown) => {
   const n = typeof v === 'number' ? v : typeof v === 'string' ? parseMoney(v) : NaN;
@@ -270,7 +326,7 @@ export function leadSheetRow(l: Lead): (string | number)[] {
   const status = l.status === 'junk' ? 'Junk'
     : l.priority === 'hot' ? 'Hot Lead' : l.priority === 'warm' ? 'Warm Lead' : l.priority === 'cold' ? 'Cold Lead' : l.status;
   return [
-    l.createdAt.slice(0, 10), l.name, phone, email, status,
+    (l.createdAt || '').slice(0, 10), l.name, phone, email, status,
     /rent|studio|bedspace|partition/i.test(l.interest || '') ? 'Rent' : 'Sale',
     l.interest || l.area || '', (l.notes || '').slice(0, 1000), '',
     (l.channels?.join('+') || l.source || ''), l.nextFollowUp || '',
@@ -315,16 +371,18 @@ export async function syncLeadsToSheet(userId: string, leadIds?: string[]): Prom
       if (!res.ok) throw new Error(`Sheet webhook HTTP ${res.status}`);
     } finally { clearTimeout(timer); }
     const now = new Date().toISOString();
-    for (const l of targets) { l.sheetSyncedAt = now; delete l.sheetSyncError; }
-    save(store);
+    const fresh = load();
+    for (const l of fresh.leads) if (targets.some((t) => t.id === l.id)) { l.sheetSyncedAt = now; delete l.sheetSyncError; }
+    save(fresh);
     return { synced: targets.length, failed: 0, configured: true };
   } catch (e: any) {
-    for (const l of targets) l.sheetSyncError = String(e.message || e).slice(0, 200);
-    save(store);
+    const fresh = load();
+    for (const l of fresh.leads) if (targets.some((t) => t.id === l.id)) l.sheetSyncError = String(e.message || e).slice(0, 200);
+    try { save(fresh); } catch { /* already reporting sheet failure */ }
     return { synced: 0, failed: targets.length, configured: true, error: e.message };
   }
 }
-export const autoSheetSync = (userId: string, leadId: string) => { void syncLeadsToSheet(userId, [leadId]).catch(() => {}); };
+export const autoSheetSync = (userId: string, leadId: string) => { try { void syncLeadsToSheet(userId, [leadId]).catch(() => {}); } catch { /* sheet sync must never lose a lead */ } };
 
 export function registerCrmRoutes(app: express.Express) {
   const r = express.Router();
@@ -722,7 +780,7 @@ export function registerCrmRoutes(app: express.Express) {
   // account (LEAD_INTAKE_OWNER_EMAIL) Pipeline. Rate-limited, deduped, and
   // there is no public read endpoint — clients cannot see other enquiries.
   const portalHits = new Map<string, number[]>();
-  r.post('/public/offplan-enquiry', (req, res) => {
+  r.post('/public/offplan-enquiry', (req, res) => { try {
     if (Number(req.header('content-length') || 0) > 16384) return res.status(413).json({ error: 'Enquiry too large.' });
     const ip = req.ip || 'unknown'; const nowMs = Date.now();
     const hits = (portalHits.get(ip) || []).filter((t) => nowMs - t < 60_000);
@@ -796,7 +854,7 @@ export function registerCrmRoutes(app: express.Express) {
       finance: str(b.finance, 80), buyerType: str(b.buyerType, 60) || str(b.purpose, 60),
       goldenVisa: str(b.goldenVisa, 40), bookingTimeline: str(b.bookingTimeline, 80),
     };
-    const channels = [...new Set([...(existing?.channels || []), existing?.source, source].filter(Boolean) as string[])];
+    const channels = [...new Set([...(Array.isArray(existing?.channels) ? existing!.channels : []), existing?.source, source].filter(Boolean) as string[])];
     const draft: Lead = {
       ...(existing || {} as Lead),
       id: existing?.id || crypto.randomUUID(), userId: ownerId, name: existing?.name || name,
@@ -817,7 +875,7 @@ export function registerCrmRoutes(app: express.Express) {
     };
     const q = source === 'offplan-portal' ? qualifyOffplanLead(draft) : qualifyLead(draft);
     const rank = { cold: 0, warm: 1, hot: 2 } as const;
-    draft.priority = existing?.priority && rank[existing.priority] > rank[q.priority] ? existing.priority : q.priority;
+    draft.priority = existing?.priority && (rank[existing.priority] ?? -1) > rank[q.priority] ? existing.priority : q.priority;
     // Cross-channel auto-reply claim: same person + same interest already
     // auto-replied on ANY channel => suppress another reply.
     const autoReplied = b.autoReplied === true || b.autoReplied === 'true';
@@ -867,7 +925,10 @@ export function registerCrmRoutes(app: express.Express) {
       acknowledgement: `Hi ${first}, thanks for your enquiry about ${interest}. I have received your details and will reply personally on WhatsApp. Price, availability, payment plan and viewing are subject to confirmation — nothing is reserved or promised until I confirm with you directly. — Mark Stephen, Master Dubai Realtor`,
       questions,
     });
-  });
+  } catch (err: any) {
+    console.error(`offplan-enquiry failed (${err?.code || err?.name || 'Error'}): ${err?.message || err}`);
+    if (!res.headersSent) res.status(500).json({ error: 'Enquiry could not be saved. Please WhatsApp Mark directly.', code: err?.code || 'SAVE_FAILED' });
+  } });
 
   app.use('/api', r);
 }

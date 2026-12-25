@@ -10,7 +10,7 @@ import {
   requireAuth,
   requireSubscription,
 } from './server/accounts';
-import { registerCrmRoutes } from './server/crm';
+import { registerCrmRoutes, crmDataWritable, crmLastSaveErrorCode } from './server/crm';
 import { registerWorkspaceRoutes } from './server/workspace';
 import { registerWhatsAppRoutes, initWhatsApp } from './server/whatsapp';
 import { registerAutoReplyRoutes } from './server/autoreplies';
@@ -119,6 +119,8 @@ app.get('/api/health', (req, res) => {
     hasGeminiKey: Boolean(process.env.GEMINI_API_KEY),
     billingConfigured: billingConfigured(),
     model: MODEL_NAME,
+    dataWritable: crmDataWritable().ok,
+    dataErrorCode: crmDataWritable().code || crmLastSaveErrorCode() || undefined,
   });
 });
 
