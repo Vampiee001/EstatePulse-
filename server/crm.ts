@@ -50,6 +50,14 @@ const CRM_FILE = path.join(DATA_DIR, 'crm.json');
 const FALLBACK_DIR = process.env.DATA_FALLBACK_DIR || path.resolve(process.cwd(), '.data-fallback');
 const FALLBACK_FILE = path.join(FALLBACK_DIR, 'crm.json');
 let lastSaveErrorCode: string | undefined;
+// Failed saves used to leave large .tmp files behind, eating the last disk
+// space (ENOSPC) and making every later save fail too. Clear stale tmp
+// files on startup; real data files never end in .tmp.
+try {
+  for (const f of fs.readdirSync(DATA_DIR)) {
+    if (f.endsWith('.tmp')) { try { fs.unlinkSync(path.join(DATA_DIR, f)); } catch { /* ignore */ } }
+  }
+} catch { /* data dir may not exist yet */ }
 
 function readStoreFile(file: string): CrmStore | null {
   try {
