@@ -19,6 +19,8 @@ import { registerCampaignRoutes } from './server/campaigns';
 import { registerBrochureRoutes, registerVampieeRoutes } from './server/brochures';
 import { registerNewsRoutes } from './server/news';
 import { registerSeoRoutes, injectSeo, loadProjects } from './server/seo';
+import { initStorage, storageStatus, diskUsage } from './server/storage';
+import { r2Status } from './server/objectstore';
 import fs from 'fs';
 
 dotenv.config();
@@ -121,6 +123,9 @@ app.get('/api/health', (req, res) => {
     model: MODEL_NAME,
     dataWritable: crmDataWritable().ok,
     dataErrorCode: crmDataWritable().code || crmLastSaveErrorCode() || undefined,
+    storage: storageStatus(),
+    disk: diskUsage(),
+    r2: r2Status(),
   });
 });
 
@@ -846,6 +851,10 @@ async function startServer() {
       res.set('Cache-Control', 'no-cache'); res.type('html').send(injectSeo(indexHtml, req.path, loadProjects(__dirname)));
     });
   }
+
+  // Hydrate kv_store (Supabase) before accepting traffic when configured;
+  // no-op in disk mode. Never blocks startup on DB failure (disk fallback).
+  await initStorage();
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Dubai Real Estate Copilot server running on http://0.0.0.0:${PORT}`);

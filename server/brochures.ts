@@ -6,6 +6,8 @@ import { requireAuth, requireSubscription } from './accounts';
 import { GoogleGenAI } from '@google/genai';
 import { loadProjects, type SeoProject } from './seo';
 import { VAMPIEE_KNOWLEDGE } from './vampiee-knowledge';
+import { DATA_DIR, readJsonStore, writeJsonStore } from './storage';
+import { r2Enabled, r2Put, r2Get, r2Delete } from './objectstore';
 
 /**
  * Brochures: Mark uploads developer PDF per project (private manager).
@@ -13,16 +15,14 @@ import { VAMPIEE_KNOWLEDGE } from './vampiee-knowledge';
  * Files DATA_DIR/brochures/<uuid>.pdf, index DATA_DIR/brochures.json.
  * Also Vampiee public AI assistant chat (Gemini if key, smart fallback).
  */
-const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
 const DIR = path.join(DATA_DIR, 'brochures');
-const INDEX = path.join(DATA_DIR, 'brochures.json');
 export interface Brochure { id:string; userId:string; projectId:string; projectName:string; title:string; fileName:string; size:number; uploadedAt:string }
-function load(): Brochure[] { try { const d=JSON.parse(fs.readFileSync(INDEX,'utf8')); return Array.isArray(d)?d:[]; } catch { return []; } }
-function save(list: Brochure[]) { fs.mkdirSync(DATA_DIR,{recursive:true}); const t=`${INDEX}.tmp`; fs.writeFileSync(t,JSON.stringify(list,null,2),{mode:0o600}); fs.renameSync(t,INDEX); }
+function load(): Brochure[] { const d=readJsonStore<any>('brochures-index',[]); return Array.isArray(d)?d:[]; }
+function save(list: Brochure[]) { writeJsonStore('brochures-index', list); }
 const clean=(v:unknown,max:number)=>typeof v==='string'?v.trim().slice(0,max):'';
 function ownerId(): string|undefined {
   const email=(process.env.LEAD_INTAKE_OWNER_EMAIL||'').toLowerCase(); if(!email) return undefined;
-  try { const users=JSON.parse(fs.readFileSync(path.join(DATA_DIR,'users.json'),'utf8')); return (Array.isArray(users)?users:[]).find((u:any)=>String(u.email).toLowerCase()===email)?.id; } catch { return undefined; }
+  const users=readJsonStore<any>('users',[]); return (Array.isArray(users)?users:[]).find((u:any)=>String(u.email).toLowerCase()===email)?.id;
 }
 const pub=(b:Brochure)=>({projectId:b.projectId,projectName:b.projectName,title:b.title,size:b.size,uploadedAt:b.uploadedAt,url:`/api/public/brochures/${b.id}.pdf`});
 
@@ -30,7 +30,7 @@ export function registerBrochureRoutes(app: express.Express) {
   const auth=[requireAuth,requireSubscription(false)] as const;
   app.get('/api/brochures',...auth,(req,res)=>res.json({brochures:load().filter(b=>b.userId===req.user!.id).map(b=>({...pub(b),id:b.id,fileName:b.fileName}))}));
   // Larger JSON limit just for PDF upload (base64). Registered before global parser in server.ts.
-  app.post('/api/brochures',express.json({limit:'28mb'}),...auth,(req,res)=>{
+  app.post('/api/brochures',express.json({limit:'28mb'}),...auth,async(req,res)=>{
     const projectId=clean(req.body?.projectId,80).toLowerCase().replace(/[^a-z0-9-]/g,'-');
     const projectName=clean(req.body?.projectName,160);
     const fileName=clean(req.body?.fileName,180)||'brochure.pdf';
@@ -41,9 +41,15 @@ export function registerBrochureRoutes(app: express.Express) {
     if(!buf.length||buf.length>20_000_000) return res.status(400).json({error:'Brochure must be under 20MB.'});
     if(buf.subarray(0,5).toString()!=='%PDF-') return res.status(400).json({error:'That file is not a valid PDF.'});
     const list=load(); const old=list.find(b=>b.userId===req.user!.id&&b.projectId===projectId);
-    if(old){ try{fs.unlinkSync(path.join(DIR,`${old.id}.pdf`));}catch{} }
     const b:Brochure={id:crypto.randomUUID(),userId:req.user!.id,projectId,projectName,title:clean(req.body?.title,160)||`${projectName} brochure`,fileName,size:buf.length,uploadedAt:new Date().toISOString()};
-    fs.mkdirSync(DIR,{recursive:true}); fs.writeFileSync(path.join(DIR,`${b.id}.pdf`),buf,{mode:0o644});
+    if(r2Enabled()){
+      try{ await r2Put(`brochures/${b.id}.pdf`,buf,'application/pdf'); }
+      catch{ return res.status(502).json({error:'Brochure storage is unavailable right now. Please retry.'}); }
+      if(old){ r2Delete(`brochures/${old.id}.pdf`).catch(()=>{}); try{fs.unlinkSync(path.join(DIR,`${old.id}.pdf`));}catch{} }
+    } else {
+      if(old){ try{fs.unlinkSync(path.join(DIR,`${old.id}.pdf`));}catch{} }
+      fs.mkdirSync(DIR,{recursive:true}); fs.writeFileSync(path.join(DIR,`${b.id}.pdf`),buf,{mode:0o644});
+    }
     save([b,...list.filter(x=>!(x.userId===b.userId&&x.projectId===projectId))]);
     res.status(201).json({brochure:{...pub(b),id:b.id,fileName:b.fileName}});
   });
@@ -51,6 +57,7 @@ export function registerBrochureRoutes(app: express.Express) {
     const list=load(); const b=list.find(x=>x.id===req.params.id&&x.userId===req.user!.id);
     if(!b) return res.status(404).json({error:'Brochure not found.'});
     try{fs.unlinkSync(path.join(DIR,`${b.id}.pdf`));}catch{}
+    if(r2Enabled()) r2Delete(`brochures/${b.id}.pdf`).catch(()=>{});
     save(list.filter(x=>x.id!==b.id)); res.json({ok:true});
   });
   app.get('/api/public/brochures',(_req,res)=>{
@@ -58,14 +65,18 @@ export function registerBrochureRoutes(app: express.Express) {
     const byProject:Record<string,ReturnType<typeof pub>>={}; for(const b of list) if(!byProject[b.projectId]) byProject[b.projectId]=pub(b);
     res.json({brochures:byProject});
   });
-  app.get('/api/public/brochures/:file',(req,res)=>{
+  app.get('/api/public/brochures/:file',async(req,res)=>{
     const id=path.basename(req.params.file).replace(/\.pdf$/,'');
     if(!/^[a-f0-9-]{36}$/.test(id)) return res.status(404).end();
     const b=load().find(x=>x.id===id); const file=path.join(DIR,`${id}.pdf`);
-    if(!b||!fs.existsSync(file)) return res.status(404).end();
+    if(!b) return res.status(404).end();
     res.setHeader('Content-Type','application/pdf');
     res.setHeader('Content-Disposition',`attachment; filename="${(b.projectName+' brochure.pdf').replace(/[^a-zA-Z0-9 ._-]/g,'')}"`);
     res.setHeader('Cache-Control','public, max-age=86400');
+    if(r2Enabled()){
+      try{ const buf=await r2Get(`brochures/${id}.pdf`); if(buf) return res.send(buf); }catch{ /* fall through to disk */ }
+    }
+    if(!fs.existsSync(file)) return res.status(404).end();
     fs.createReadStream(file).pipe(res);
   });
 }

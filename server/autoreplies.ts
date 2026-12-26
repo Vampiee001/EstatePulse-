@@ -9,9 +9,8 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { requireAuth, requireSubscription } from './accounts';
+import { DATA_DIR, readJsonStore, writeJsonStore } from './storage';
 
-const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
-const FILE = path.join(DATA_DIR, 'autoreplies.json');
 
 export interface AutoReplyScript {
   id: string; title: string; category: string; enabled: boolean;
@@ -121,13 +120,8 @@ export const DEFAULT_SCRIPTS: AutoReplyScript[] = [
 ];
 
 type Store = Record<string, AutoReplyScript[]>;
-function load(): Store { try { return JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { return {}; } }
-function save(s: Store) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = `${FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(s, null, 2), { mode: 0o600 });
-  fs.renameSync(tmp, FILE);
-}
+function load(): Store { const s = readJsonStore<any>('autoreplies', {}); return s && typeof s === 'object' ? s : {}; }
+function save(s: Store) { writeJsonStore('autoreplies', s); }
 const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 function sanitize(input: unknown): AutoReplyScript[] | null {
   if (!Array.isArray(input) || input.length === 0 || input.length > 30) return null;

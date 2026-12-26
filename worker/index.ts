@@ -1,0 +1,550 @@
+/**
+ * EstatePulse — Cloudflare Workers (free tier) version.
+ * Site/API on Workers + static assets, data in Supabase Postgres kv_store
+ * (PostgREST, service key), files in R2 binding. WhatsApp Baileys QR cannot
+ * run on Workers: it stays a separate local/Vampiee bridge that POSTs leads
+ * to /api/public/offplan-enquiry (source:"whatsapp") and polls
+ * /api/whatsapp/bridge/outbox with WHATSAPP_BRIDGE_TOKEN. API works without it.
+ * No secrets in code — all via env/bindings. See CLOUDFLARE-FREE.md.
+ */
+import { qualifyLead, qualifyOffplanLead, detectJunkLead, buildAutoReply, buildSubmissionSummary } from '../server/leadflow';
+
+export interface Env {
+  ASSETS?: { fetch: (r: Request) => Promise<Response> };
+  FILES?: R2Like;
+  SUPABASE_URL?: string; SUPABASE_SERVICE_KEY?: string;
+  AUTH_SECRET?: string; LEAD_INTAKE_OWNER_EMAIL?: string; LEAD_INTAKE_KEY?: string;
+  GEMINI_API_KEY?: string; WHATSAPP_BRIDGE_TOKEN?: string; APP_URL?: string;
+  // test injection
+  __kv?: Map<string, any>; __fetch?: typeof fetch;
+}
+interface R2Like {
+  put(k: string, v: ArrayBuffer | Uint8Array, o?: any): Promise<any>;
+  get(k: string): Promise<{ body: ReadableStream; httpMetadata?: any } | null>;
+  delete(k: string): Promise<void>;
+}
+
+const json = (o: any, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+const str = (v: unknown, max = 300) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
+const num = (v: unknown) => { const n = Number(String(v ?? '').replace(/[^0-9.]/g, '')); return Number.isFinite(n) && n > 0 ? Math.round(n) : undefined; };
+const parseBeds = (v: unknown) => { if (v === undefined || v === null || v === '') return undefined; const n = Number(String(v).replace(/[^0-9.]/g, '')); return Number.isFinite(n) ? n : undefined; };
+const nowIso = () => new Date().toISOString();
+const sha256hex = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+const b64url = (buf: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(buf as any))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64urlDecode = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+
+// ---- kv_store (Supabase PostgREST; in-memory fallback for local test only) ----
+const memKv = new Map<string, any>();
+async function kvGet(env: Env, key: string, fallback: any) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) {
+    const m = env.__kv || memKv; return m.has(key) ? structuredClone(m.get(key)) : fallback;
+  }
+  const f = env.__fetch || fetch;
+  const r = await f(`${env.SUPABASE_URL}/rest/v1/kv_store?key=eq.${encodeURIComponent(key)}&select=value`, {
+    headers: { apikey: env.SUPABASE_SERVICE_KEY, authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}` },
+  });
+  if (!r.ok) throw new Error(`kv read ${key} failed (${r.status})`);
+  const rows = await r.json() as any[];
+  return rows[0] ? rows[0].value : fallback;
+}
+async function kvSet(env: Env, key: string, value: any) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) { (env.__kv || memKv).set(key, structuredClone(value)); return; }
+  const f = env.__fetch || fetch;
+  const r = await f(`${env.SUPABASE_URL}/rest/v1/kv_store?on_conflict=key`, {
+    method: 'POST',
+    headers: { apikey: env.SUPABASE_SERVICE_KEY, authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`, 'content-type': 'application/json', prefer: 'resolution=merge-duplicates' },
+    body: JSON.stringify({ key, value, updated_at: nowIso() }),
+  });
+  if (!r.ok) throw new Error(`kv write ${key} failed (${r.status})`);
+}
+const loadCrm = async (env: Env) => { const c: any = await kvGet(env, 'crm', { leads: [], units: [], settings: {} }); c.leads = Array.isArray(c.leads) ? c.leads : []; c.units = Array.isArray(c.units) ? c.units : []; c.settings = c.settings || {}; return c; };
+const loadUsers = async (env: Env): Promise<any[]> => { const u = await kvGet(env, 'users', []); return Array.isArray(u) ? u : []; };
+async function ownerId(env: Env) {
+  const email = (env.LEAD_INTAKE_OWNER_EMAIL || '').toLowerCase(); if (!email) return undefined;
+  return (await loadUsers(env)).find((u) => String(u.email).toLowerCase() === email)?.id;
+}
+
+// ---- auth: PBKDF2 (WebCrypto). Legacy scrypt hashes from Render cannot be
+// verified on Workers; those users set a new password once (see docs). ----
+async function hashPassword(pw: string) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 100_000, hash: 'SHA-256' }, key, 256);
+  return `pbkdf2:${b64url(salt)}:${b64url(bits)}`;
+}
+async function verifyPassword(pw: string, stored: string) {
+  if (!stored?.startsWith('pbkdf2:')) return false;
+  const [, saltB64, hashB64] = stored.split(':');
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: b64urlDecode(saltB64), iterations: 100_000, hash: 'SHA-256' }, key, 256));
+  const expected = b64urlDecode(hashB64);
+  return bits.length === expected.length && bits.every((b, i) => b === expected[i]);
+}
+async function signToken(env: Env, user: any) {
+  const payload = b64url(new TextEncoder().encode(JSON.stringify({ sub: user.id, email: user.email, exp: Math.floor(Date.now() / 1000) + 30 * 86400 })));
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.AUTH_SECRET || 'dev-only-secret'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return `${payload}.${b64url(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload)))}`;
+}
+async function authUser(env: Env, req: Request) {
+  const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!token.includes('.')) return null;
+  const [payload, sig] = token.split('.');
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.AUTH_SECRET || 'dev-only-secret'), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+  const ok = await crypto.subtle.verify('HMAC', key, b64urlDecode(sig), new TextEncoder().encode(payload)).catch(() => false);
+  if (!ok) return null;
+  try {
+    const data = JSON.parse(new TextDecoder().decode(b64urlDecode(payload)));
+    if (!data.sub || data.exp < Date.now() / 1000) return null;
+    return (await loadUsers(env)).find((u) => u.id === data.sub) || null;
+  } catch { return null; }
+}
+const pubUser = (u: any) => ({ id: u.id, email: u.email, name: u.name, plan: u.plan, subscriptionStatus: u.subscriptionStatus });
+
+// ---- lead intake (ported from server/crm.ts offplan-enquiry) ----
+const hits = new Map<string, number[]>();
+function rateLimited(req: Request, limit: number) {
+  const ip = req.headers.get('cf-connecting-ip') || 'local';
+  const recent = (hits.get(ip) || []).filter((t) => Date.now() - t < 60_000);
+  if (recent.length >= limit) return true;
+  recent.push(Date.now()); hits.set(ip, recent); return false;
+}
+async function offplanEnquiry(env: Env, req: Request) {
+  if (Number(req.headers.get('content-length') || 0) > 16384) return json({ error: 'Enquiry too large.' }, 413);
+  if (rateLimited(req, 10)) return json({ error: 'Too many enquiries. Please try again shortly.' }, 429);
+  const b: any = await req.json().catch(() => ({}));
+  if (str(b.website, 200)) return json({ ok: true });
+  const name = str(b.name, 120); const whatsapp = str(b.whatsapp, 40);
+  const SOCIAL = ['instagram', 'messenger', 'marketplace', 'whatsapp', 'gmail', 'outlook'];
+  const source = SOCIAL.includes(str(b.source, 40) || '') ? str(b.source, 40)! : 'offplan-portal';
+  const contact = whatsapp || str(b.contact, 200);
+  if (!name) return json({ error: 'Please enter your name.' }, 400);
+  if (source === 'offplan-portal' && (!whatsapp || whatsapp.replace(/\D/g, '').length < 7))
+    return json({ error: 'Please enter a valid WhatsApp number with country code.' }, 400);
+  if (!contact) return json({ error: 'A contact handle, phone or email is required.' }, 400);
+  if (source === 'offplan-portal') {
+    const missing: string[] = [];
+    if (!num(b.budgetAED ?? b.budget) || num(b.budgetAED ?? b.budget)! < 1000) missing.push('budget (AED)');
+    if (!str(b.bookingTimeline, 80) && !str(b.timeline, 120)) missing.push('booking timeline');
+    if (!str(b.finance, 80)) missing.push('finance route');
+    if (!str(b.buyerType, 60) && !str(b.purpose, 60)) missing.push('buyer type (investment / end-use)');
+    if (!str(b.viewingIntent, 120) && !str(b.viewing, 120)) missing.push('viewing preference');
+    if (missing.length) return json({ error: `Please complete: ${missing.join(', ')}. This helps Mark shortlist correctly — no obligation.`, missing }, 400);
+  }
+  const oid = await ownerId(env);
+  if (!oid) return json({ error: 'Enquiries are not configured yet. Please contact Mark directly.' }, 503);
+  const interest = str(b.project, 200) || str(b.interest, 200) || 'UAE off-plan (general)';
+  const contactKey = whatsapp ? whatsapp.replace(/\D/g, '') : contact.toLowerCase().replace(/[^a-z0-9@.]/g, '');
+  const sourceKey = `${source}:${(await sha256hex(`${contactKey}|${interest.toLowerCase()}`)).slice(0, 32)}`;
+  const store = await loadCrm(env);
+  const tail = (v?: string) => { const d = (v || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : ''; };
+  const normC = (v?: string) => (v || '').toLowerCase().replace(/[^a-z0-9@.]/g, '');
+  const normT = (v?: string) => (v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const inTail = tail(whatsapp || contact);
+  const existing = store.leads.find((l: any) => l.userId === oid && (
+    l.sourceKey === sourceKey
+    || (inTail && (tail(l.whatsapp) === inTail || tail(l.contact) === inTail))
+    || (contactKey.length >= 4 && (normC(l.contact) === contactKey || normC(l.whatsapp) === contactKey))
+    || (normT(l.name) === normT(name) && normT(l.interest) === normT(interest))));
+  const now = nowIso();
+  const fields = {
+    budgetAED: num(b.budgetAED ?? b.budget), area: str(b.area, 120), beds: parseBeds(b.beds),
+    emirate: str(b.emirate, 40), downPayment: str(b.downPayment, 80), paymentPlan: str(b.paymentPlan, 80),
+    handoverTimeline: str(b.handoverTimeline, 80), finance: str(b.finance, 80),
+    buyerType: str(b.buyerType, 60) || str(b.purpose, 60), goldenVisa: str(b.goldenVisa, 40),
+    bookingTimeline: str(b.bookingTimeline, 80),
+  };
+  const channels = [...new Set([...(existing?.channels || []), existing?.source, source].filter(Boolean))];
+  const draft: any = {
+    ...(existing || {}), id: existing?.id || crypto.randomUUID(), userId: oid,
+    name: existing?.name || name, contact: existing?.contact || contact,
+    whatsapp: whatsapp || existing?.whatsapp, interest: existing?.interest || interest,
+    source: existing?.source || source, channels,
+    timeline: fields.bookingTimeline || str(b.timeline, 120) || existing?.timeline,
+    budgetAED: fields.budgetAED ?? existing?.budgetAED, area: fields.area || existing?.area,
+    beds: fields.beds ?? existing?.beds, emirate: fields.emirate || existing?.emirate,
+    downPayment: fields.downPayment || existing?.downPayment, paymentPlan: fields.paymentPlan || existing?.paymentPlan,
+    handoverTimeline: fields.handoverTimeline || existing?.handoverTimeline, finance: fields.finance || existing?.finance,
+    buyerType: fields.buyerType || existing?.buyerType, goldenVisa: fields.goldenVisa || existing?.goldenVisa,
+    bookingTimeline: fields.bookingTimeline || existing?.bookingTimeline,
+    viewingIntent: str(b.viewingIntent, 120) || str(b.viewing, 120) || existing?.viewingIntent,
+    status: existing?.status || 'new', sourceKey: existing?.sourceKey || sourceKey,
+    createdAt: existing?.createdAt || now, updatedAt: now,
+  };
+  const q = source === 'offplan-portal' ? qualifyOffplanLead(draft) : qualifyLead(draft);
+  const rank: any = { cold: 0, warm: 1, hot: 2 };
+  draft.priority = existing?.priority && rank[existing.priority] > rank[q.priority] ? existing.priority : q.priority;
+  const autoReplied = b.autoReplied === true || b.autoReplied === 'true';
+  const alreadyAutoReplied = Boolean(existing?.autoRepliedAt && normT(existing.autoReplyInterest || existing.interest) === normT(interest));
+  if (autoReplied && !alreadyAutoReplied) { draft.autoRepliedAt = now; draft.autoReplyChannel = source; draft.autoReplyInterest = interest; }
+  draft.nextFollowUp = new Date(Date.now() + (q.priority === 'hot' ? 0 : 86400000)).toISOString().slice(0, 10);
+  draft.notes = [existing?.notes,
+    `[${source} ${now.slice(0, 16).replace('T', ' ')}] ${interest}${str(b.message, 1000) ? ` — ${str(b.message, 1000)}` : ''}`,
+    `Channels synced: ${channels.join(', ')}`,
+    `Qualification: ${q.priority.toUpperCase()} (${q.score}/100)`, `Known: ${q.known.join('; ') || '—'}`, `Missing: ${q.missing.join('; ') || '—'}`,
+  ].filter(Boolean).join('\n').slice(-6000);
+  const junkReason = !existing ? detectJunkLead({ name, contact, whatsapp, budgetAED: fields.budgetAED, interest, message: str(b.message, 1000) }) : null;
+  if (junkReason) { draft.status = 'junk'; draft.junkReason = junkReason; draft.junkedAt = now; draft.readAt = now; draft.priority = 'cold'; draft.nextFollowUp = undefined; }
+  if (existing) Object.assign(existing, draft, { id: existing.id, status: existing.status, createdAt: existing.createdAt });
+  else store.leads.push(draft);
+  await kvSet(env, 'crm', store);
+  return json({
+    ok: true, duplicate: Boolean(existing), leadId: draft.id, channels,
+    shouldAutoReply: !alreadyAutoReplied && !junkReason && draft.status !== 'junk',
+    alreadyAutoReplied, junk: draft.status === 'junk', junkReason: draft.junkReason,
+    autoReplyChannel: draft.autoReplyChannel, priority: draft.priority, score: q.score,
+    acknowledgement: `Hi ${name.split(/\s+/)[0]}, thanks for your enquiry about ${interest}. I have received your details and will reply personally on WhatsApp. Price, availability, payment plan and viewing are subject to confirmation — nothing is reserved or promised until I confirm with you directly. — Mark Stephen, Master Dubai Realtor`,
+    questions: q.missing.slice(0, 4),
+  }, existing ? 200 : 201);
+}
+
+// ---- news (RSS, kv cache) ----
+const NEWS_QUERIES = ['UAE real estate business', 'Dubai off-plan property launch developer', 'UAE economy business investment', 'Dubai property market sales'];
+const NEGATIVE = /\b(war|killed|kill|death|dead|attack|bomb|missile|terror|crime|murder|fraud|scam|arrest|crash|disaster|flood|fire|earthquake|bankrupt|collapse|layoff|recession|crisis|conflict|violence|shooting|stab|robbery|theft|suicide|disease|outbreak|sanction)\b/i;
+const BUSINESS = /\b(real estate|property|off-plan|offplan|developer|housing|villa|apartment|investment|economy|business|market|sales|launch|project|tourism|trade|bank|finance|golden visa|residency|construction|infrastructure)\b/i;
+const dubaiDay = (t = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
+async function news(env: Env, force: boolean) {
+  const cache: any = await kvGet(env, 'news-cache', null);
+  const today = dubaiDay();
+  if (cache?.day === today && (!force || Date.now() - cache.at < 60_000)) return cache;
+  const decode = (s: string) => s.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").trim();
+  const tag = (xml: string, n: string) => { const m = xml.match(new RegExp(`<${n}[^>]*>([\\s\\S]*?)</${n}>`, 'i')); return m ? decode(m[1]) : ''; };
+  const all: any[] = []; const seen = new Set<string>();
+  await Promise.all(NEWS_QUERIES.map(async (q) => {
+    try {
+      const r = await (env.__fetch || fetch)(`https://news.google.com/rss/search?q=${encodeURIComponent(q + ' when:7d')}&hl=en-AE&gl=AE&ceid=AE:en`, { headers: { 'user-agent': 'EstatePulse/1.0' } });
+      if (!r.ok) return; const xml = await r.text();
+      for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+        const source = tag(m[1], 'source') || 'News';
+        const title = tag(m[1], 'title').replace(new RegExp(`\\s*-\\s*${source.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`), '').trim();
+        const link = tag(m[1], 'link');
+        if (!title || !link || seen.has(title.toLowerCase()) || NEGATIVE.test(title) || !BUSINESS.test(title)) continue;
+        seen.add(title.toLowerCase());
+        all.push({ title, source, date: tag(m[1], 'pubDate'), link, topic: /off-plan|launch|developer|project/i.test(title) ? 'Upcoming Projects' : /golden visa|residency/i.test(title) ? 'Golden Visa' : /real estate|property|housing|villa|apartment/i.test(title) ? 'Real Estate' : 'Business' });
+      }
+    } catch { /* feed down */ }
+  }));
+  all.sort((a, b) => Date.parse(b.date || '') - Date.parse(a.date || ''));
+  const fresh = all.filter((i) => Date.parse(i.date || '') >= Date.now() - 3 * 86400000);
+  const items = (fresh.length >= 12 ? fresh : all).slice(0, 40);
+  const next = items.length ? { at: Date.now(), day: today, items } : (cache || { at: Date.now(), day: today, items: [] });
+  if (items.length) await kvSet(env, 'news-cache', next).catch(() => {});
+  return next;
+}
+
+// ---- booking helpers ----
+const DEFAULT_SETTINGS = { enabled: true, days: [1, 2, 3, 4, 5, 6], startTime: '10:00', endTime: '19:00', slotMins: 30, bufferMins: 15, timezone: 'Asia/Dubai' };
+const dubaiMs = (date: string, time: string) => { const [y, m, d] = date.split('-').map(Number); const [hh, mm] = time.split(':').map(Number); return Date.UTC(y, m - 1, d, hh - 4, mm); };
+const mins = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+function slotsFor(store: any, uid: string, s: any, date: string) {
+  if (!s.enabled || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+  if (!s.days.includes(new Date(`${date}T12:00:00Z`).getUTCDay())) return [];
+  const out: string[] = [];
+  for (let t = mins(s.startTime); t + s.slotMins <= mins(s.endTime); t += s.slotMins) {
+    const time = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+    if (dubaiMs(date, time) <= Date.now()) continue;
+    const start = dubaiMs(date, time) - s.bufferMins * 60000, end = dubaiMs(date, time) + (s.slotMins + s.bufferMins) * 60000;
+    const clash = store.bookings.some((bk: any) => bk.userId === uid && (bk.status === 'pending' || bk.status === 'confirmed') && dubaiMs(bk.date, bk.time) < end && start < dubaiMs(bk.date, bk.time) + bk.durationMins * 60000);
+    if (!clash) out.push(time);
+  }
+  return out;
+}
+
+export async function handleRequest(req: Request, env: Env): Promise<Response> {
+  const url = new URL(req.url); const path = url.pathname; const method = req.method;
+  try {
+    if (!path.startsWith('/api/')) {
+      if (env.ASSETS) return env.ASSETS.fetch(req);
+      return new Response('EstatePulse Worker (no assets bound in local test)', { status: 200 });
+    }
+    if (path === '/api/health') return json({
+      status: 'ok', platform: 'cloudflare-workers', hasGeminiKey: Boolean(env.GEMINI_API_KEY),
+      billingConfigured: false, dataWritable: Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY),
+      storage: env.SUPABASE_URL ? 'supabase-kv' : 'memory-local-test-only',
+      r2: { enabled: Boolean(env.FILES) }, whatsapp: 'external-bridge (not on Workers)',
+    });
+    if (path === '/api/public/offplan-enquiry' && method === 'POST') return offplanEnquiry(env, req);
+    if (path === '/api/public/agent') return json({ agent: { name: 'Mark Stephen', title: 'Master Dubai Realtor', whatsapp: '+971585538382', instagram: '@masterdubairealtor' } });
+    if (path === '/api/public/news') { const c = await news(env, url.searchParams.get('refresh') === '1'); return json({ items: c.items, updatedAt: new Date(c.at).toISOString(), updatedDay: c.day, isToday: c.day === dubaiDay(), timezone: 'Asia/Dubai' }); }
+    if (path === '/api/public/dld-transactions') {
+      const c: any = await kvGet(env, 'dld-cache', null);
+      return c ? json({ ...c, timezone: 'Asia/Dubai', source: 'Dubai Land Department (DLD) open data — registered sales only.' })
+        : json({ error: 'DLD data is updating — please check back shortly.' }, 503);
+    }
+    if (path === '/api/public/secondary') {
+      const store: any = await kvGet(env, 'secondary-listings', {}); const oid = await ownerId(env);
+      return json({ listings: oid ? (store[oid] || []) : (Object.values(store)[0] || []) });
+    }
+    if (path === '/api/public/brochures') {
+      const list: any[] = await kvGet(env, 'brochures-index', []); const oid = await ownerId(env);
+      const byProject: any = {};
+      for (const b of list.filter((x) => !oid || x.userId === oid)) if (!byProject[b.projectId]) byProject[b.projectId] = { projectId: b.projectId, projectName: b.projectName, title: b.title, size: b.size, uploadedAt: b.uploadedAt, url: `/api/public/brochures/${b.id}.pdf` };
+      return json({ brochures: byProject });
+    }
+    const brochureFile = path.match(/^\/api\/public\/brochures\/([a-f0-9-]{36})\.pdf$/);
+    if (brochureFile && env.FILES) {
+      const obj = await env.FILES.get(`brochures/${brochureFile[1]}.pdf`);
+      if (!obj) return new Response(null, { status: 404 });
+      return new Response(obj.body, { headers: { 'content-type': 'application/pdf', 'cache-control': 'public, max-age=86400' } });
+    }
+    const photoFile = path.match(/^\/api\/public\/listing-photos\/([\w.-]+)$/);
+    if (photoFile && env.FILES) {
+      const obj = await env.FILES.get(`listing-photos/${photoFile[1]}`);
+      if (!obj) return new Response(null, { status: 404 });
+      return new Response(obj.body, { headers: { 'cache-control': 'public, max-age=86400' } });
+    }
+    // public booking
+    if (path === '/api/public/booking/mark' && method === 'GET') {
+      const oid = await ownerId(env); if (!oid) return json({ error: 'Booking is not configured yet. Please WhatsApp Mark directly.' }, 503);
+      const store: any = await kvGet(env, 'calendar', { settings: {}, bookings: [] });
+      const s = store.settings[oid] || DEFAULT_SETTINGS; const date = url.searchParams.get('date') || '';
+      return json({ agent: { name: 'Mark Stephen', title: 'Master Dubai Realtor · Broker', whatsapp: '+971585538382' }, settings: { enabled: s.enabled, days: s.days, startTime: s.startTime, endTime: s.endTime, slotMins: s.slotMins, timezone: s.timezone }, date, slots: date ? slotsFor(store, oid, s, date) : [] });
+    }
+    if (path === '/api/public/booking/mark' && method === 'POST') {
+      if (rateLimited(req, 5)) return json({ error: 'Too many requests. Please try again shortly.' }, 429);
+      const b: any = await req.json().catch(() => ({}));
+      if (str(b.website, 100)) return json({ ok: true });
+      const oid = await ownerId(env); if (!oid) return json({ error: 'Booking is not configured yet. Please WhatsApp Mark directly.' }, 503);
+      const store: any = await kvGet(env, 'calendar', { settings: {}, bookings: [] });
+      const s = store.settings[oid] || DEFAULT_SETTINGS;
+      const type = ['meeting', 'site-visit', 'zoom'].includes(b.type) ? b.type : 'meeting';
+      const date = str(b.date, 10) || '', time = str(b.time, 5) || '', name = str(b.name, 120), whatsapp = str(b.whatsapp, 40);
+      if (!name) return json({ error: 'Please enter your name.' }, 400);
+      if (!whatsapp || whatsapp.replace(/\D/g, '').length < 7) return json({ error: 'Please enter a valid WhatsApp number with country code.' }, 400);
+      if (!slotsFor(store, oid, s, date).includes(time)) return json({ error: 'That time is no longer available. Please pick another slot.' }, 409);
+      const bk: any = { id: crypto.randomUUID(), userId: oid, type, date, time, durationMins: s.slotMins, name, whatsapp, project: str(b.project, 200), notes: str(b.notes, 1000), status: 'pending', source: 'public', createdAt: nowIso(), updatedAt: nowIso() };
+      store.bookings.push(bk); await kvSet(env, 'calendar', store);
+      // mirror into Pipeline (merge by phone tail)
+      const crm = await loadCrm(env);
+      const tail = whatsapp.replace(/\D/g, '').slice(-9);
+      const existing = crm.leads.find((l: any) => l.userId === oid && (l.whatsapp || l.contact || '').replace(/\D/g, '').slice(-9) === tail);
+      if (existing) { existing.status = 'viewing'; existing.viewingIntent = `${date} ${time}`; existing.nextFollowUp = date; existing.updatedAt = nowIso(); bk.leadId = existing.id; }
+      else { bk.leadId = crypto.randomUUID(); crm.leads.push({ id: bk.leadId, userId: oid, name, contact: whatsapp, whatsapp, interest: bk.project || type, source: 'booking-page', status: 'viewing', priority: 'warm', viewingIntent: `${date} ${time}`, nextFollowUp: date, notes: `Booking request ${type} ${date} ${time} Asia/Dubai`, createdAt: nowIso(), updatedAt: nowIso() }); }
+      await kvSet(env, 'crm', crm);
+      const { userId, ...pub } = bk;
+      return json({ ok: true, booking: pub, confirmation: `Hi ${name.split(/\s+/)[0]}, your ${type} request on ${date} at ${time} (Dubai time) is received — I will confirm shortly. — Mark, Master Dubai Realtor`, icsUrl: `/api/public/booking/mark/${bk.id}/ics` }, 201);
+    }
+    const icsMatch = path.match(/^\/api\/public\/booking\/mark\/([\w-]+)\/ics$/);
+    if (icsMatch) {
+      const store: any = await kvGet(env, 'calendar', { settings: {}, bookings: [] });
+      const bk = store.bookings.find((x: any) => x.id === icsMatch[1]);
+      if (!bk) return new Response(null, { status: 404 });
+      const fmt = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+      const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//EstatePulse//Booking//EN', 'BEGIN:VEVENT', `UID:${bk.id}@estatepulse`, `DTSTAMP:${fmt(Date.now())}`, `DTSTART:${fmt(dubaiMs(bk.date, bk.time))}`, `DTEND:${fmt(dubaiMs(bk.date, bk.time) + bk.durationMins * 60000)}`, `SUMMARY:${bk.type} with Mark Stephen, Master Dubai Realtor`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+      return new Response(body, { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'attachment; filename="estatepulse-booking.ics"' } });
+    }
+    // WhatsApp bridge (external local/Vampiee process; never on Workers)
+    if (path.startsWith('/api/whatsapp/')) {
+      if (path === '/api/whatsapp/status') return json({ connected: false, mode: 'external-bridge', note: 'WhatsApp QR runs on Mark laptop/Vampiee bridge, not Cloudflare. Leads arrive via /api/public/offplan-enquiry source=whatsapp.' });
+      return json({ error: 'WhatsApp runs via the external local bridge, not on Cloudflare Workers. See CLOUDFLARE-FREE.md.' }, 501);
+    }
+    // auth
+    if (path === '/api/auth/signup' && method === 'POST') {
+      const b: any = await req.json().catch(() => ({}));
+      const email = str(b.email, 160)?.toLowerCase(), pw = String(b.password || '');
+      if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'Enter a valid email.' }, 400);
+      if (pw.length < 8) return json({ error: 'Password must be at least 8 characters.' }, 400);
+      const users = await loadUsers(env);
+      if (users.some((u) => u.email === email)) return json({ error: 'Account already exists. Please log in.' }, 409);
+      const user = { id: crypto.randomUUID(), email, name: str(b.name, 120), passwordHash: await hashPassword(pw), createdAt: nowIso() };
+      users.push(user); await kvSet(env, 'users', users);
+      return json({ token: await signToken(env, user), user: pubUser(user) }, 201);
+    }
+    if (path === '/api/auth/login' && method === 'POST') {
+      const b: any = await req.json().catch(() => ({}));
+      const email = str(b.email, 160)?.toLowerCase() || '';
+      const user = (await loadUsers(env)).find((u) => u.email === email);
+      if (!user) return json({ error: 'Invalid email or password.' }, 401);
+      if (!String(user.passwordHash || '').startsWith('pbkdf2:'))
+        return json({ error: 'This account was migrated from Render. Set a new password once via Change Password flow / admin reset, then log in.', code: 'LEGACY_PASSWORD_RESET_REQUIRED' }, 409);
+      if (!(await verifyPassword(String(b.password || ''), user.passwordHash))) return json({ error: 'Invalid email or password.' }, 401);
+      return json({ token: await signToken(env, user), user: pubUser(user) });
+    }
+    const user = await authUser(env, req);
+    if (!user) return json({ error: 'Please log in.' }, 401);
+    if (path === '/api/auth/me') return json({ user: pubUser(user) });
+    if (path === '/api/auth/change-password' && method === 'POST') {
+      const b: any = await req.json().catch(() => ({}));
+      if (String(b.newPassword || '').length < 8) return json({ error: 'Password must be at least 8 characters.' }, 400);
+      if (String(user.passwordHash || '').startsWith('pbkdf2:') && !(await verifyPassword(String(b.currentPassword || ''), user.passwordHash)))
+        return json({ error: 'Current password is incorrect.' }, 401);
+      const users = await loadUsers(env);
+      const u = users.find((x) => x.id === user.id); u.passwordHash = await hashPassword(String(b.newPassword));
+      await kvSet(env, 'users', users); return json({ ok: true });
+    }
+    if (path === '/api/auth/profile' && method === 'PATCH') {
+      const b: any = await req.json().catch(() => ({}));
+      const users = await loadUsers(env); const u = users.find((x) => x.id === user.id);
+      if (str(b.name, 120)) u.name = str(b.name, 120);
+      await kvSet(env, 'users', users); return json({ user: pubUser(u) });
+    }
+    if (path === '/api/billing/status') return json({ configured: false, demo: true, note: 'Stripe not configured on free version; leads-first, no charging.' });
+    // CRM leads
+    if (path === '/api/leads' && method === 'GET') {
+      const crm = await loadCrm(env);
+      const mine = crm.leads.filter((l: any) => l.userId === user.id);
+      let leads = url.searchParams.get('includeJunk') === 'true' ? mine : mine.filter((l: any) => l.status !== 'junk');
+      const q = (url.searchParams.get('q') || '').toLowerCase();
+      if (q) leads = leads.filter((l: any) => JSON.stringify(l).toLowerCase().includes(q));
+      const statuses = ['new', 'contacted', 'no_answer', 'viewing', 'offer', 'closed', 'lost', 'junk'];
+      return json({ leads, total: mine.filter((l: any) => l.status !== 'junk').length, junkTotal: mine.filter((l: any) => l.status === 'junk').length, counts: Object.fromEntries(statuses.map((s) => [s, mine.filter((l: any) => l.status === s).length])) });
+    }
+    if (path === '/api/leads' && method === 'POST') {
+      const b: any = await req.json().catch(() => ({}));
+      if (!str(b.name, 120)) return json({ error: 'Name is required.' }, 400);
+      const crm = await loadCrm(env);
+      const lead: any = { id: crypto.randomUUID(), userId: user.id, name: str(b.name, 120), contact: str(b.contact, 200), whatsapp: str(b.whatsapp, 40), budgetAED: num(b.budgetAED), area: str(b.area, 120), beds: parseBeds(b.beds), interest: str(b.interest, 200), timeline: str(b.timeline, 120), finance: str(b.finance, 80), buyerType: str(b.buyerType, 60), viewingIntent: str(b.viewingIntent, 120), notes: str(b.notes, 3000), source: str(b.source, 60) || 'manual', status: 'new', createdAt: nowIso(), updatedAt: nowIso() };
+      lead.priority = qualifyLead(lead).priority;
+      crm.leads.push(lead); await kvSet(env, 'crm', crm);
+      return json({ lead }, 201);
+    }
+    if (path === '/api/leads/export.csv') {
+      const crm = await loadCrm(env);
+      const rows = [['Date', 'Name', 'Contact', 'Status', 'Interest', 'BudgetAED', 'Priority', 'Source', 'Notes'],
+        ...crm.leads.filter((l: any) => l.userId === user.id && l.status !== 'junk').map((l: any) => [l.createdAt, l.name, l.whatsapp || l.contact || '', l.status, l.interest || '', l.budgetAED || '', l.priority || '', l.source || '', (l.notes || '').replace(/\n/g, ' ')])];
+      return new Response(rows.map((r: any[]) => r.map((c: any) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n'), { headers: { 'content-type': 'text/csv', 'content-disposition': 'attachment; filename="estatepulse-leads.csv"' } });
+    }
+    if (path === '/api/notifications') {
+      const crm = await loadCrm(env);
+      const unread = crm.leads.filter((l: any) => l.userId === user.id && l.status !== 'junk' && !l.readAt && !String(l.sourceKey || '').startsWith('import:'));
+      return json({ unread: unread.length, leads: unread.slice(-20) });
+    }
+    const leadMatch = path.match(/^\/api\/leads\/([\w-]+)(\/(junk|restore|auto-reply|submit-developer))?$/);
+    if (leadMatch) {
+      const crm = await loadCrm(env);
+      const lead = crm.leads.find((l: any) => l.id === leadMatch[1] && l.userId === user.id);
+      if (!lead) return json({ error: 'Lead not found.' }, 404);
+      const action = leadMatch[3];
+      if (method === 'DELETE' && !action) { crm.leads = crm.leads.filter((l: any) => l.id !== lead.id); await kvSet(env, 'crm', crm); return json({ deleted: true }); }
+      if (method === 'PATCH' && !action) {
+        const b: any = await req.json().catch(() => ({}));
+        for (const k of ['name', 'contact', 'whatsapp', 'area', 'interest', 'timeline', 'finance', 'buyerType', 'viewingIntent', 'notes', 'status', 'priority', 'nextFollowUp', 'readAt', 'tags', 'country']) if (b[k] !== undefined) lead[k] = typeof b[k] === 'string' ? b[k].slice(0, 3000) : b[k];
+        if (b.budgetAED !== undefined) lead.budgetAED = num(b.budgetAED);
+        lead.updatedAt = nowIso(); await kvSet(env, 'crm', crm); return json({ lead });
+      }
+      if (action === 'junk') { const b: any = await req.json().catch(() => ({})); lead.previousStatus = lead.status; lead.status = 'junk'; lead.junkReason = str(b.reason, 200) || 'Marked junk by Mark'; lead.junkedAt = nowIso(); lead.readAt = lead.readAt || lead.junkedAt; lead.updatedAt = nowIso(); await kvSet(env, 'crm', crm); return json({ lead }); }
+      if (action === 'restore') { lead.status = lead.previousStatus && lead.previousStatus !== 'junk' ? lead.previousStatus : 'new'; lead.junkReason = undefined; lead.junkedAt = undefined; lead.updatedAt = nowIso(); await kvSet(env, 'crm', crm); return json({ lead }); }
+      if (action === 'auto-reply') return json({ draft: buildAutoReply(lead), note: 'Template only — nothing sent. WhatsApp sending is via external bridge/Mark.' });
+      if (action === 'submit-developer') {
+        const b: any = await req.json().catch(() => ({}));
+        const q = qualifyLead(lead);
+        if (q.priority === 'cold' && !b.overrideCold) return json({ error: `Lead is COLD (${q.score}/100, missing: ${q.missing.join(', ')}). Qualify first, or resend with overrideCold:true.`, qualification: q }, 409);
+        lead.submittedTo = str(b.developer, 120); lead.submittedProject = str(b.project, 200) || lead.interest; lead.submittedAt = nowIso();
+        lead.submissionSummary = buildSubmissionSummary(lead, { developer: lead.submittedTo || 'Developer', project: lead.submittedProject || '', agentName: 'Mark Stephen, Master Dubai Realtor', agentCode: str(b.agentCode, 60) });
+        lead.updatedAt = nowIso(); await kvSet(env, 'crm', crm);
+        return json({ lead, summary: lead.submissionSummary });
+      }
+    }
+    if (path === '/api/inventory' && method === 'GET') {
+      const crm = await loadCrm(env); const q = (url.searchParams.get('q') || '').toLowerCase();
+      let units = crm.units.filter((u: any) => u.userId === user.id);
+      if (q) units = units.filter((u: any) => JSON.stringify(u).toLowerCase().includes(q));
+      return json({ units, total: units.length });
+    }
+    const invMatch = path.match(/^\/api\/inventory\/([\w-]+)$/);
+    if (invMatch && method === 'DELETE') {
+      const crm = await loadCrm(env); const before = crm.units.length;
+      crm.units = crm.units.filter((u: any) => !(u.id === invMatch[1] && u.userId === user.id));
+      if (crm.units.length === before) return json({ error: 'Unit not found.' }, 404);
+      await kvSet(env, 'crm', crm); return json({ deleted: true });
+    }
+    if (path === '/api/calendar' && method === 'GET') {
+      const store: any = await kvGet(env, 'calendar', { settings: {}, bookings: [] });
+      const bookings = store.bookings.filter((b: any) => b.userId === user.id).sort((a: any, b: any) => dubaiMs(a.date, a.time) - dubaiMs(b.date, b.time));
+      return json({ settings: store.settings[user.id] || DEFAULT_SETTINGS, bookings, reminders: bookings.filter((b: any) => (b.status === 'pending' || b.status === 'confirmed') && dubaiMs(b.date, b.time) > Date.now() && dubaiMs(b.date, b.time) - Date.now() < 48 * 3600000) });
+    }
+    if (path === '/api/calendar/settings' && method === 'PUT') {
+      const b: any = await req.json().catch(() => ({}));
+      const store: any = await kvGet(env, 'calendar', { settings: {}, bookings: [] });
+      store.settings[user.id] = { ...DEFAULT_SETTINGS, ...b, timezone: 'Asia/Dubai' };
+      await kvSet(env, 'calendar', store); return json({ settings: store.settings[user.id] });
+    }
+    const bkMatch = path.match(/^\/api\/calendar\/bookings\/([\w-]+)$/);
+    if (bkMatch && method === 'PATCH') {
+      const b: any = await req.json().catch(() => ({}));
+      const store: any = await kvGet(env, 'calendar', { settings: {}, bookings: [] });
+      const bk = store.bookings.find((x: any) => x.id === bkMatch[1] && x.userId === user.id);
+      if (!bk) return json({ error: 'Booking not found.' }, 404);
+      if (['pending', 'confirmed', 'declined', 'cancelled'].includes(b.status)) bk.status = b.status;
+      if (str(b.date, 10)) bk.date = str(b.date, 10); if (str(b.time, 5)) bk.time = str(b.time, 5);
+      bk.updatedAt = nowIso(); await kvSet(env, 'calendar', store); return json({ booking: bk });
+    }
+    // generic kv-backed collections (workspace/campaigns/autoreplies/settings)
+    const generic: Record<string, string> = {
+      '/api/campaigns': 'campaigns', '/api/autoreplies': 'autoreplies',
+      '/api/workspace/prefs': 'workspace-prefs', '/api/settings/auto-reply': 'settings-auto-reply',
+      '/api/settings/sheet-sync': 'settings-sheet-sync',
+    };
+    if (generic[path]) {
+      const key = `${generic[path]}:${user.id}`;
+      if (method === 'GET') return json(await kvGet(env, key, path.includes('campaigns') ? { campaigns: [] } : {}));
+      if (method === 'PUT' || method === 'POST') { const b = await req.json().catch(() => ({})); await kvSet(env, key, b); return json({ ok: true, saved: b }); }
+    }
+    if (path.startsWith('/api/workspace/')) {
+      const store: any = await kvGet(env, 'workspace', { publish: [], tickets: [], reports: [], targets: [], commissions: [], equipment: [], attendance: [], offers: [], prefs: {} });
+      const parts = path.split('/').filter(Boolean); // api, workspace, coll, id?
+      const coll = parts[2];
+      if (coll === 'summary') return json({ publishPending: (store.publish || []).filter((i: any) => i.userId === user.id && i.status === 'pending').length, offers: (store.offers || []).filter((i: any) => i.userId === user.id).length });
+      if (!Array.isArray(store[coll])) return json({ error: 'Unknown workspace collection.' }, 404);
+      if (method === 'GET' && !parts[3]) return json({ items: store[coll].filter((i: any) => i.userId === user.id) });
+      if (method === 'POST' && !parts[3]) { const b: any = await req.json().catch(() => ({})); const item = { ...b, id: crypto.randomUUID(), userId: user.id, createdAt: nowIso(), updatedAt: nowIso() }; store[coll].push(item); await kvSet(env, 'workspace', store); return json({ item }, 201); }
+      const item = store[coll].find((i: any) => i.id === parts[3] && i.userId === user.id);
+      if (!item) return json({ error: 'Item not found.' }, 404);
+      if (method === 'PATCH') { Object.assign(item, await req.json().catch(() => ({})), { id: item.id, userId: user.id, updatedAt: nowIso() }); await kvSet(env, 'workspace', store); return json({ item }); }
+      if (method === 'DELETE') { store[coll] = store[coll].filter((i: any) => i.id !== item.id); await kvSet(env, 'workspace', store); return json({ deleted: true }); }
+    }
+    if (path === '/api/brochures' && method === 'GET') {
+      const list: any[] = await kvGet(env, 'brochures-index', []);
+      return json({ brochures: list.filter((b) => b.userId === user.id).map((b) => ({ ...b, url: `/api/public/brochures/${b.id}.pdf` })) });
+    }
+    if (path === '/api/brochures' && method === 'POST') {
+      if (!env.FILES) return json({ error: 'R2 bucket not bound yet. See CLOUDFLARE-FREE.md.' }, 503);
+      const b: any = await req.json().catch(() => ({}));
+      const projectId = (str(b.projectId, 80) || '').toLowerCase().replace(/[^a-z0-9-]/g, '-');
+      const projectName = str(b.projectName, 160);
+      const m = /^data:application\/pdf;base64,([A-Za-z0-9+/=\s]+)$/.exec(String(b.dataUrl || ''));
+      if (!projectId || !projectName) return json({ error: 'Pick a project first.' }, 400);
+      if (!m) return json({ error: 'Upload a PDF brochure.' }, 400);
+      const bytes = Uint8Array.from(atob(m[1].replace(/\s/g, '')), (c) => c.charCodeAt(0));
+      if (!bytes.length || bytes.length > 20_000_000 || new TextDecoder().decode(bytes.slice(0, 5)) !== '%PDF-') return json({ error: 'Brochure must be a valid PDF under 20MB.' }, 400);
+      const list: any[] = await kvGet(env, 'brochures-index', []);
+      const old = list.find((x) => x.userId === user.id && x.projectId === projectId);
+      const brochure = { id: crypto.randomUUID(), userId: user.id, projectId, projectName, title: str(b.title, 160) || `${projectName} brochure`, fileName: str(b.fileName, 180) || 'brochure.pdf', size: bytes.length, uploadedAt: nowIso() };
+      await env.FILES.put(`brochures/${brochure.id}.pdf`, bytes, { httpMetadata: { contentType: 'application/pdf' } });
+      if (old) await env.FILES.delete(`brochures/${old.id}.pdf`).catch(() => {});
+      await kvSet(env, 'brochures-index', [brochure, ...list.filter((x) => !(x.userId === user.id && x.projectId === projectId))]);
+      return json({ brochure: { ...brochure, url: `/api/public/brochures/${brochure.id}.pdf` } }, 201);
+    }
+    const brochureDel = path.match(/^\/api\/brochures\/([\w-]+)$/);
+    if (brochureDel && method === 'DELETE') {
+      const list: any[] = await kvGet(env, 'brochures-index', []);
+      const b = list.find((x) => x.id === brochureDel[1] && x.userId === user.id);
+      if (!b) return json({ error: 'Brochure not found.' }, 404);
+      if (env.FILES) await env.FILES.delete(`brochures/${b.id}.pdf`).catch(() => {});
+      await kvSet(env, 'brochures-index', list.filter((x) => x.id !== b.id));
+      return json({ ok: true });
+    }
+    if (path === '/api/listing-photos' && method === 'POST') {
+      if (!env.FILES) return json({ error: 'R2 bucket not bound yet.' }, 503);
+      const b: any = await req.json().catch(() => ({}));
+      const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.dataUrl || ''));
+      if (!m) return json({ error: 'Upload a JPG/PNG/WebP photo.' }, 400);
+      const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+      if (bytes.length > 8_000_000) return json({ error: 'Photo must be under 8MB.' }, 400);
+      const name = `${crypto.randomUUID()}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`;
+      await env.FILES.put(`listing-photos/${name}`, bytes, { httpMetadata: { contentType: `image/${m[1]}` } });
+      return json({ url: `/api/public/listing-photos/${name}` }, 201);
+    }
+    if (path === '/api/my-listings' && method === 'PUT') {
+      const b: any = await req.json().catch(() => ({}));
+      const store: any = await kvGet(env, 'secondary-listings', {});
+      store[user.id] = (Array.isArray(b.listings) ? b.listings : []).slice(0, 300);
+      await kvSet(env, 'secondary-listings', store);
+      return json({ ok: true, count: store[user.id].length });
+    }
+    return json({ error: 'Not ported to Workers yet.', path, see: 'CLOUDFLARE-FREE.md remaining routes' }, 501);
+  } catch (err: any) {
+    return json({ error: 'Server error. Please WhatsApp Mark directly.', code: err?.code || 'WORKER_ERROR' }, 500);
+  }
+}
+
+export default { fetch: (req: Request, env: Env) => handleRequest(req, env) };

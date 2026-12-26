@@ -19,6 +19,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import Stripe from 'stripe';
+import { DATA_DIR, readJsonStore, writeJsonStore } from './storage';
 
 export type Plan = 'starter' | 'pro';
 
@@ -48,25 +49,11 @@ declare global {
 // User store (JSON file)
 // ---------------------------------------------------------------------------
 
-const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
-const USERS_FILE = path.join(DATA_DIR, 'users.json');
-
 function loadUsers(): UserRecord[] {
-  try {
-    const raw = fs.readFileSync(USERS_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  const parsed = readJsonStore<unknown>('users', []);
+  return Array.isArray(parsed) ? (parsed as UserRecord[]) : [];
 }
-
-function saveUsers(users: UserRecord[]): void {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = `${USERS_FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(users, null, 2), { mode: 0o600 });
-  fs.renameSync(tmp, USERS_FILE);
-}
+function saveUsers(users: UserRecord[]): void { writeJsonStore('users', users); }
 
 const findByEmail = (email: string) =>
   loadUsers().find((u) => u.email === email.toLowerCase());

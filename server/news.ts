@@ -2,6 +2,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { requireAuth, requireSubscription } from './accounts';
+import { readJsonStore, writeJsonStore } from './storage';
 
 /**
  * Live business news (positive/neutral only) + secondary listings sync.
@@ -11,9 +12,6 @@ import { requireAuth, requireSubscription } from './accounts';
  * Secondary: Mark's Listings sync to server (public-safe fields only —
  * no tenant/landlord phone, Ejari, unit number) for public /secondary.
  */
-const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
-const LISTINGS_FILE = path.join(DATA_DIR, 'secondary-listings.json');
-const NEWS_CACHE_FILE = path.join(DATA_DIR, 'news-cache.json');
 
 const QUERIES = [
   'UAE real estate business',
@@ -27,13 +25,19 @@ const BUSINESS = /\b(real estate|property|off-plan|offplan|developer|housing|vil
 interface Item { title:string; source:string; date:string; link:string; topic:string }
 interface NewsCache { at:number; day:string; items:Item[] }
 const dubaiDay=(t=Date.now())=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dubai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(t));
-let cache:NewsCache|null=(()=>{try{const c=JSON.parse(fs.readFileSync(NEWS_CACHE_FILE,'utf8'));return c&&Array.isArray(c.items)&&c.items.length?c:null;}catch{return null;}})();
-function saveNewsCache(c:NewsCache){try{fs.mkdirSync(DATA_DIR,{recursive:true});const t=`${NEWS_CACHE_FILE}.tmp`;fs.writeFileSync(t,JSON.stringify(c),{mode:0o600});fs.renameSync(t,NEWS_CACHE_FILE);}catch{/* in-memory cache still serves */}}
+let cache:NewsCache|null=null;
+function loadNewsCache():NewsCache|null{
+  if(cache) return cache;
+  const c:any=readJsonStore('news-cache',null);
+  cache=c&&Array.isArray(c.items)&&c.items.length?c:null;
+  return cache;
+}
+function saveNewsCache(c:NewsCache){try{writeJsonStore('news-cache',c);}catch{/* in-memory cache still serves */}}
 const decode=(s:string)=>s.replace(/<!\[CDATA\[|\]\]>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").trim();
 const tag=(xml:string,name:string)=>{const m=xml.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`,'i'));return m?decode(m[1]):'';};
 
 async function fetchNews(force=false):Promise<Item[]>{
-  const today=dubaiDay();
+  const today=dubaiDay(); loadNewsCache();
   // Daily refresh: serve today's persisted cache; first request on a new
   // Asia/Dubai day (or a manual refresh, max once a minute) refetches.
   if(cache&&cache.day===today&&(!force||Date.now()-cache.at<60_000))return cache.items;
@@ -67,8 +71,8 @@ async function fetchNews(force=false):Promise<Item[]>{
 
 /* Secondary listings sync */
 type Store=Record<string,any[]>;
-const loadListings=():Store=>{try{return JSON.parse(fs.readFileSync(LISTINGS_FILE,'utf8'));}catch{return{};}};
-function saveListings(s:Store){fs.mkdirSync(DATA_DIR,{recursive:true});const t=`${LISTINGS_FILE}.tmp`;fs.writeFileSync(t,JSON.stringify(s,null,2),{mode:0o600});fs.renameSync(t,LISTINGS_FILE);}
+const loadListings=():Store=>{const s=readJsonStore<any>('secondary-listings',{});return s&&typeof s==='object'?s:{};};
+function saveListings(s:Store){writeJsonStore('secondary-listings',s);}
 const clean=(v:unknown,max:number)=>typeof v==='string'?v.trim().slice(0,max):'';
 const num=(v:unknown)=>{const n=Number(v);return Number.isFinite(n)&&n>0?Math.round(n):undefined;};
 function publicListing(p:any){
@@ -86,7 +90,7 @@ function publicListing(p:any){
 }
 function ownerId():string|undefined{
   const email=(process.env.LEAD_INTAKE_OWNER_EMAIL||'').toLowerCase(); if(!email)return undefined;
-  try{const users=JSON.parse(fs.readFileSync(path.join(DATA_DIR,'users.json'),'utf8'));return (Array.isArray(users)?users:[]).find((u:any)=>String(u.email).toLowerCase()===email)?.id;}catch{return undefined;}
+  const users=readJsonStore<any>('users',[]);return (Array.isArray(users)?users:[]).find((u:any)=>String(u.email).toLowerCase()===email)?.id;
 }
 
 /* DLD transactions — official Dubai Land Department open-data gateway.
@@ -94,7 +98,6 @@ function ownerId():string|undefined{
  * sale values). Aggregated server-side, cached once per Asia/Dubai day
  * on disk + manual refresh. No numbers are shown if DLD is unreachable
  * and no cache exists. */
-const DLD_CACHE_FILE = path.join(DATA_DIR, 'dld-cache.json');
 interface DldSummary {
   at:number; day:string; windowFrom:string; windowTo:string;
   latestDay:string; latestCount:number; latestValue:number;
@@ -103,11 +106,17 @@ interface DldSummary {
   topAreas:{area:string;count:number;value:number}[];
   daily:{date:string;count:number;value:number}[];
 }
-let dldCache:DldSummary|null=(()=>{try{const c=JSON.parse(fs.readFileSync(DLD_CACHE_FILE,'utf8'));return c&&c.totalCount?c:null;}catch{return null;}})();
+let dldCache:DldSummary|null=null;
+function loadDldCache():DldSummary|null{
+  if(dldCache) return dldCache;
+  const c:any=readJsonStore('dld-cache',null);
+  dldCache=c&&c.totalCount?c:null;
+  return dldCache;
+}
 const isoDay=(t:number)=>dubaiDay(t);
 const dldDate=(iso:string)=>{const[y,m,d]=iso.split('-');return `${m}/${d}/${y}`;};
 async function fetchDld(force=false):Promise<DldSummary|null>{
-  const today=dubaiDay();
+  const today=dubaiDay(); loadDldCache();
   if(dldCache&&dldCache.day===today&&(!force||Date.now()-dldCache.at<60_000))return dldCache;
   const to=isoDay(Date.now()-24*60*60_000);            // yesterday: latest complete day
   const from=isoDay(Date.now()-7*24*60*60_000);        // last 7 complete days
@@ -141,7 +150,7 @@ async function fetchDld(force=false):Promise<DldSummary|null>{
       topAreas:[...byArea.entries()].map(([area,list])=>({area,...sum(list)})).sort((a,b)=>b.count-a.count).slice(0,5),
       daily,
     };
-    try{fs.mkdirSync(DATA_DIR,{recursive:true});const t=`${DLD_CACHE_FILE}.tmp`;fs.writeFileSync(t,JSON.stringify(dldCache),{mode:0o600});fs.renameSync(t,DLD_CACHE_FILE);}catch{/* memory cache serves */}
+    try{writeJsonStore('dld-cache',dldCache);}catch{/* memory cache serves */}
     return dldCache;
   }catch{return dldCache;}
 }

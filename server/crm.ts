@@ -11,6 +11,7 @@ import fs from 'fs';
 import path from 'path';
 import { requireAuth, requireSubscription } from './accounts';
 import { rowsFromXlsxBase64, xlsxFromRows } from './xlsx';
+import { DATA_DIR, readJsonStore, writeJsonStore } from './storage';
 import { qualifyLead, qualifyOffplanLead, buildAutoReply, buildSubmissionSummary, detectJunkLead, DEFAULT_AUTO_REPLY_TEMPLATE } from './leadflow';
 
 export type LeadStatus = 'new' | 'contacted' | 'no_answer' | 'viewing' | 'offer' | 'closed' | 'lost' | 'junk';
@@ -42,7 +43,6 @@ interface UserSettings { autoReplyTemplate?: string; agentName?: string; agentCo
   sheetWebhookUrl?: string; sheetUrl?: string; sheetAutoSync?: boolean }
 interface CrmStore { leads: Lead[]; units: Unit[]; settings?: Record<string, UserSettings> }
 
-const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
 const CRM_FILE = path.join(DATA_DIR, 'crm.json');
 // If the primary data disk ever becomes unwritable (full / read-only mount),
 // lead saves must not be lost: fall back to a local store that load() merges
@@ -76,7 +76,11 @@ function readStoreFile(file: string): CrmStore | null {
   } catch { return null; }
 }
 function load(): CrmStore {
-  const primary = readStoreFile(CRM_FILE);
+  const raw: any = readJsonStore('crm', null);
+  const cleanRows = (rows: any) => (Array.isArray(rows) ? rows.filter((x) => x && typeof x === 'object' && typeof x.id === 'string') : []);
+  const primary: CrmStore | null = raw && typeof raw === 'object'
+    ? { leads: cleanRows(raw.leads), units: cleanRows(raw.units), settings: raw.settings && typeof raw.settings === 'object' ? raw.settings : {} }
+    : null;
   const fallback = readStoreFile(FALLBACK_FILE);
   if (!primary && !fallback) return { leads: [], units: [], settings: {} };
   if (!fallback) return primary!;
@@ -106,7 +110,7 @@ function writeStoreFile(dir: string, file: string, store: CrmStore) {
 }
 function save(store: CrmStore) {
   try {
-    writeStoreFile(DATA_DIR, CRM_FILE, store);
+    writeJsonStore('crm', store);
     lastSaveErrorCode = undefined;
   } catch (err: any) {
     lastSaveErrorCode = err?.code || 'WRITE_FAILED';
@@ -760,7 +764,7 @@ export function registerCrmRoutes(app: express.Express) {
     if (!name || !contact) return res.status(400).json({ error: 'Name and a phone or email contact are required.' });
     let ownerId: string | undefined;
     try {
-      const users = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'users.json'), 'utf8'));
+      const users = readJsonStore<any>('users', []);
       ownerId = (Array.isArray(users) ? users : []).find((u: any) => String(u.email).toLowerCase() === ownerEmail)?.id;
     } catch { /* owner not found below */ }
     if (!ownerId) return res.status(503).json({ error: 'Lead intake owner account not found. Sign up in EstatePulse with LEAD_INTAKE_OWNER_EMAIL first.' });
@@ -840,7 +844,7 @@ export function registerCrmRoutes(app: express.Express) {
     if (!ownerEmail) return res.status(503).json({ error: 'Enquiries are not configured yet. Please contact Mark directly.' });
     let ownerId: string | undefined;
     try {
-      const users = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'users.json'), 'utf8'));
+      const users = readJsonStore<any>('users', []);
       ownerId = (Array.isArray(users) ? users : []).find((u: any) => String(u.email).toLowerCase() === ownerEmail)?.id;
     } catch { /* owner not found below */ }
     if (!ownerId) return res.status(503).json({ error: 'Enquiries are not configured yet. Please contact Mark directly.' });

@@ -21,8 +21,8 @@ import QRCode from 'qrcode';
 import { requireAuth } from './accounts';
 import { qualifyLead, buildAutoReply, detectJunkLead } from './leadflow';
 import { autoSheetSync } from './crm';
+import { DATA_DIR, readJsonStore, writeJsonStore, cleanupWhatsAppSessions } from './storage';
 
-const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
 const WA_ROOT = path.join(DATA_DIR, 'whatsapp');
 const MAX_SESSIONS = Number(process.env.WHATSAPP_MAX_SESSIONS) || 5;
 const MAX_MESSAGES_PER_USER = 500;
@@ -105,8 +105,7 @@ function budgetFromText(text: string): number | undefined {
  */
 export function upsertWhatsAppLead(userId: string, msg: WaMessage): boolean {
   if (msg.fromMe || !msg.phone || !msg.text) return false;
-  const crmFile = path.join(DATA_DIR, 'crm.json');
-  const crm = readJson<any>(crmFile, { leads: [], units: [] });
+  const crm = readJsonStore<any>('crm', { leads: [], units: [] });
   if (!Array.isArray(crm.leads)) crm.leads = [];
   const tail = msg.phone.slice(-9);
   const existing = crm.leads.find((l: any) => l.userId === userId
@@ -144,7 +143,7 @@ export function upsertWhatsAppLead(userId: string, msg: WaMessage): boolean {
       createdAt: now, updatedAt: now,
     });
   }
-  writeJson(crmFile, crm);
+  writeJsonStore('crm', crm);
   const saved = existing || crm.leads[crm.leads.length - 1];
   if (saved && saved.status !== 'junk') autoSheetSync(userId, saved.id);
   return true;
@@ -276,7 +275,7 @@ async function startSocket(userId: string): Promise<Session> {
               && (PROPERTY_HINT.test(text) || leadForPhone(userId, phone).leadId)) {
             const persisted = settings.autoRepliedAt || {};
             const last = Math.max(s.autoRepliedAt[phone] || 0, persisted[phone] || 0);
-            const crm = readJson<any>(path.join(DATA_DIR, 'crm.json'), { leads: [] });
+            const crm = readJsonStore<any>('crm', { leads: [] });
             const tail = phone.slice(-9);
             const lead = (crm.leads || []).find((l: any) => l.userId === userId
               && digits(l.whatsapp || l.contact).slice(-9) === tail && tail.length === 9);
@@ -304,7 +303,7 @@ async function startSocket(userId: string): Promise<Session> {
                     lead.autoReplyInterest = lead.interest;
                     lead.channels = [...new Set([...(lead.channels || []), lead.source, 'whatsapp'].filter(Boolean))];
                     lead.notes = [lead.notes, '[whatsapp] Auto-reply sent (synced template)'].filter(Boolean).join('\n').slice(-6000);
-                    writeJson(path.join(DATA_DIR, 'crm.json'), crm);
+                    writeJsonStore('crm', crm);
                   }
                 } catch { /* claim stays recorded: never retry-duplicate */ }
               }, 2000);
@@ -334,6 +333,9 @@ async function disconnect(userId: string, wipe: boolean) {
 
 /** On restart, reconnect only users who already linked (capped). */
 export function initWhatsApp() {
+  // Bounded stale-session cleanup (never creds.json) so auth state cannot
+  // silently fill the disk again; runs on boot, capped per run.
+  try { const c = cleanupWhatsAppSessions(); if (c.deleted) console.log(`[whatsapp] cleaned ${c.deleted} stale session files (${c.freedBytes} bytes)`); } catch { /* never block start */ }
   try {
     if (!fs.existsSync(WA_ROOT)) return;
     const userIds = fs.readdirSync(WA_ROOT)
@@ -359,7 +361,7 @@ function statusPayload(s: Session) {
 /** Match a phone to a CRM lead (last-9-digits match) for display linking. */
 function leadForPhone(userId: string, phone: string) {
   try {
-    const crm = readJson<any>(path.join(DATA_DIR, 'crm.json'), { leads: [] });
+    const crm = readJsonStore<any>('crm', { leads: [] });
     const tail = phone.slice(-9);
     const lead = (crm.leads || []).find((l: any) =>
       l.userId === userId && digits(l.whatsapp || l.contact).slice(-9) === tail && tail.length === 9);

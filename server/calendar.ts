@@ -11,10 +11,8 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { requireAuth, requireSubscription } from './accounts';
+import { readJsonStore, writeJsonStore } from './storage';
 
-const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
-const FILE = path.join(DATA_DIR, 'calendar.json');
-const CRM_FILE = path.join(DATA_DIR, 'crm.json');
 
 export interface CalendarSettings {
   enabled: boolean; days: number[]; startTime: string; endTime: string;
@@ -34,15 +32,12 @@ export const DEFAULT_SETTINGS: CalendarSettings = {
   slotMins: 30, bufferMins: 15, timezone: 'Asia/Dubai',
 };
 function load(): Store {
-  try { const p = JSON.parse(fs.readFileSync(FILE, 'utf8')); return { settings: p.settings || {}, bookings: Array.isArray(p.bookings) ? p.bookings : [] }; }
-  catch { return { settings: {}, bookings: [] }; }
+  const p: any = readJsonStore('calendar', null);
+  return p && typeof p === 'object'
+    ? { settings: p.settings || {}, bookings: Array.isArray(p.bookings) ? p.bookings : [] }
+    : { settings: {}, bookings: [] };
 }
-function save(s: Store) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = `${FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(s, null, 2), { mode: 0o600 });
-  fs.renameSync(tmp, FILE);
-}
+function save(s: Store) { writeJsonStore('calendar', s); }
 const str = (v: unknown, max = 300) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
 const TYPE_LABEL: Record<Booking['type'], string> = { meeting: 'Meeting', 'site-visit': 'Site Visit', zoom: 'Zoom Meeting' };
 
@@ -89,14 +84,13 @@ function ownerId(): string | undefined {
   const email = (process.env.LEAD_INTAKE_OWNER_EMAIL || '').toLowerCase();
   if (!email) return undefined;
   try {
-    const users = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'users.json'), 'utf8'));
+    const users = readJsonStore<any>('users', []);
     return (Array.isArray(users) ? users : []).find((u: any) => String(u.email).toLowerCase() === email)?.id;
   } catch { return undefined; }
 }
 function upsertLead(bk: Booking) {
   try {
-    let crm: any = { leads: [], units: [] };
-    try { crm = JSON.parse(fs.readFileSync(CRM_FILE, 'utf8')); } catch { /* first lead */ }
+    let crm: any = readJsonStore('crm', { leads: [], units: [] });
     crm.leads = Array.isArray(crm.leads) ? crm.leads : [];
     const sourceKey = 'booking:' + crypto.createHash('sha256')
       .update(bk.whatsapp.replace(/\D/g, '') + '|' + (bk.project || bk.type).toLowerCase()).digest('hex').slice(0, 32);
@@ -118,10 +112,7 @@ function upsertLead(bk: Booking) {
         nextFollowUp: bk.date, notes: note, createdAt: now, updatedAt: now,
       });
     }
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    const tmp = `${CRM_FILE}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(crm, null, 2), { mode: 0o600 });
-    fs.renameSync(tmp, CRM_FILE);
+    writeJsonStore('crm', crm);
   } catch { /* booking still saved even if CRM write fails */ }
 }
 const pub = ({ userId, ...rest }: Booking) => rest;

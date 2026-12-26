@@ -10,9 +10,9 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { requireAuth, requireSubscription } from './accounts';
+import { DATA_DIR, readJsonStore, writeJsonStore } from './storage';
+import { r2Enabled, r2Put, r2Get, r2PublicUrl } from './objectstore';
 
-const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
-const FILE = path.join(DATA_DIR, 'workspace.json');
 
 interface Item { id: string; userId: string; createdAt: string; updatedAt: string; [k: string]: any }
 interface Store {
@@ -22,15 +22,10 @@ interface Store {
 }
 const empty = (): Store => ({ publish: [], tickets: [], reports: [], targets: [], commissions: [], equipment: [], attendance: [], offers: [], prefs: {} });
 function load(): Store {
-  try { const p = JSON.parse(fs.readFileSync(FILE, 'utf8')); return { ...empty(), ...p, prefs: p.prefs || {} }; }
-  catch { return empty(); }
+  const p: any = readJsonStore('workspace', null);
+  return p && typeof p === 'object' ? { ...empty(), ...p, prefs: p.prefs || {} } : empty();
 }
-function save(s: Store) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = `${FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(s, null, 2), { mode: 0o600 });
-  fs.renameSync(tmp, FILE);
-}
+function save(s: Store) { writeJsonStore('workspace', s); }
 const str = (v: unknown, max = 1000) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : undefined; };
 const pub = ({ userId, ...rest }: any) => rest;
@@ -144,20 +139,30 @@ export function registerWorkspaceRoutes(app: express.Express) {
 
   // Listing photos: auth upload, stored on persistent disk, public unguessable URL for share pages.
   const PHOTO_DIR = path.join(DATA_DIR, 'listing-photos');
-  r.post('/listing-photos', ...auth, (req, res) => {
+  r.post('/listing-photos', ...auth, async (req, res) => {
     const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body?.dataUrl || ''));
     if (!m) return res.status(400).json({ error: 'Upload a JPG, PNG or WebP photo.' });
     const buf = Buffer.from(m[2], 'base64');
     if (!buf.length || buf.length > 5_000_000) return res.status(400).json({ error: 'Photo must be under 5MB.' });
     const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
     const name = `${crypto.randomUUID()}.${ext}`;
-    fs.mkdirSync(PHOTO_DIR, { recursive: true });
-    fs.writeFileSync(path.join(PHOTO_DIR, name), buf, { mode: 0o644 });
-    res.status(201).json({ url: `/api/public/listing-photos/${name}` });
+    if (r2Enabled()) {
+      try { await r2Put(`listing-photos/${name}`, buf, `image/${m[1]}`); }
+      catch { return res.status(502).json({ error: 'Photo storage is unavailable right now. Please retry.' }); }
+    } else {
+      fs.mkdirSync(PHOTO_DIR, { recursive: true });
+      fs.writeFileSync(path.join(PHOTO_DIR, name), buf, { mode: 0o644 });
+    }
+    res.status(201).json({ url: r2PublicUrl(`listing-photos/${name}`) || `/api/public/listing-photos/${name}` });
   });
-  app.get('/api/public/listing-photos/:name', (req, res) => {
+  app.get('/api/public/listing-photos/:name', async (req, res) => {
     const name = path.basename(req.params.name);
     if (!/^[a-f0-9-]{36}\.(jpg|png|webp)$/.test(name)) return res.status(404).end();
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.type(name.endsWith('.jpg') ? 'image/jpeg' : name.endsWith('.png') ? 'image/png' : 'image/webp');
+    if (r2Enabled()) {
+      try { const buf = await r2Get(`listing-photos/${name}`); if (buf) return res.send(buf); } catch { /* fall through to disk */ }
+    }
     const file = path.join(PHOTO_DIR, name);
     if (!fs.existsSync(file)) return res.status(404).end();
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
