@@ -79,6 +79,17 @@ test('channel partner signup, approval, referral to CRM, duplicate flag, commiss
   assert.equal(close.status, 200);
   const me = await (await handleRequest(req('/api/partners/me', { headers: { authorization: `Bearer ${sb.token}` } }), e)).json() as any;
   assert.equal(me.totals.paidAED, 5000); assert.equal(me.totals.closed, 1);
+  // adjustable % + two partners same client: split pool 50/50
+  const signup2 = await (await handleRequest(req('/api/partners/signup', { method: 'POST', body: { name: 'Second Partner', email: 'partner2@test.local', whatsapp: '+971501234562', password: 'partner-pass-2', agreementAccepted: true } }), e)).json() as any;
+  await handleRequest(req(`/api/partners/admin/partners/${signup2.partner.id}`, { method: 'PATCH', headers: { authorization: `Bearer ${ownerToken}` }, body: { status: 'active', commissionPct: 25 } }), e);
+  const split = await handleRequest(req(`/api/partners/admin/referrals/${rb.referral.id}`, { method: 'PATCH', headers: { authorization: `Bearer ${ownerToken}` }, body: { commissionPct: 30, secondPartnerId: signup2.partner.id, splitSecondPct: 50 } }), e);
+  assert.equal(split.status, 200);
+  const splitBody = await split.json() as any;
+  assert.equal(splitBody.referral.commissionPct, 30); assert.equal(splitBody.referral.secondPartnerName, 'Second Partner'); assert.equal(splitBody.referral.splitSecondPct, 50);
+  const me1 = await (await handleRequest(req('/api/partners/me', { headers: { authorization: `Bearer ${sb.token}` } }), e)).json() as any;
+  const me2 = await (await handleRequest(req('/api/partners/me', { headers: { authorization: `Bearer ${signup2.token}` } }), e)).json() as any;
+  assert.equal(me1.totals.paidAED, 2500); assert.equal(me2.totals.paidAED, 2500); assert.equal(me2.referrals[0].myCommissionAED, 2500);
   const chat = await (await handleRequest(req('/api/public/vampiee-chat', { method: 'POST', body: { message: 'How do channel partners refer a client and earn commission?' } }), e)).json() as any;
-  assert.match(chat.reply, /20%/); assert.match(chat.reply, /\/partners/);
+  assert.match(chat.reply, /20%/); assert.match(chat.reply, /adjustable/i); assert.match(chat.reply, /split/i); assert.match(chat.reply, /\/partners/);
+  assert.doesNotMatch(chat.reply, /not.*(broker|employee)/i);
 });

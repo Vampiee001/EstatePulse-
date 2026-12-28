@@ -105,9 +105,9 @@ async function authUser(env: Env, req: Request) {
 }
 const pubUser = (u: any) => ({ id: u.id, email: u.email, name: u.name, role: u.role || 'broker', plan: u.plan, subscriptionStatus: u.subscriptionStatus });
 
-// ---- channel partners (referral partners, not brokers) ----
+// ---- channel partners (referral partners) ----
 export const PARTNER_DEFAULT_COMMISSION_PCT = 20;
-export const PARTNER_AGREEMENT_VERSION = '2026-12-28-v1';
+export const PARTNER_AGREEMENT_VERSION = '2026-12-28-v2';
 const loadPartners = async (env: Env) => { const s: any = await kvGet(env, 'channel-partners', { partners: [], referrals: [] }); s.partners = Array.isArray(s.partners) ? s.partners : []; s.referrals = Array.isArray(s.referrals) ? s.referrals : []; return s; };
 const partnerCode = (name: string) => `${(name || 'partner').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 12) || 'partner'}-${Math.random().toString(36).slice(2, 7)}`;
 const pubPartner = (p: any) => p && ({ id: p.id, name: p.name, email: p.email, whatsapp: p.whatsapp, code: p.code, status: p.status, commissionPct: p.commissionPct, agreementAcceptedAt: p.agreementAcceptedAt, agreementVersion: p.agreementVersion, createdAt: p.createdAt });
@@ -149,7 +149,7 @@ async function createPartnerReferral(env: Env, partner: any, b: any, via: string
     leadId: draft.id, clientName: name, whatsapp, email, interest, area: draft.area, budgetAED: draft.budgetAED,
     timeline: draft.timeline, finance: draft.finance, notes: str(b.notes, 1000), consent: true, via,
     status: junkReason ? 'junk' : duplicate ? 'duplicate' : 'new', duplicate, priority: draft.priority, score: q.score,
-    commissionPct: partner.commissionPct ?? PARTNER_DEFAULT_COMMISSION_PCT, commissionAmountAED: 0, commissionStatus: 'none',
+    commissionPct: partner.commissionPct ?? PARTNER_DEFAULT_COMMISSION_PCT, commissionAmountAED: 0, commissionStatus: 'none', secondPartnerId: null, secondPartnerName: null, splitSecondPct: 0,
     attributionExpiresAt: new Date(Date.now() + 365 * 86400000).toISOString(), createdAt: now, updatedAt: now,
   };
   const store = await loadPartners(env); store.referrals.push(referral); await kvSet(env, 'channel-partners', store);
@@ -316,12 +316,12 @@ OFF-PLAN CASH: reservation/EOI, SPA, pay only project escrow, Oqood normally wit
 OFF-PLAN MORTGAGE: developer plan first, construction cap ~50% LTV subject bank/Oqood/approved project, handover mortgage final balance, no promise. Golden Visa AED2M+ subject approval.
 SELLING: valuation, Form A, marketing/Trakheesi permit, offers, Form F, service-charge e-NOC, liability letter if mortgaged, trustee transfer.
 Always qualify budget/area/timeline/cash-or-mortgage/ready-or-off-plan, give steps, disclaimer verify fees/rules, WhatsApp Mark +971585538382. Guide: /guide/buying-selling
-CHANNEL PARTNERS: non-agent referral partners join /partners, accept agreement, Mark approves, refer clients with consent or share referral link, Mark does all broker work, partners never quote price/availability/terms. Default 20% of Mark net commission received, closed deal only, no duplicate/existing/junk/unclosed, attribution 12 months, % can vary per partner/deal. Agreement /partners/agreement.`;
+CHANNEL PARTNERS: referral partners join /partners, accept agreement, Mark approves, refer clients with consent or share referral link, Mark confirms price/availability/terms live, partners never quote terms or collect money. Commission adjustable: 20% of Mark net commission received is starting point, Mark can set different % per partner/per referral, closed deal only, attribution 12 months. Two partners same client: first valid normally priority, Mark final decision, can split commission e.g. 50/50, total not exceed agreed pool unless Mark approves. Agreement /partners/agreement.`;
 export function vampieeGuideReply(message: string): string | null {
   const m = message.toLowerCase();
   const ask = '\nTell me your budget, area and timeline (cash or mortgage?) and Mark will confirm live options on WhatsApp +971585538382. Fees/rules: verify current amounts before signing.';
   if (/\b(channel partner|referral partner|partner login|refer (a )?client|referral commission|earn commission)\b/.test(m))
-    return `Channel Partners: people who are not real-estate agents can refer clients to Mark Stephen, Master Dubai Realtor, and earn commission.\n1) Join at /partners, accept the agreement, Mark approves your account.\n2) Refer a client with their consent (name, WhatsApp, budget, area/project, timeline, cash or mortgage) or share your referral link.\n3) Mark qualifies, shows options, negotiates and submits to the developer — partners must not quote price/availability/terms or act as broker.\n4) Default commission: ${PARTNER_DEFAULT_COMMISSION_PCT}% of Mark's net commission actually received, only after the deal closes and Mark is paid. No commission on duplicate/existing/junk/unclosed referrals. Attribution 12 months. Mark can agree a different % per partner/deal.\nAgreement: /partners/agreement · Join: /partners · WhatsApp +971585538382`; 
+    return `Channel Partners: refer clients to Mark Stephen, Master Dubai Realtor, and earn commission.\n1) Join at /partners, accept the agreement, Mark approves your account.\n2) Refer a client with their consent (name, WhatsApp, budget, area/project, timeline, cash or mortgage) or share your referral link.\n3) Mark qualifies, shows options, negotiates and submits to the developer; Mark confirms price/availability/terms live.\n4) Commission is adjustable: ${PARTNER_DEFAULT_COMMISSION_PCT}% of Mark's net commission actually received is the starting point, and Mark can agree a different % per partner or per referral. Paid only after the deal closes and Mark is paid. Attribution 12 months. If two partners refer the same client, Mark can split the commission between them (e.g. 50/50).\nAgreement: /partners/agreement · Join: /partners · WhatsApp +971585538382`; 
   if (/\b(rent|renting|tenant|ejari|tenancy|landlord|cheques?)\b/.test(m) && !/\b(buy|sell|mortgage|off.?plan)\b/.test(m))
     return `Renting in Dubai, step by step:\n1) Documents: passport, visa, Emirates ID, UAE cheque book.\n2) Verify Trakheesi permit, title deed and who can sign.\n3) Agree rent, cheques, deposit (market ~5% unfurnished / ~10% furnished) and agency fee (~5% + VAT, negotiable).\n4) Sign Unified Tenancy Contract, then register Ejari (mandatory, ~AED 177.75 online / ~220 trustee, renew yearly).\n5) DEWA deposit ~AED 2,000 apartment / ~4,000 villa, handover photos + receipts.\nRenewal increases are capped by the RERA index. Full guide: /guide/renting${ask}`;
   if (/\b(mortgage|loan|bank finance|pre.?approval|ltv)\b/.test(m))
@@ -500,8 +500,9 @@ export async function handleRequest(req: Request, env: Env): Promise<Response> {
       const myPartner = store.partners.find((p: any) => p.userId === user.id);
       if (path === '/api/partners/me' && method === 'GET') {
         if (!myPartner) return json({ error: 'No partner profile for this account.', isOwner }, 404);
-        const referrals = store.referrals.filter((r: any) => r.partnerId === myPartner.id).sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt)));
-        const totals = { referrals: referrals.length, closed: referrals.filter((r: any) => r.status === 'closed').length, pendingAED: referrals.filter((r: any) => r.commissionStatus === 'pending' || r.commissionStatus === 'earned').reduce((s: number, r: any) => s + (r.commissionAmountAED || 0), 0), paidAED: referrals.filter((r: any) => r.commissionStatus === 'paid').reduce((s: number, r: any) => s + (r.commissionAmountAED || 0), 0) };
+        const shareOf = (r: any) => Math.round((r.commissionAmountAED || 0) * (r.secondPartnerId === myPartner.id ? (r.splitSecondPct || 0) : 100 - (r.secondPartnerId ? (r.splitSecondPct || 0) : 0)) / 100);
+        const referrals = store.referrals.filter((r: any) => r.partnerId === myPartner.id || r.secondPartnerId === myPartner.id).sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt))).map((r: any) => ({ ...r, myCommissionAED: shareOf(r) }));
+        const totals = { referrals: referrals.length, closed: referrals.filter((r: any) => r.status === 'closed').length, pendingAED: referrals.filter((r: any) => r.commissionStatus === 'pending' || r.commissionStatus === 'earned').reduce((s: number, r: any) => s + r.myCommissionAED, 0), paidAED: referrals.filter((r: any) => r.commissionStatus === 'paid').reduce((s: number, r: any) => s + r.myCommissionAED, 0) };
         return json({ partner: pubPartner(myPartner), referrals, totals, referralLink: `/partners?ref=${myPartner.code}` });
       }
       if (path === '/api/partners/referrals' && method === 'POST') {
@@ -546,6 +547,11 @@ export async function handleRequest(req: Request, env: Env): Promise<Response> {
           if (['new', 'qualified', 'viewing', 'booked', 'closed', 'lost', 'junk', 'duplicate'].includes(b.status)) r.status = b.status;
           if (b.commissionPct !== undefined) r.commissionPct = Math.min(100, Math.max(0, Number(b.commissionPct) || 0));
           if (b.commissionAmountAED !== undefined) r.commissionAmountAED = num(b.commissionAmountAED) || 0;
+          if (b.secondPartnerId !== undefined) {
+            if (!b.secondPartnerId) { r.secondPartnerId = null; r.secondPartnerName = null; r.splitSecondPct = 0; }
+            else { const sp = store.partners.find((x: any) => x.id === b.secondPartnerId); if (!sp) return json({ error: 'Second partner not found.' }, 404); if (sp.id === r.partnerId) return json({ error: 'Second partner must be a different partner.' }, 400); r.secondPartnerId = sp.id; r.secondPartnerName = sp.name; if (!r.splitSecondPct) r.splitSecondPct = 50; }
+          }
+          if (b.splitSecondPct !== undefined) { const sp2 = Number(b.splitSecondPct); if (!Number.isFinite(sp2) || sp2 < 0 || sp2 > 100) return json({ error: 'Split % must be 0–100.' }, 400); r.splitSecondPct = sp2; }
           if (['none', 'pending', 'earned', 'paid'].includes(b.commissionStatus)) r.commissionStatus = b.commissionStatus;
           if (str(b.adminNotes, 1000)) r.adminNotes = str(b.adminNotes, 1000);
           if (r.status === 'closed' && r.commissionStatus === 'none' && r.commissionAmountAED > 0) r.commissionStatus = 'pending';

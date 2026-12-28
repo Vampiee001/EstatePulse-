@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Handshake, MessageCircle, Printer, Users } from 'lucide-react';
+import { ArrowRight, BadgePercent, Handshake, LayoutDashboard, Link2, MessageCircle, Printer, ShieldCheck, Split, Users } from 'lucide-react';
 import { PublicNav } from './NewsSecondary';
 import { clearToken, getToken, login, setToken } from '../lib/auth';
 
@@ -69,19 +69,35 @@ export const PartnersPage: React.FC = () => {
     <button disabled={busy} className="mt-4 min-h-11 rounded-full bg-emerald-700 px-6 py-3 text-sm font-black text-white disabled:opacity-50">{busy ? 'Saving…' : 'Submit referral'}</button>
   </form>;
   return <Shell>
-    <h1 className="flex items-center gap-2 text-[28px] font-black leading-tight text-[#0F2A44]"><Users className="h-7 w-7 text-[#087A52]" /> Channel Partners</h1>
-    <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#52606D]">You don’t need to work in real estate. Refer a client to <b>Mark Stephen, Master Dubai Realtor</b> — Mark does the qualification, options, viewing, negotiation and developer submission. You earn commission when the deal closes.</p>
+    <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#0F2A44] via-[#123B63] to-emerald-900 px-5 py-8 text-white shadow-xl ring-1 ring-amber-300/40 sm:px-8 sm:py-10">
+      <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-amber-300/20 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-20 left-1/3 h-48 w-48 rounded-full bg-emerald-400/20 blur-3xl" />
+      <div className="relative">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-3 py-1 text-[11px] font-black uppercase tracking-[0.14em] text-[#0F2A44]"><Handshake className="h-3.5 w-3.5" /> Channel Partners · Master Dubai Realtor</span>
+        <h1 className="mt-3 flex items-center gap-2 text-[34px] font-black leading-[1.05] sm:text-5xl"><Users className="h-9 w-9 shrink-0 text-amber-300" /> Refer. Relax. <span className="text-amber-300">Earn.</span></h1>
+        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-white/90">Refer a client to <b>Mark Stephen, Master Dubai Realtor</b> — Mark does the qualification, options, viewing, negotiation and developer submission. You earn commission when the deal closes.</p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <a href="#join" className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-amber-300 px-5 py-3 text-sm font-black text-[#0F2A44] shadow hover:bg-amber-200">Join as Partner <ArrowRight className="h-4 w-4" /></a>
+          <a href="/partners/agreement" className="inline-flex min-h-11 items-center rounded-full bg-white/10 px-5 py-3 text-sm font-black text-white ring-1 ring-white/35 backdrop-blur hover:bg-white/20">Read the agreement</a>
+          <a href={wa('Hi Mark, I want to join as a Channel Partner.')} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-full bg-[#25D366] px-5 py-3 text-sm font-black text-white shadow">WhatsApp Mark</a>
+        </div>
+        <div className="mt-6 grid gap-2.5 sm:grid-cols-3">
+          {[[BadgePercent,'Adjustable commission','20% starting point — different % can be agreed per partner or per referral.'],[LayoutDashboard,'Partner dashboard','Your referral link, client tracking and commission status in one login.'],[Split,'Fair split possible','Two partners, same client — Mark can split commission, e.g. 50/50.']].map(([Icon,t,d]: any) =>
+            <div key={t} className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15 backdrop-blur"><Icon className="h-6 w-6 text-amber-300" /><p className="mt-2 text-sm font-black">{t}</p><p className="mt-1 text-[13px] leading-snug text-white/85">{d}</p></div>)}
+        </div>
+      </div>
+    </section>
     <div className="mt-5 grid gap-4 md:grid-cols-3">
-      {[['1. Join & get approved', 'Create your partner login, accept the agreement, Mark approves your account.'], ['2. Refer with consent', 'Submit your client’s name, WhatsApp, budget, area/project, timeline and cash/mortgage — or share your referral link.'], ['3. Earn on closing', 'Default 20% of Mark’s net commission actually received, paid only after closing + Mark is paid. No commission on duplicate, existing, junk or unclosed referrals. Attribution: 12 months.']].map(([t, d]) =>
-        <section key={t} className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-900/5"><h2 className="font-black text-[#0F2A44]">{t}</h2><p className="mt-2 text-sm leading-relaxed text-slate-600">{d}</p></section>)}
+      {[['1. Join & get approved', 'Create your partner login, accept the agreement, Mark approves your account.'], ['2. Refer with consent', 'Submit your client’s name, WhatsApp, budget, area/project, timeline and cash/mortgage — or share your referral link.'], ['3. Earn on closing', 'Commission is adjustable: 20% of Mark’s net commission actually received is the starting point, and Mark can agree a different % per partner or per referral. Paid only after closing + Mark is paid. If two partners refer the same client, Mark can split the commission between them. Attribution: 12 months.']].map(([t, d]) =>
+        <section key={t} className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-amber-600/20"><h2 className="font-black text-[#0F2A44]">{t}</h2><p className="mt-2 text-sm leading-relaxed text-slate-600">{d}</p></section>)}
     </div>
-    <p className="mt-4 text-sm text-slate-600">Partners are referrers only — not brokers/employees. Please don’t quote price, availability or payment terms; Mark confirms everything live. <a className="font-black text-emerald-700 underline" href="/partners/agreement">Read the Channel Partner Agreement</a>.</p>
+    <p className="mt-4 flex items-start gap-2 text-sm text-slate-600"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" /><span>Please don’t quote price, availability or payment terms or collect money; Mark confirms everything live. <a className="font-black text-emerald-700 underline" href="/partners/agreement">Read the Channel Partner Agreement</a>.</span></p>
     {msg && <p className="mt-4 rounded-2xl bg-emerald-50 p-4 text-sm font-bold text-emerald-800">{msg}</p>}
     {err && <p className="mt-4 rounded-2xl bg-rose-50 p-4 text-sm font-bold text-rose-700">{err}</p>}
     {me?.partner ? <div className="mt-6 space-y-5">
       <section className="rounded-3xl bg-[#0F2A44] p-5 text-white">
         <h2 className="text-xl font-black">Welcome, {me.partner.name}</h2>
-        <p className="mt-1 text-sm text-white/80">Status: <b>{me.partner.status}</b> · Commission: <b>{me.partner.commissionPct}% of net commission received</b> · Code: <b>{me.partner.code}</b></p>
+        <p className="mt-1 text-sm text-white/80">Status: <b>{me.partner.status}</b> · Starting commission: <b>{me.partner.commissionPct}% of net commission received</b> (adjustable per referral) · Code: <b>{me.partner.code}</b></p>
         <p className="mt-2 break-all text-sm">Your referral link: <b>{window.location.origin}/partners?ref={me.partner.code}</b></p>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[['Referrals', me.totals.referrals], ['Closed', me.totals.closed], ['Pending AED', Number(me.totals.pendingAED).toLocaleString()], ['Paid AED', Number(me.totals.paidAED).toLocaleString()]].map(([k, v]) =>
@@ -98,13 +114,13 @@ export const PartnersPage: React.FC = () => {
             <b>{r.clientName}</b><span className="text-slate-500">{r.interest}</span>
             <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-black capitalize text-emerald-800">{r.status}</span>
             {r.duplicate && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-black text-amber-800">possible duplicate</span>}
-            <span className="ml-auto font-bold">Commission: {r.commissionStatus}{r.commissionAmountAED ? ` · AED ${Number(r.commissionAmountAED).toLocaleString()}` : ''}</span>
+            <span className="ml-auto font-bold">Commission: {r.commissionStatus}{(r.myCommissionAED ?? r.commissionAmountAED) ? ` · your share AED ${Number(r.myCommissionAED ?? r.commissionAmountAED).toLocaleString()}` : ''}{r.splitSecondPct ? ` · split ${100-r.splitSecondPct}/${r.splitSecondPct}` : ''}</span>
           </div>)}
         </div>}
       </section>
     </div> : <div className="mt-6 grid gap-5 lg:grid-cols-2">
       {refCode && referralForm('You were referred — request Mark’s help')}
-      <form onSubmit={submitAuth} className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-900/5">
+      <form id="join" onSubmit={submitAuth} className="scroll-mt-36 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-amber-600/25">
         <div className="flex gap-2">
           {(['join', 'login'] as const).map(m => <button type="button" key={m} onClick={() => setMode(m)} className={`min-h-11 rounded-full px-5 py-2.5 text-sm font-black ${mode === m ? 'bg-emerald-700 text-white' : 'bg-[#FAF8F3] text-[#0F2A44] ring-1 ring-slate-200'}`}>{m === 'join' ? 'Join as partner' : 'Partner login'}</button>)}
         </div>
@@ -113,13 +129,13 @@ export const PartnersPage: React.FC = () => {
             <div><label className={labelCls}>WhatsApp *</label><input required className={inputCls} placeholder="+971..." value={form.whatsapp} onChange={e => set('whatsapp', e.target.value)} /></div></>}
           <div><label className={labelCls}>Email *</label><input required type="email" className={inputCls} value={form.email} onChange={e => set('email', e.target.value)} /></div>
           <div><label className={labelCls}>Password *</label><input required type="password" minLength={8} className={inputCls} value={form.password} onChange={e => set('password', e.target.value)} /></div>
-          {mode === 'join' && <label className="flex gap-2 text-sm text-slate-700"><input type="checkbox" required checked={form.agreementAccepted} onChange={e => set('agreementAccepted', e.target.checked)} className="mt-1 h-4 w-4" /> I read and accept the <a href="/partners/agreement" target="_blank" className="font-black text-emerald-700 underline">Channel Partner Agreement</a> (default 20% of net commission received, closed deals only). *</label>}
+          {mode === 'join' && <label className="flex gap-2 text-sm text-slate-700"><input type="checkbox" required checked={form.agreementAccepted} onChange={e => set('agreementAccepted', e.target.checked)} className="mt-1 h-4 w-4" /> I read and accept the <a href="/partners/agreement" target="_blank" className="font-black text-emerald-700 underline">Channel Partner Agreement</a> (commission adjustable per partner/referral — 20% starting point, closed deals only; split possible if two partners refer the same client). *</label>}
         </div>
         <button disabled={busy} className="mt-4 min-h-11 rounded-full bg-[#0F2A44] px-6 py-3 text-sm font-black text-white disabled:opacity-50">{busy ? 'Please wait…' : mode === 'join' ? 'Create partner account' : 'Log in'}</button>
       </form>
       {!refCode && <section className="rounded-3xl bg-[#0F2A44] p-5 text-white">
         <h2 className="flex items-center gap-2 text-xl font-black"><MessageCircle className="h-6 w-6 text-amber-300" /> Questions first?</h2>
-        <p className="mt-2 text-sm leading-relaxed text-white/80">WhatsApp Mark with who you can refer (no client details needed yet) and he’ll confirm commission % for your case.</p>
+        <p className="mt-2 text-sm leading-relaxed text-white/80">WhatsApp Mark with who you can refer (no client details needed yet) and he’ll confirm the adjustable commission % for your case.</p>
         <a href={wa('Hi Mark, I want to join as a Channel Partner and refer clients.')} target="_blank" rel="noreferrer" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[#25D366] px-5 py-3 text-sm font-black text-white">WhatsApp +971585538382</a>
       </section>}
     </div>}
@@ -130,19 +146,19 @@ export const PartnerAgreementPage: React.FC = () => {
   useEffect(() => { document.title = 'Channel Partner Agreement | Master Dubai Realtor'; }, []);
   const clauses: [string, string][] = [
     ['1. Parties', 'This Channel Partner Referral Agreement is between Mark Stephen, Master Dubai Realtor (broker) (“Mark”) and the partner who accepts it online or signs below (“Partner”).'],
-    ['2. Role', 'Partner is an independent referrer only — not an employee, agent or licensed real-estate broker of Mark. Partner must not act as a broker, advertise property, quote price/availability/payment terms, collect money, or make promises to clients. All qualification, viewing, negotiation and developer submission is done by Mark.'],
+    ['2. Role', 'Partner introduces clients to Mark. Partner must not advertise property, quote price/availability/payment terms, collect money, or make promises to clients. All qualification, viewing, negotiation and developer submission is done by Mark.'],
     ['3. Referral process', 'Partner refers clients through the partner dashboard or referral link, only with the client’s consent to be contacted. A referral should include client name, WhatsApp, budget, area/project, timeline and cash/mortgage route. Mark may accept, qualify or decline any referral.'],
-    ['4. Commission', 'Default commission is 20% of Mark’s net commission actually received for that client’s closed transaction, unless Mark agrees a different percentage in writing for a partner or a specific deal (recorded in the dashboard). No commission is payable on duplicate, pre-existing, junk, withdrawn or unclosed referrals, or where Mark’s commission is not received, is refunded or is clawed back.'],
-    ['5. Attribution', 'A referred client is attributed to Partner for 12 months from the referral date for transactions Mark closes with that client, provided the client was not already in Mark’s CRM/database or referred earlier by someone else. Duplicate flags in the dashboard require Mark’s written confirmation before commission applies.'],
+    ['4. Commission (adjustable)', 'Commission is adjustable. The starting point is 20% of Mark’s net commission actually received for that client’s closed transaction. Mark may agree a different percentage per partner, per referral or per deal, recorded in writing or in the dashboard for that referral; the recorded percentage for that referral applies. No commission is payable on junk, withdrawn or unclosed referrals, or where Mark’s commission is not received, is refunded or is clawed back.'],
+    ['5. Attribution & two referrers', 'A referred client is attributed to Partner for 12 months from the referral date for transactions Mark closes with that client. The first valid referral normally has priority. If two partners refer the same client, or both contributed, Mark makes the final decision and may split the commission between them (for example 50/50) as recorded in the dashboard. The total partner payout for one deal will not exceed the agreed commission pool for that referral unless Mark approves more in writing. Duplicate flags require Mark’s confirmation before commission applies.'],
     ['6. Payment', 'Commission is paid after the transaction closes and Mark has received cleared commission, normally within 14 days of receipt, by bank transfer or agreed method. Partner is responsible for their own tax/licence obligations and must provide payment details and any invoice Mark/company reasonably requires. Payment must comply with applicable UAE/company/RERA rules.'],
     ['7. Conduct & confidentiality', 'Partner must give honest information, respect client privacy, keep client and deal information confidential, and not contact the client to bypass Mark. Partner must not send spam or refer people without consent.'],
     ['8. Term & termination', 'Either party may end this arrangement at any time in writing (including WhatsApp/email). Ending it does not cancel commission already earned on closed, paid deals; attribution for referrals made before termination continues for their 12-month period unless Partner breached this agreement. Mark may suspend a partner account for misuse, false referrals or client complaints.'],
-    ['9. General', 'This is a draft referral agreement governed by UAE law. It does not create employment, partnership or agency. Have a UAE lawyer and Mark’s company review/approve the final version before relying on it for payment. Online acceptance (checkbox with timestamp) or signature below records acceptance of the version shown.'],
+    ['9. General', 'This is a draft referral agreement governed by UAE law. Have a UAE lawyer and Mark’s company review/approve the final version before relying on it for payment. Online acceptance (checkbox with timestamp) or signature below records acceptance of the version shown.'],
   ];
   return <Shell>
     <div className="mx-auto max-w-3xl rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-900/5 print:shadow-none">
       <h1 className="text-2xl font-black text-[#0F2A44]">Channel Partner Referral Agreement</h1>
-      <p className="mt-1 text-sm text-slate-500">Mark Stephen · Master Dubai Realtor · WhatsApp +971585538382 · Version 2026-12-28-v1 · Draft — lawyer/company review before signing</p>
+      <p className="mt-1 text-sm text-slate-500">Mark Stephen · Master Dubai Realtor · WhatsApp +971585538382 · Version 2026-12-28-v2 · Draft — lawyer/company review before signing</p>
       {clauses.map(([t, d]) => <section key={t} className="mt-5"><h2 className="font-black text-[#0F2A44]">{t}</h2><p className="mt-1 text-sm leading-relaxed text-slate-700">{d}</p></section>)}
       <div className="mt-8 grid gap-6 sm:grid-cols-2 text-sm">
         <div><p className="font-black">Mark Stephen, Master Dubai Realtor</p><p className="mt-8 border-t border-slate-400 pt-2">Signature / Date</p></div>
@@ -191,11 +207,14 @@ export const PartnersAdminSection: React.FC = () => {
             <select defaultValue={r.status} onChange={e => patchRef(r.id, { status: e.target.value })} className="min-h-10 rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-white">
               {['new', 'qualified', 'viewing', 'booked', 'closed', 'lost', 'junk', 'duplicate'].map(s => <option key={s} value={s}>{s}</option>)}
             </select>
-            <label className="text-xs text-slate-400">Commission AED <input type="number" min={0} defaultValue={r.commissionAmountAED || ''} className="ml-1 w-28 rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-white" onBlur={e => patchRef(r.id, { commissionAmountAED: Number(e.target.value) })} /></label>
+            <label className="text-xs text-slate-400">Commission % (this referral) <input type="number" min={0} max={100} defaultValue={r.commissionPct} className="ml-1 w-16 rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-white" onBlur={e => patchRef(r.id, { commissionPct: Number(e.target.value) })} /></label>
+            <label className="text-xs text-slate-400">Commission pool AED <input type="number" min={0} defaultValue={r.commissionAmountAED || ''} className="ml-1 w-28 rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-white" onBlur={e => patchRef(r.id, { commissionAmountAED: Number(e.target.value) })} /></label>
+            <label className="text-xs text-slate-400">Second partner (split) <select defaultValue={r.secondPartnerId || ''} onChange={e => patchRef(r.id, { secondPartnerId: e.target.value || null })} className="ml-1 min-h-10 rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-white"><option value="">none</option>{data.partners.filter((p: any) => p.id !== r.partnerId).map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+            <label className="text-xs text-slate-400">Second partner split % <input type="number" min={0} max={100} defaultValue={r.splitSecondPct || 0} className="ml-1 w-16 rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-white" onBlur={e => patchRef(r.id, { splitSecondPct: Number(e.target.value) })} /></label>
             <select defaultValue={r.commissionStatus} onChange={e => patchRef(r.id, { commissionStatus: e.target.value })} className="min-h-10 rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-white">
               {['none', 'pending', 'earned', 'paid'].map(s => <option key={s} value={s}>commission: {s}</option>)}
             </select>
-            <span className="text-xs text-slate-500">{r.commissionPct}% · attribution to {String(r.attributionExpiresAt || '').slice(0, 10)}</span>
+            <span className="text-xs text-slate-500">{r.commissionPct}% adjustable{r.secondPartnerName ? ` · split with ${r.secondPartnerName} ${100-(r.splitSecondPct||0)}/${r.splitSecondPct||0} (AED ${Math.round((r.commissionAmountAED||0)*(100-(r.splitSecondPct||0))/100).toLocaleString()} / AED ${Math.round((r.commissionAmountAED||0)*(r.splitSecondPct||0)/100).toLocaleString()})` : ''} · attribution to {String(r.attributionExpiresAt || '').slice(0, 10)}</span>
           </div>
         </div>)}
         {data.referrals.length === 0 && <p className="text-sm text-slate-400">No referrals yet.</p>}

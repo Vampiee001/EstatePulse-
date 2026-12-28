@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BrochureButton } from './VampieeAssistant';
 import { PublicNav } from './NewsSecondary';
 import {
-  Building2, CheckCircle2, ChevronDown, Copy, MapPin, MessageCircle,
-  Share2, ShieldCheck, Sparkles, X,
+  ArrowRight, BadgePercent, Building2, CheckCircle2, ChevronDown, Copy, Handshake, MapPin, MessageCircle,
+  Share2, ShieldCheck, Sparkles, Users, X,
 } from 'lucide-react';
 
 /**
@@ -468,6 +468,33 @@ export function OffplanPortal() {
           <a href="/agent/mark" className="rounded-full px-3 py-2 text-sm font-bold text-[#087A52] underline">Meet your broker</a>
         </div>
       </section>
+      {/* Channel Partners branding */}
+      <section aria-label="Channel Partners" className="bg-[#FAF8F3] px-3 pt-5 sm:px-4">
+        <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[28px] bg-gradient-to-br from-[#0F2A44] via-[#123B63] to-emerald-900 px-5 py-7 text-white shadow-xl ring-1 ring-amber-300/40 sm:px-8 sm:py-9">
+          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-amber-300/20 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-20 left-1/3 h-48 w-48 rounded-full bg-emerald-400/20 blur-3xl" />
+          <div className="relative grid items-center gap-6 lg:grid-cols-[1.35fr_1fr]">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-3 py-1 text-[11px] font-black uppercase tracking-[0.14em] text-[#0F2A44]"><Handshake className="h-3.5 w-3.5" /> Channel Partners · Mark Stephen</span>
+              <h2 className="mt-3 text-[30px] font-black leading-[1.08] sm:text-4xl">Refer. Relax. <span className="text-amber-300">Earn.</span></h2>
+              <p className="mt-2.5 max-w-xl text-[15px] leading-relaxed text-white/90">Know someone buying in Dubai or the UAE? Introduce them to <b>Mark Stephen, Master Dubai Realtor</b> — Mark handles qualification, options, viewing, negotiation and developer submission. You earn commission when the deal closes.</p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <a href="/partners" className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-amber-300 px-5 py-3 text-sm font-black text-[#0F2A44] shadow hover:bg-amber-200">Join as Partner <ArrowRight className="h-4 w-4" /></a>
+                <a href="/partners/agreement" className="inline-flex min-h-11 items-center rounded-full bg-white/10 px-5 py-3 text-sm font-black text-white ring-1 ring-white/35 backdrop-blur hover:bg-white/20">Read the agreement</a>
+              </div>
+            </div>
+            <div className="grid gap-2.5">
+              {[['Adjustable commission','20% starting point — Mark can agree a different % per partner or per referral.'],['Your own dashboard','Referral link, client tracking and commission status in one login.'],['Two referrers? Fair split','Same client from two partners — Mark can split the commission, e.g. 50/50.']].map(([t,d])=>(
+                <div key={t} className="flex gap-3 rounded-2xl bg-white/10 p-3.5 ring-1 ring-white/15 backdrop-blur">
+                  <BadgePercent className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+                  <div><p className="text-sm font-black">{t}</p><p className="mt-0.5 text-[13px] leading-snug text-white/85">{d}</p></div>
+                </div>))}
+              <p className="flex items-center gap-1.5 px-1 text-[13px] font-semibold text-white/85"><Users className="h-4 w-4 text-amber-300" /> Friends, family, colleagues, community — anyone can refer with the client’s consent.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
 
       {/* Mark's Imtiaz focus */}
       <section aria-label="Imtiaz focus projects" className="mx-auto max-w-6xl px-3 pt-6 sm:px-4">
