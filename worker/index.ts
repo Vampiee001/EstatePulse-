@@ -35,13 +35,18 @@ const b64urlDecode = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').re
 
 // ---- kv_store (Supabase PostgREST; in-memory fallback for local test only) ----
 const memKv = new Map<string, any>();
+// Supabase new-format secret keys (sb_secret_...) go in apikey header only;
+// legacy service_role JWTs also need Authorization: Bearer.
+const sbHeaders = (env: Env) => env.SUPABASE_SERVICE_KEY!.startsWith('sb_')
+  ? { apikey: env.SUPABASE_SERVICE_KEY! }
+  : { apikey: env.SUPABASE_SERVICE_KEY!, authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}` };
 async function kvGet(env: Env, key: string, fallback: any) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) {
     const m = env.__kv || memKv; return m.has(key) ? structuredClone(m.get(key)) : fallback;
   }
   const f = env.__fetch || fetch;
   const r = await f(`${env.SUPABASE_URL}/rest/v1/kv_store?key=eq.${encodeURIComponent(key)}&select=value`, {
-    headers: { apikey: env.SUPABASE_SERVICE_KEY, authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}` },
+    headers: sbHeaders(env),
   });
   if (!r.ok) throw new Error(`kv read ${key} failed (${r.status})`);
   const rows = await r.json() as any[];
@@ -52,7 +57,7 @@ async function kvSet(env: Env, key: string, value: any) {
   const f = env.__fetch || fetch;
   const r = await f(`${env.SUPABASE_URL}/rest/v1/kv_store?on_conflict=key`, {
     method: 'POST',
-    headers: { apikey: env.SUPABASE_SERVICE_KEY, authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`, 'content-type': 'application/json', prefer: 'resolution=merge-duplicates' },
+    headers: { ...sbHeaders(env), 'content-type': 'application/json', prefer: 'resolution=merge-duplicates' },
     body: JSON.stringify({ key, value, updated_at: nowIso() }),
   });
   if (!r.ok) throw new Error(`kv write ${key} failed (${r.status})`);
