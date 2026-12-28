@@ -746,7 +746,7 @@ export function OffplanPortal() {
       <footer className="border-t border-emerald-900/10 bg-white pt-6 pb-[calc(9.25rem+env(safe-area-inset-bottom))] sm:pb-6">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-center text-xs text-slate-500 sm:flex-row sm:text-left">
           <p><strong className="text-slate-700">Mark Stephen</strong> · Master Dubai Realtor (broker) · UAE off-plan specialist</p>
-          <nav aria-label="Site" className="flex flex-wrap justify-center gap-x-3 gap-y-1"><a href="/offplan" className="font-semibold text-emerald-700">Off-plan projects</a><a href="/agent/mark" className="font-semibold text-emerald-700">About Mark</a><a href="/book/mark" className="font-semibold text-emerald-700">Book a meeting</a><a href="/login" className="font-semibold text-emerald-700">EstatePulse for brokers</a></nav>
+          <nav aria-label="Site" className="flex flex-wrap justify-center gap-x-3 gap-y-1"><a href="/offplan" className="font-semibold text-emerald-700">Off-plan projects</a><a href="/guides" className="font-semibold text-emerald-700">Rent / Buy / Sell guides</a><a href="/agent/mark" className="font-semibold text-emerald-700">About Mark</a><a href="/book/mark" className="font-semibold text-emerald-700">Book a meeting</a><a href="/login" className="font-semibold text-emerald-700">EstatePulse for brokers</a></nav>
         </div>
       </footer>
 

@@ -22,7 +22,7 @@ interface Msg{sender:'user'|'assistant';text:string;projects?:any[]}
 export const VampieeAssistant:React.FC<{projectId?:string;projectName?:string}>=({projectId,projectName})=>{
   const [open,setOpen]=useState(false); const [input,setInput]=useState(''); const [busy,setBusy]=useState(false);
   const [leadOpen,setLeadOpen]=useState(false); const [lead,setLead]=useState({name:'',whatsapp:'',budgetAED:'',bookingTimeline:'',finance:'',buyerType:'',viewingIntent:''}); const [leadMsg,setLeadMsg]=useState('');
-  const [msgs,setMsgs]=useState<Msg[]>([{sender:'assistant',text:`Hi, I'm Vampiee 👋 ${projectName?`Ask me about ${projectName}.`:'Ask about projects, plans or Golden Visa.'}`}]);
+  const [msgs,setMsgs]=useState<Msg[]>([{sender:'assistant',text:`Hi, I'm Vampiee 👋 ${projectName?`Ask me about ${projectName}.`:'Ask about projects, renting, buying cash/mortgage, selling or Golden Visa.'}`}]);
   const endRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{ if(open)endRef.current?.scrollIntoView({behavior:'smooth'}); },[msgs,open,leadOpen]);
   const send=async(text?:string)=>{
@@ -44,7 +44,7 @@ export const VampieeAssistant:React.FC<{projectId?:string;projectName?:string}>=
       setLeadMsg('Saved ✅ Mark will reply on WhatsApp.'); setMsgs(m=>[...m,{sender:'assistant',text:d.acknowledgement||'Saved — Mark will reply on WhatsApp shortly.'}]);
     }catch(err:any){setLeadMsg(err.message);}
   };
-  const chips=projectName?[{label:'Payment plan',value:`Payment plan for ${projectName}?`},{label:'Golden Visa?',value:'Golden Visa eligible?'},{label:'Brochure',value:'Send brochure'},{label:'Book Zoom',value:'Book Zoom with Mark'}]:[{label:'Under AED 1M',value:'Projects under AED 1M'},{label:'Golden Visa',value:'Golden Visa options'},{label:'Payment plans',value:'Payment plans?'},{label:'Book meeting',value:'Book meeting with Mark'}];
+  const chips=projectName?[{label:'Payment plan',value:`Payment plan for ${projectName}?`},{label:'Golden Visa?',value:'Golden Visa eligible?'},{label:'Brochure',value:'Send brochure'},{label:'Book Zoom',value:'Book Zoom with Mark'}]:[{label:'Under AED 1M',value:'Projects under AED 1M'},{label:'Golden Visa',value:'Golden Visa options'},{label:'Rent procedure',value:'How to rent in Dubai? Ejari steps?'},{label:'Buy cash / mortgage',value:'Buying procedure cash and mortgage?'},{label:'Book meeting',value:'Book meeting with Mark'}];
   return <>
     {!open&&<button onClick={()=>setOpen(true)} aria-label="Chat with Vampiee AI assistant" className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-3 z-[55] flex h-12 w-12 items-center justify-center gap-2 rounded-full bg-[#0F2A44] font-black text-white shadow-2xl ring-2 ring-amber-300/70 print:hidden sm:bottom-6 sm:right-6 sm:h-auto sm:w-auto sm:min-h-12 sm:py-2.5 sm:pl-3 sm:pr-4">
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-400 text-[#0F2A44]"><Bot className="h-5 w-5"/></span><span className="hidden text-sm sm:inline">Vampiee AI</span></button>}

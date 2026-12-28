@@ -3,7 +3,7 @@ import { Building2, ExternalLink, Newspaper, RefreshCw, Sparkles } from 'lucide-
 import { PROJECTS, IMTIAZ_FOCUS_IDS } from './OffplanPortal';
 
 export const PublicNav:React.FC<{active:string}>=({active})=>{
-  const links=[['offplan','Off-Plan','/offplan'],['secondary','Secondary','/secondary'],['news','News','/news'],['bio','Bio','/agent/mark'],['book','Book','/book/mark']];
+  const links=[['offplan','Off-Plan','/offplan'],['secondary','Secondary','/secondary'],['news','News','/news'],['guides','Guides','/guides'],['bio','Bio','/agent/mark'],['book','Book','/book/mark']];
   return <nav aria-label="Main" className="border-t border-emerald-900/10 bg-white">
     <div className="ep-scroll mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto px-3 py-2 sm:px-4">
       {links.map(([k,label,href])=><a key={k} href={href} aria-current={active===k?'page':undefined} className={`min-h-11 shrink-0 rounded-full px-4 py-2.5 text-sm font-black ${active===k?'bg-[#087A52] text-white':'bg-[#FAF8F3] text-[#0F2A44] ring-1 ring-emerald-900/10'}`}>{label}</a>)}
@@ -90,7 +90,7 @@ export const SecondaryPage:React.FC=()=>{
   const aed=(n?:number)=>n?`AED ${n.toLocaleString()}`:'Price on enquiry';
   return <Shell active="secondary">
     <h1 className="text-[28px] font-black text-[#0F2A44]">Secondary Market</h1>
-    <p className="mt-1 max-w-2xl text-sm text-[#52606D]">Ready resale and rental homes from Mark Stephen's listings. For new launches, see <a className="font-bold text-[#087A52] underline" href="/offplan">Off-Plan</a>.</p>
+    <p className="mt-1 max-w-2xl text-sm text-[#52606D]">Ready resale and rental homes from Mark Stephen's listings. For new launches, see <a className="font-bold text-[#087A52] underline" href="/offplan">Off-Plan</a>. New to the process? Read the <a className="font-bold text-[#087A52] underline" href="/guide/renting">renting guide</a> or <a className="font-bold text-[#087A52] underline" href="/guide/buying-selling">buying &amp; selling guide (cash &amp; mortgage)</a>.</p>
     <div className="mt-4 flex gap-2">{[['ALL','All'],['FOR_SALE','For Sale'],['FOR_RENT','For Rent']].map(([v,l])=><button key={v} onClick={()=>setFilter(v)} className={`min-h-11 rounded-full px-4 py-2 text-sm font-bold ${filter===v?'bg-[#087A52] text-white':'bg-white ring-1 ring-emerald-900/15'}`}>{l}</button>)}</div>
     {loaded&&!shown.length&&<div className="mt-6 rounded-3xl bg-white p-6 text-center shadow-sm">
       <p className="font-black text-[#0F2A44]">Listings updating</p>

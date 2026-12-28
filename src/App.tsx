@@ -29,6 +29,9 @@ const CalendarSection = lazySection(() => import('./components/CalendarSection')
 const CampaignsSection = lazySection(() => import('./components/CampaignsSection'), 'CampaignsSection');
 const BrochuresSection = lazySection(() => import('./components/BrochuresSection'), 'BrochuresSection');
 const NewsPage = lazySection(() => import('./components/NewsSecondary'), 'NewsPage');
+const GuidesPage = lazySection(() => import('./components/Guides'), 'GuidesPage');
+const RentingGuidePage = lazySection(() => import('./components/Guides'), 'RentingGuidePage');
+const BuyingSellingGuidePage = lazySection(() => import('./components/Guides'), 'BuyingSellingGuidePage');
 const SecondaryPage = lazySection(() => import('./components/NewsSecondary'), 'SecondaryPage');
 const VampieeAssistant = lazySection(() => import('./components/VampieeAssistant'), 'VampieeAssistant');
 const PublicBookingPage = lazySection(() => import('./components/CalendarSection'), 'PublicBookingPage');
@@ -65,6 +68,9 @@ export default function App() {
     // open his broker app instead.
     if (path === '/' && !getToken()) return <React.Suspense fallback={<PageFallback />}><><OffplanPortal /><VampieeAssistant /><InstallBanner /></></React.Suspense>;
     if (/^\/news\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><NewsPage /><VampieeAssistant /></></React.Suspense>;
+    if (/^\/guides?\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><GuidesPage /><VampieeAssistant /></></React.Suspense>;
+    if (/^\/guide\/renting\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><RentingGuidePage /><VampieeAssistant /></></React.Suspense>;
+    if (/^\/guide\/buying-selling\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><BuyingSellingGuidePage /><VampieeAssistant /></></React.Suspense>;
     if (/^\/secondary\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><SecondaryPage /><VampieeAssistant /></></React.Suspense>;
     if (/^\/book\/mark\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><PublicBookingPage /><VampieeAssistant /></></React.Suspense>;
     if (/^\/agent\/mark\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><AgentBioPage /><VampieeAssistant /></></React.Suspense>;

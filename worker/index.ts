@@ -37,7 +37,7 @@ const b64urlDecode = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').re
 const memKv = new Map<string, any>();
 // Supabase new-format secret keys (sb_secret_...) go in apikey header only;
 // legacy service_role JWTs also need Authorization: Bearer.
-const sbHeaders = (env: Env) => env.SUPABASE_SERVICE_KEY!.startsWith('sb_')
+const sbHeaders = (env: Env): Record<string, string> => env.SUPABASE_SERVICE_KEY!.startsWith('sb_')
   ? { apikey: env.SUPABASE_SERVICE_KEY! }
   : { apikey: env.SUPABASE_SERVICE_KEY!, authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}` };
 async function kvGet(env: Env, key: string, fallback: any) {
@@ -254,6 +254,31 @@ function slotsFor(store: any, uid: string, s: any, date: string) {
   return out;
 }
 
+
+// Vampiee guide knowledge: rent + sale/buy procedures (cash & mortgage).
+// General guide only; fees/rules verify, never promise approval/price/availability.
+export const VAMPIEE_GUIDE_KNOWLEDGE = `
+RENTING DUBAI: documents passport/visa/Emirates ID, UAE cheque book; verify Trakheesi permit/title deed/authority; agree rent/cheques/deposit (market ~5% unfurnished, ~10% furnished, law no fixed amount), agency fee market ~5%+VAT negotiable; Unified Tenancy Contract; Ejari mandatory ~AED177.75 online/~220 trustee, renew yearly; DEWA deposit ~AED2,000 apartment/~4,000 villa; RERA index renewal caps; receipts, handover photos, maintenance, notice/eviction general only, no legal advice. Guide: /guide/renting
+BUYING READY CASH: Form F MOU deposit ~10% as agreed, Contract A/B, developer e-NOC, manager cheque + source-of-funds/KYC, trustee transfer often same day when ready, DLD 4% buyer by convention, trustee AED4,000+VAT >=500k / AED2,000+VAT below, title deed.
+BUYING READY MORTGAGE: pre-approval, valuation, LTV resident/non-resident/first-next property subject to bank, final offer, liability letter/settlement if seller loan, bank cheque, mortgage registration ~0.25% of loan + fees verify.
+OFF-PLAN CASH: reservation/EOI, SPA, pay only project escrow, Oqood normally within 90 days, DLD 4% + admin verify, instalments, handover snagging, title deed, no second 4% if paid on Oqood.
+OFF-PLAN MORTGAGE: developer plan first, construction cap ~50% LTV subject bank/Oqood/approved project, handover mortgage final balance, no promise. Golden Visa AED2M+ subject approval.
+SELLING: valuation, Form A, marketing/Trakheesi permit, offers, Form F, service-charge e-NOC, liability letter if mortgaged, trustee transfer.
+Always qualify budget/area/timeline/cash-or-mortgage/ready-or-off-plan, give steps, disclaimer verify fees/rules, WhatsApp Mark +971585538382. Guide: /guide/buying-selling`;
+export function vampieeGuideReply(message: string): string | null {
+  const m = message.toLowerCase();
+  const ask = '\nTell me your budget, area and timeline (cash or mortgage?) and Mark will confirm live options on WhatsApp +971585538382. Fees/rules: verify current amounts before signing.';
+  if (/\b(rent|renting|tenant|ejari|tenancy|landlord|cheques?)\b/.test(m) && !/\b(buy|sell|mortgage|off.?plan)\b/.test(m))
+    return `Renting in Dubai, step by step:\n1) Documents: passport, visa, Emirates ID, UAE cheque book.\n2) Verify Trakheesi permit, title deed and who can sign.\n3) Agree rent, cheques, deposit (market ~5% unfurnished / ~10% furnished) and agency fee (~5% + VAT, negotiable).\n4) Sign Unified Tenancy Contract, then register Ejari (mandatory, ~AED 177.75 online / ~220 trustee, renew yearly).\n5) DEWA deposit ~AED 2,000 apartment / ~4,000 villa, handover photos + receipts.\nRenewal increases are capped by the RERA index. Full guide: /guide/renting${ask}`;
+  if (/\b(mortgage|loan|bank finance|pre.?approval|ltv)\b/.test(m))
+    return `Mortgage routes:\nReady property: pre-approval first, then Form F, bank valuation, final offer; if seller has a loan, liability letter + settlement, then trustee transfer and mortgage registration (~0.25% of loan + fees, verify). LTV depends on residency/property/bank — subject to approval, never promised.\nOff-plan: developer payment plan during construction first; construction mortgage generally capped ~50% LTV with approved project/Oqood/bank approval, then handover mortgage for the balance.\nFull guide: /guide/buying-selling${ask}`;
+  if (/\b(cash|manager cheque|full payment)\b/.test(m))
+    return `Cash routes:\nReady: Form F (MOU, deposit ~10% as agreed), Contract A/B, developer e-NOC, manager cheque + source-of-funds/KYC if asked, trustee transfer (often same day when ready), DLD 4% (buyer by convention), trustee AED 4,000+VAT at AED 500k+ / AED 2,000+VAT below, title deed issued.\nOff-plan cash: reservation, SPA, pay only to project escrow, Oqood normally within 90 days, DLD 4% + admin (verify), instalments, handover snagging, title deed — no second 4% if paid on Oqood.\nFull guide: /guide/buying-selling${ask}`;
+  if (/\b(sell|selling|sale procedure|form a|form f|noc|transfer|buy|buying|purchase|off.?plan procedure|oqood|spa)\b/.test(m))
+    return `Buying/selling in Dubai:\nReady buy: Form F deposit ~10%, Contract A/B, e-NOC, trustee transfer, DLD 4%, title deed. Cash = manager cheque/KYC; mortgage = pre-approval, valuation, final offer, liability letter if seller loan, mortgage registration ~0.25% loan + fees.\nOff-plan: reservation, SPA, escrow payments only, Oqood within ~90 days, DLD 4%, instalments, handover snagging/title deed. Mortgage during construction ~50% LTV cap subject to bank/Oqood.\nSelling: valuation, Form A, marketing permit, offers, Form F, e-NOC, trustee transfer.\nGolden Visa AED 2M+ subject to approval. Full guide: /guide/buying-selling${ask}`;
+  return null;
+}
+
 export async function handleRequest(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url); const path = url.pathname; const method = req.method;
   try {
@@ -273,6 +298,14 @@ export async function handleRequest(req: Request, env: Env): Promise<Response> {
       storage: env.SUPABASE_URL ? 'supabase-kv' : 'memory-local-test-only',
       r2: { enabled: Boolean(env.FILES) }, whatsapp: 'external-bridge (not on Workers)',
       });
+    }
+
+    if (path === '/api/public/vampiee-chat' && method === 'POST') {
+      const b: any = await req.json().catch(() => ({}));
+      const message = str(b.message, 1000) || '';
+      const guide = vampieeGuideReply(message);
+      if (guide) return json({ reply: guide, projects: [] });
+      return json({ reply: `Hi, I'm Vampiee, Mark Stephen's assistant. Ask me about renting procedure, buying cash or mortgage, off-plan steps, selling, payment plans or Golden Visa — or see /guides. Tell me budget, area and timeline and Mark confirms live price/availability on WhatsApp +971585538382.`, projects: [] });
     }
     if (path === '/api/public/offplan-enquiry' && method === 'POST') return offplanEnquiry(env, req);
     if (path === '/api/public/agent') return json({ agent: { name: 'Mark Stephen', title: 'Master Dubai Realtor', whatsapp: '+971585538382', instagram: '@masterdubairealtor' } });
