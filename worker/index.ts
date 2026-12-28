@@ -14,7 +14,7 @@ export interface Env {
   FILES?: R2Like;
   SUPABASE_URL?: string; SUPABASE_SERVICE_KEY?: string;
   AUTH_SECRET?: string; LEAD_INTAKE_OWNER_EMAIL?: string; LEAD_INTAKE_KEY?: string;
-  GEMINI_API_KEY?: string; WHATSAPP_BRIDGE_TOKEN?: string; APP_URL?: string;
+  GEMINI_API_KEY?: string; WHATSAPP_BRIDGE_TOKEN?: string; APP_URL?: string; RESET_BOOTSTRAP_HASH?: string;
   // test injection
   __kv?: Map<string, any>; __fetch?: typeof fetch;
 }
@@ -104,6 +104,23 @@ async function authUser(env: Env, req: Request) {
   } catch { return null; }
 }
 const pubUser = (u: any) => ({ id: u.id, email: u.email, name: u.name, role: u.role || 'broker', plan: u.plan, subscriptionStatus: u.subscriptionStatus });
+
+// ---- password reset: hashed, single-use, 2h tokens in kv ----
+// Temporary bootstrap hash lets Mark's assistant generate his first reset
+// link (no email service yet); removed once Mark has set his password.
+// Only the SHA-256 hash is in code — the code itself is never committed.
+const TEMP_RESET_BOOTSTRAP_HASH = '52c19b807281da0eac5c1df8b36d63b702abfa56df604c0f81b6567a84dde724';
+const loadResets = async (env: Env) => { const r: any = await kvGet(env, 'password-resets', { tokens: [] }); r.tokens = Array.isArray(r.tokens) ? r.tokens : []; return r; };
+async function createResetToken(env: Env, user: any) {
+  const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const store = await loadResets(env);
+  const now = Date.now();
+  store.tokens = store.tokens.filter((t: any) => !t.usedAt && Date.parse(t.expiresAt) > now && t.userId !== user.id);
+  const rec = { id: crypto.randomUUID(), userId: user.id, email: user.email, tokenHash: await sha256hex(token), createdAt: nowIso(), expiresAt: new Date(now + 2 * 3600_000).toISOString(), usedAt: null as string | null };
+  store.tokens.push(rec); await kvSet(env, 'password-resets', store);
+  return { token, expiresAt: rec.expiresAt };
+}
+const timingSafeEq = (a: string, b: string) => a.length === b.length && [...a].every((c, i) => c === b[i]);
 
 // ---- channel partners (referral partners) ----
 export const PARTNER_DEFAULT_COMMISSION_PCT = 20;
@@ -490,6 +507,52 @@ export async function handleRequest(req: Request, env: Env): Promise<Response> {
       if (!(await verifyPassword(String(b.password || ''), user.passwordHash))) return json({ error: 'Invalid email or password.' }, 401);
       return json({ token: await signToken(env, user), user: pubUser(user) });
     }
+    // password reset (public; generic responses, rate-limited)
+    if (path === '/api/auth/reset-request' && method === 'POST') {
+      if (rateLimited(req, 5)) return json({ error: 'Too many requests. Please try again shortly.' }, 429);
+      const b: any = await req.json().catch(() => ({}));
+      const email = str(b.email, 160)?.toLowerCase() || '';
+      void email;
+      // No email service on free tier yet, so no token is created here
+      // (creating one would invalidate an assistant-issued link). Response
+      // is identical whether or not the account exists.
+      return json({ ok: true, message: 'If that email has an account, a reset link will be sent. If you do not receive it, WhatsApp Mark on +971585538382.' });
+    }
+    if (path === '/api/auth/reset-link' && method === 'POST') {
+      if (rateLimited(req, 5)) return json({ error: 'Too many requests. Please try again shortly.' }, 429);
+      const b: any = await req.json().catch(() => ({}));
+      const email = str(b.email, 160)?.toLowerCase() || '';
+      const codeHash = await sha256hex(String(b.bootstrapCode || ''));
+      const allowedHash = env.RESET_BOOTSTRAP_HASH || TEMP_RESET_BOOTSTRAP_HASH;
+      const caller = await authUser(env, req);
+      const isOwner = caller && caller.email === (env.LEAD_INTAKE_OWNER_EMAIL || '').toLowerCase();
+      if (!isOwner && !(allowedHash && timingSafeEq(codeHash, allowedHash)))
+        return json({ error: 'Not authorized.' }, 403);
+      const user = (await loadUsers(env)).find((u) => u.email === email);
+      if (!user) return json({ error: 'Account not found.' }, 404);
+      const { token, expiresAt } = await createResetToken(env, user);
+      return json({ ok: true, resetUrl: `/reset-password?token=${token}`, expiresAt });
+    }
+    if (path === '/api/auth/reset-password' && method === 'POST') {
+      if (rateLimited(req, 10)) return json({ error: 'Too many requests. Please try again shortly.' }, 429);
+      const b: any = await req.json().catch(() => ({}));
+      const token = String(b.token || ''), pw = String(b.newPassword || '');
+      if (pw.length < 8) return json({ error: 'Password must be at least 8 characters.' }, 400);
+      const store = await loadResets(env);
+      const hash = await sha256hex(token);
+      const rec = store.tokens.find((t: any) => timingSafeEq(String(t.tokenHash || ''), hash));
+      if (!rec || rec.usedAt || Date.parse(rec.expiresAt) <= Date.now())
+        return json({ error: 'This reset link is invalid or expired. Please request a new one.' }, 400);
+      const users = await loadUsers(env);
+      const u = users.find((x) => x.id === rec.userId);
+      if (!u) return json({ error: 'This reset link is invalid or expired. Please request a new one.' }, 400);
+      u.passwordHash = await hashPassword(pw);
+      await kvSet(env, 'users', users);
+      rec.usedAt = nowIso();
+      store.tokens = store.tokens.filter((t: any) => t.userId !== u.id || t.id === rec.id);
+      await kvSet(env, 'password-resets', store);
+      return json({ ok: true, message: 'Password set. You can now log in.' });
+    }
     const user = await authUser(env, req);
     if (!user) return json({ error: 'Please log in.' }, 401);
     if (path === '/api/auth/me') return json({ user: pubUser(user) });
@@ -613,22 +676,28 @@ export async function handleRequest(req: Request, env: Env): Promise<Response> {
       const tail = (v?: string) => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : ''; };
       const normC = (v?: string) => String(v || '').toLowerCase().replace(/[^a-z0-9@.]/g, '');
       const normT = (v?: string) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-      const seen = new Set<string>();
+      // Dedupe by phone tail / email when a contact exists; name+interest
+      // only for contact-less rows (distinct-phone leads sharing a name or
+      // interest must not be skipped).
+      const seen = new Set<string>(); const seenName = new Set<string>();
       for (const l of crm.leads.filter((x: any) => x.userId === user.id)) {
         if (tail(l.whatsapp)) seen.add('t:' + tail(l.whatsapp));
         if (tail(l.contact)) seen.add('t:' + tail(l.contact));
         if (normC(l.contact).length >= 4) seen.add('c:' + normC(l.contact));
-        seen.add('n:' + normT(l.name) + '|' + normT(l.interest));
+        seenName.add('n:' + normT(l.name) + '|' + normT(l.interest));
       }
       let created = 0, skipped = 0;
       for (const r of rows) {
         const name = str(r.name, 120); if (!name) { skipped++; continue; }
         const contact = str(r.contact, 200) || str(r.email, 200);
-        const keys = [tail(contact) && 't:' + tail(contact), normC(contact).length >= 4 && 'c:' + normC(contact), normC(r.email).length >= 4 && 'c:' + normC(r.email), 'n:' + normT(name) + '|' + normT(r.interest)].filter(Boolean) as string[];
+        const contactKeys = [tail(contact) && 't:' + tail(contact), tail(r.email) && 't:' + tail(r.email), normC(contact).length >= 4 && 'c:' + normC(contact), normC(r.email).length >= 4 && 'c:' + normC(r.email)].filter(Boolean) as string[];
+        const nameKey = 'n:' + normT(name) + '|' + normT(r.interest);
+        const keys = contactKeys.length ? contactKeys : [nameKey];
+        if (!contactKeys.length && seenName.has(nameKey)) { skipped++; continue; }
         if (keys.some((k) => seen.has(k))) { skipped++; continue; }
         const lead: any = { id: crypto.randomUUID(), userId: user.id, name, contact, whatsapp: tail(contact) ? contact : undefined, interest: str(r.interest, 200), notes: str(r.notes, 3000), source: str(r.source, 60) || 'import', sourceKey: 'import:' + keys[keys.length - 1], status: ['new','contacted','no_answer','viewing','offer','closed','lost','junk'].includes(r.status) ? r.status : 'new', nextFollowUp: str(r.nextFollowUp, 40), tags: Array.isArray(r.tags) ? r.tags.slice(0, 10) : undefined, createdAt: nowIso(), updatedAt: nowIso() };
         lead.priority = ['hot','warm','cold'].includes(r.priority) ? r.priority : qualifyLead(lead).priority;
-        crm.leads.push(lead); keys.forEach((k) => seen.add(k)); created++;
+        crm.leads.push(lead); keys.forEach((k) => seen.add(k)); seenName.add(nameKey); created++;
       }
       await kvSet(env, 'crm', crm);
       return json({ created, skipped, total: crm.leads.filter((l: any) => l.userId === user.id && l.status !== 'junk').length });

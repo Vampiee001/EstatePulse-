@@ -93,3 +93,41 @@ test('channel partner signup, approval, referral to CRM, duplicate flag, commiss
   assert.match(chat.reply, /20%/); assert.match(chat.reply, /adjustable/i); assert.match(chat.reply, /split/i); assert.match(chat.reply, /\/partners/);
   assert.doesNotMatch(chat.reply, /not.*(broker|employee)/i);
 });
+
+
+test('password reset: bootstrap link, single-use, login with new password', async () => {
+  const cryptoHash = async (v: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const e: Env = { ...env(), RESET_BOOTSTRAP_HASH: await cryptoHash('test-bootstrap-code') };
+  await handleRequest(req('/api/auth/signup', { method: 'POST', body: { email: 'reset@test.local', password: 'old-password-1', name: 'Reset Test' } }), e);
+  const denied = await handleRequest(req('/api/auth/reset-link', { method: 'POST', headers: { 'cf-connecting-ip': '10.9.9.1' }, body: { email: 'reset@test.local', bootstrapCode: 'wrong' } }), e);
+  assert.equal(denied.status, 403);
+  const link = await handleRequest(req('/api/auth/reset-link', { method: 'POST', headers: { 'cf-connecting-ip': '10.9.9.2' }, body: { email: 'reset@test.local', bootstrapCode: 'test-bootstrap-code' } }), e);
+  assert.equal(link.status, 200);
+  const lb = await link.json() as any;
+  const token = new URLSearchParams(lb.resetUrl.split('?')[1]).get('token');
+  assert.ok(token); assert.ok(Date.parse(lb.expiresAt) > Date.now());
+  const generic = await handleRequest(req('/api/auth/reset-request', { method: 'POST', headers: { 'cf-connecting-ip': '10.9.9.3' }, body: { email: 'nobody@test.local' } }), e);
+  assert.equal(generic.status, 200);
+  const reset = await handleRequest(req('/api/auth/reset-password', { method: 'POST', headers: { 'cf-connecting-ip': '10.9.9.4' }, body: { token, newPassword: 'new-password-2' } }), e);
+  assert.equal(reset.status, 200);
+  const reuse = await handleRequest(req('/api/auth/reset-password', { method: 'POST', headers: { 'cf-connecting-ip': '10.9.9.5' }, body: { token, newPassword: 'another-pass-3' } }), e);
+  assert.equal(reuse.status, 400);
+  const login = await handleRequest(req('/api/auth/login', { method: 'POST', body: { email: 'reset@test.local', password: 'new-password-2' } }), e);
+  assert.equal(login.status, 200);
+});
+
+test('bulk import dedupe: distinct phones same name+interest both kept, re-run idempotent', async () => {
+  const e = env();
+  const signup = await handleRequest(req('/api/auth/signup', { method: 'POST', body: { email: 'mark@test.local', password: 'test-password-1' } }), e);
+  const { token } = await signup.json() as any;
+  const rows = [
+    { name: 'Same Name', contact: '+971501111111', interest: 'KORE', priority: 'warm' },
+    { name: 'Same Name', contact: '+971502222222', interest: 'KORE', priority: 'hot' },
+    { name: 'No Contact', interest: 'KORE' },
+    { name: 'No Contact', interest: 'KORE' },
+  ];
+  const first = await (await handleRequest(req('/api/leads/import', { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: { leads: rows } }), e)).json() as any;
+  assert.equal(first.created, 3); assert.equal(first.skipped, 1); assert.equal(first.total, 3);
+  const again = await (await handleRequest(req('/api/leads/import', { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: { leads: rows } }), e)).json() as any;
+  assert.equal(again.created, 0); assert.equal(again.total, 3);
+});
