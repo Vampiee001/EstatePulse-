@@ -281,13 +281,15 @@ export async function handleRequest(req: Request, env: Env): Promise<Response> {
       return json({ brochures: byProject });
     }
     const brochureFile = path.match(/^\/api\/public\/brochures\/([a-f0-9-]{36})\.pdf$/);
-    if (brochureFile && env.FILES) {
+    if (brochureFile) {
+      if (!env.FILES) return json({ error: 'Brochure files are not available yet. Please request the brochure on WhatsApp.' }, 501);
       const obj = await env.FILES.get(`brochures/${brochureFile[1]}.pdf`);
       if (!obj) return new Response(null, { status: 404 });
       return new Response(obj.body, { headers: { 'content-type': 'application/pdf', 'cache-control': 'public, max-age=86400' } });
     }
     const photoFile = path.match(/^\/api\/public\/listing-photos\/([\w.-]+)$/);
-    if (photoFile && env.FILES) {
+    if (photoFile) {
+      if (!env.FILES) return json({ error: 'Listing photos are not available yet.' }, 501);
       const obj = await env.FILES.get(`listing-photos/${photoFile[1]}`);
       if (!obj) return new Response(null, { status: 404 });
       return new Response(obj.body, { headers: { 'cache-control': 'public, max-age=86400' } });
@@ -497,7 +499,7 @@ export async function handleRequest(req: Request, env: Env): Promise<Response> {
       return json({ brochures: list.filter((b) => b.userId === user.id).map((b) => ({ ...b, url: `/api/public/brochures/${b.id}.pdf` })) });
     }
     if (path === '/api/brochures' && method === 'POST') {
-      if (!env.FILES) return json({ error: 'R2 bucket not bound yet. See CLOUDFLARE-FREE.md.' }, 503);
+      if (!env.FILES) return json({ error: 'Brochure uploads are not available yet (file storage pending).' }, 501);
       const b: any = await req.json().catch(() => ({}));
       const projectId = (str(b.projectId, 80) || '').toLowerCase().replace(/[^a-z0-9-]/g, '-');
       const projectName = str(b.projectName, 160);
@@ -524,7 +526,7 @@ export async function handleRequest(req: Request, env: Env): Promise<Response> {
       return json({ ok: true });
     }
     if (path === '/api/listing-photos' && method === 'POST') {
-      if (!env.FILES) return json({ error: 'R2 bucket not bound yet.' }, 503);
+      if (!env.FILES) return json({ error: 'Photo uploads are not available yet (file storage pending).' }, 501);
       const b: any = await req.json().catch(() => ({}));
       const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.dataUrl || ''));
       if (!m) return json({ error: 'Upload a JPG/PNG/WebP photo.' }, 400);

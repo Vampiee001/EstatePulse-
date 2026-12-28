@@ -10,10 +10,14 @@ binding = "ASSETS"
 not_found_handling = "single-page-application"
 run_worker_first = ["/api/*"]
 
-# Free R2 bucket for brochures + listing photos (create in dashboard first).
-[[r2_buckets]]
-binding = "FILES"
-bucket_name = "estatepulse-files"
+# R2 temporarily disabled (2026-12-28): bucket does not exist yet and enabling
+# R2 may require a payment method. Website + CRM deploy free without it;
+# brochure/photo uploads return a clear unavailable response until re-enabled.
+# To re-enable: create bucket "estatepulse-files" in Cloudflare dashboard,
+# then uncomment the three lines below and push.
+# [[r2_buckets]]
+# binding = "FILES"
+# bucket_name = "estatepulse-files"
 
 # Non-secret vars only. Secrets via: wrangler secret put NAME
 [vars]
