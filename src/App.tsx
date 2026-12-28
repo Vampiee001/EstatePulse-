@@ -37,6 +37,7 @@ const PartnersPage = lazySection(() => import('./components/Partners'), 'Partner
 const PartnerAgreementPage = lazySection(() => import('./components/Partners'), 'PartnerAgreementPage');
 const PartnersAdminSection = lazySection(() => import('./components/Partners'), 'PartnersAdminSection');
 const ResetPasswordPage = lazySection(() => import('./components/ResetPassword'), 'ResetPasswordPage');
+const AppsHomePage = lazySection(() => import('./components/AppsHome'), 'AppsHomePage');
 const VampieeAssistant = lazySection(() => import('./components/VampieeAssistant'), 'VampieeAssistant');
 const PublicBookingPage = lazySection(() => import('./components/CalendarSection'), 'PublicBookingPage');
 const BusinessSection = lazySection(() => import('./components/WorkspaceSections'), 'BusinessSection');
@@ -68,6 +69,7 @@ export default function App() {
     // Broker login is its own clear route; clients never need an account.
     if (/^\/login\/?$/.test(path)) return <BrokerApp />;
     if (/^\/reset-password\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><ResetPasswordPage /></React.Suspense>;
+    if (/^\/apps\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><AppsHomePage /></React.Suspense>;
     // Root defaults to the client off-plan portal (no login wall). If Mark
     // is already logged in on this device (installed PWA start_url is /),
     // open his broker app instead.
