@@ -39,6 +39,7 @@ export const NAV = [
   { tab: 'brochures', label: 'Brochures', icon: FileText },
   { tab: 'news', label: 'News', icon: Newspaper },
   { tab: 'secondary', label: 'Secondary', icon: Building2 },
+  { tab: 'partners', label: 'Channel Partners', icon: UserPlus },
   { tab: 'reports', label: 'Reports', icon: BarChart3 },
   { tab: 'business', label: 'Targets & Commission', icon: Target },
   { tab: 'support', label: 'Support', icon: LifeBuoy },

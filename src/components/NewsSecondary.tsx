@@ -3,7 +3,7 @@ import { Building2, ExternalLink, Newspaper, RefreshCw, Sparkles } from 'lucide-
 import { PROJECTS, IMTIAZ_FOCUS_IDS } from './OffplanPortal';
 
 export const PublicNav:React.FC<{active:string}>=({active})=>{
-  const links=[['offplan','Off-Plan','/offplan'],['secondary','Secondary','/secondary'],['news','News','/news'],['guides','Guides','/guides'],['bio','Bio','/agent/mark'],['book','Book','/book/mark']];
+  const links=[['offplan','Off-Plan','/offplan'],['secondary','Secondary','/secondary'],['news','News','/news'],['guides','Guides','/guides'],['partners','Partners','/partners'],['bio','Bio','/agent/mark'],['book','Book','/book/mark']];
   return <nav aria-label="Main" className="border-t border-emerald-900/10 bg-white">
     <div className="ep-scroll mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto px-3 py-2 sm:px-4">
       {links.map(([k,label,href])=><a key={k} href={href} aria-current={active===k?'page':undefined} className={`min-h-11 shrink-0 rounded-full px-4 py-2.5 text-sm font-black ${active===k?'bg-[#087A52] text-white':'bg-[#FAF8F3] text-[#0F2A44] ring-1 ring-emerald-900/10'}`}>{label}</a>)}

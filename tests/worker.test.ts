@@ -51,3 +51,34 @@ test('junk lead + validation', async () => {
   const junkBody = await junk.json() as any;
   assert.equal(junkBody.junk, true);
 });
+
+test('channel partner signup, approval, referral to CRM, duplicate flag, commission', async () => {
+  const e = env();
+  const owner = await handleRequest(req('/api/auth/signup', { method: 'POST', body: { email: 'mark@test.local', password: 'test-password-1', name: 'Mark Stephen' } }), e);
+  const { token: ownerToken } = await owner.json() as any;
+  const signup = await handleRequest(req('/api/partners/signup', { method: 'POST', body: { name: 'Test Partner', email: 'partner@test.local', whatsapp: '+971501234561', password: 'partner-pass-1', agreementAccepted: true } }), e);
+  assert.equal(signup.status, 201);
+  const sb = await signup.json() as any;
+  assert.equal(sb.partner.status, 'pending'); assert.equal(sb.partner.commissionPct, 20); assert.ok(sb.partner.agreementAcceptedAt);
+  const blocked = await handleRequest(req('/api/partners/referrals', { method: 'POST', headers: { authorization: `Bearer ${sb.token}` }, body: { clientName: 'Early Client', whatsapp: '+971502345672', consent: true } }), e);
+  assert.equal(blocked.status, 403);
+  const noBroker = await handleRequest(req('/api/leads', { headers: { authorization: `Bearer ${sb.token}` } }), e);
+  assert.equal(noBroker.status, 403);
+  const approve = await handleRequest(req(`/api/partners/admin/partners/${sb.partner.id}`, { method: 'PATCH', headers: { authorization: `Bearer ${ownerToken}` }, body: { status: 'active', commissionPct: 20 } }), e);
+  assert.equal(approve.status, 200);
+  const ref = await handleRequest(req('/api/partners/referrals', { method: 'POST', headers: { authorization: `Bearer ${sb.token}` }, body: { clientName: 'Referred Buyer', whatsapp: '+971503456783', budgetAED: 900000, area: 'DLRC', project: 'KORE by Imtiaz', timeline: 'this month', finance: 'cash', consent: true } }), e);
+  assert.equal(ref.status, 201);
+  const rb = await ref.json() as any;
+  assert.equal(rb.duplicate, false); assert.ok(rb.score > 0);
+  const dup = await handleRequest(req('/api/partners/referrals', { method: 'POST', headers: { authorization: `Bearer ${sb.token}` }, body: { clientName: 'Referred Buyer', whatsapp: '+971503456783', consent: true } }), e);
+  const db = await dup.json() as any;
+  assert.equal(db.referral.status, 'duplicate');
+  const leads = await (await handleRequest(req('/api/leads', { headers: { authorization: `Bearer ${ownerToken}` } }), e)).json() as any;
+  assert.equal(leads.total, 1); assert.equal(leads.leads[0].source, 'channel-partner'); assert.equal(leads.leads[0].partnerCode, sb.partner.code);
+  const close = await handleRequest(req(`/api/partners/admin/referrals/${rb.referral.id}`, { method: 'PATCH', headers: { authorization: `Bearer ${ownerToken}` }, body: { status: 'closed', commissionAmountAED: 5000, commissionStatus: 'paid' } }), e);
+  assert.equal(close.status, 200);
+  const me = await (await handleRequest(req('/api/partners/me', { headers: { authorization: `Bearer ${sb.token}` } }), e)).json() as any;
+  assert.equal(me.totals.paidAED, 5000); assert.equal(me.totals.closed, 1);
+  const chat = await (await handleRequest(req('/api/public/vampiee-chat', { method: 'POST', body: { message: 'How do channel partners refer a client and earn commission?' } }), e)).json() as any;
+  assert.match(chat.reply, /20%/); assert.match(chat.reply, /\/partners/);
+});

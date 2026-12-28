@@ -33,6 +33,9 @@ const GuidesPage = lazySection(() => import('./components/Guides'), 'GuidesPage'
 const RentingGuidePage = lazySection(() => import('./components/Guides'), 'RentingGuidePage');
 const BuyingSellingGuidePage = lazySection(() => import('./components/Guides'), 'BuyingSellingGuidePage');
 const SecondaryPage = lazySection(() => import('./components/NewsSecondary'), 'SecondaryPage');
+const PartnersPage = lazySection(() => import('./components/Partners'), 'PartnersPage');
+const PartnerAgreementPage = lazySection(() => import('./components/Partners'), 'PartnerAgreementPage');
+const PartnersAdminSection = lazySection(() => import('./components/Partners'), 'PartnersAdminSection');
 const VampieeAssistant = lazySection(() => import('./components/VampieeAssistant'), 'VampieeAssistant');
 const PublicBookingPage = lazySection(() => import('./components/CalendarSection'), 'PublicBookingPage');
 const BusinessSection = lazySection(() => import('./components/WorkspaceSections'), 'BusinessSection');
@@ -71,6 +74,8 @@ export default function App() {
     if (/^\/guides?\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><GuidesPage /><VampieeAssistant /></></React.Suspense>;
     if (/^\/guide\/renting\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><RentingGuidePage /><VampieeAssistant /></></React.Suspense>;
     if (/^\/guide\/buying-selling\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><BuyingSellingGuidePage /><VampieeAssistant /></></React.Suspense>;
+    if (/^\/partners\/agreement\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><PartnerAgreementPage /><VampieeAssistant /></></React.Suspense>;
+    if (/^\/partners\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><PartnersPage /><VampieeAssistant /></></React.Suspense>;
     if (/^\/secondary\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><SecondaryPage /><VampieeAssistant /></></React.Suspense>;
     if (/^\/book\/mark\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><PublicBookingPage /><VampieeAssistant /></></React.Suspense>;
     if (/^\/agent\/mark\/?$/.test(path)) return <React.Suspense fallback={<PageFallback />}><><AgentBioPage /><VampieeAssistant /></></React.Suspense>;
@@ -264,6 +269,7 @@ function BrokerApp() {
                 {activeTab === 'brochures' && 'Brochures'}
                 {activeTab === 'news' && 'Business News'}
                 {activeTab === 'secondary' && 'Secondary Market'}
+                {activeTab === 'partners' && 'Channel Partners'}
               </span>
               <span className="hidden text-slate-600 sm:inline">•</span>
               <span className="hidden truncate text-xs text-slate-400 sm:inline">Dubai & Sharjah Freehold Hub</span>
@@ -292,6 +298,7 @@ function BrokerApp() {
               {activeTab === 'brochures' && 'Upload developer PDFs — clients download from project pages'}
               {activeTab === 'news' && 'Positive business headlines + upcoming projects'}
               {activeTab === 'secondary' && 'Public resale & rent page — synced from your Listings'}
+              {activeTab === 'partners' && 'Referral partners, referrals & commission'}
             </h2>
           </div>
 
@@ -389,6 +396,7 @@ function BrokerApp() {
         {activeTab === 'brochures' && <BrochuresSection />}
         {activeTab === 'news' && <div className="-mx-3 sm:-mx-6"><NewsPage /></div>}
         {activeTab === 'secondary' && <div className="-mx-3 sm:-mx-6"><SecondaryPage /></div>}
+        {activeTab === 'partners' && <PartnersAdminSection />}
         {activeTab === 'reports' && <ReportsSection />}
         {activeTab === 'business' && <BusinessSection />}
         {activeTab === 'support' && <SupportSection />}

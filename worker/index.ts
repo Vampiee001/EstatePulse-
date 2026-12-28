@@ -103,7 +103,58 @@ async function authUser(env: Env, req: Request) {
     return (await loadUsers(env)).find((u) => u.id === data.sub) || null;
   } catch { return null; }
 }
-const pubUser = (u: any) => ({ id: u.id, email: u.email, name: u.name, plan: u.plan, subscriptionStatus: u.subscriptionStatus });
+const pubUser = (u: any) => ({ id: u.id, email: u.email, name: u.name, role: u.role || 'broker', plan: u.plan, subscriptionStatus: u.subscriptionStatus });
+
+// ---- channel partners (referral partners, not brokers) ----
+export const PARTNER_DEFAULT_COMMISSION_PCT = 20;
+export const PARTNER_AGREEMENT_VERSION = '2026-12-28-v1';
+const loadPartners = async (env: Env) => { const s: any = await kvGet(env, 'channel-partners', { partners: [], referrals: [] }); s.partners = Array.isArray(s.partners) ? s.partners : []; s.referrals = Array.isArray(s.referrals) ? s.referrals : []; return s; };
+const partnerCode = (name: string) => `${(name || 'partner').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 12) || 'partner'}-${Math.random().toString(36).slice(2, 7)}`;
+const pubPartner = (p: any) => p && ({ id: p.id, name: p.name, email: p.email, whatsapp: p.whatsapp, code: p.code, status: p.status, commissionPct: p.commissionPct, agreementAcceptedAt: p.agreementAcceptedAt, agreementVersion: p.agreementVersion, createdAt: p.createdAt });
+async function createPartnerReferral(env: Env, partner: any, b: any, via: string) {
+  const oid = await ownerId(env);
+  if (!oid) return { error: 'Referrals are not configured yet. Please WhatsApp Mark directly.', status: 503 };
+  const name = str(b.clientName || b.name, 120); const whatsapp = str(b.whatsapp, 40); const email = str(b.email, 160)?.toLowerCase();
+  if (!name) return { error: 'Client name is required.', status: 400 };
+  if (!whatsapp || whatsapp.replace(/\D/g, '').length < 7) return { error: 'Client WhatsApp with country code is required.', status: 400 };
+  if (b.consent !== true && b.consent !== 'true') return { error: 'Client consent is required before referring.', status: 400 };
+  const interest = str(b.project, 200) || str(b.interest, 200) || str(b.area, 120) || 'UAE property (partner referral)';
+  const crm = await loadCrm(env);
+  const tail = whatsapp.replace(/\D/g, '').slice(-9);
+  const existing = crm.leads.find((l: any) => l.userId === oid && ((l.whatsapp || l.contact || '').replace(/\D/g, '').slice(-9) === tail || (email && String(l.contact || '').toLowerCase() === email)));
+  const now = nowIso();
+  const draft: any = {
+    ...(existing || {}), id: existing?.id || crypto.randomUUID(), userId: oid,
+    name: existing?.name || name, contact: existing?.contact || email || whatsapp, whatsapp,
+    interest: existing?.interest || interest, area: str(b.area, 120) || existing?.area,
+    budgetAED: num(b.budgetAED ?? b.budget) ?? existing?.budgetAED,
+    timeline: str(b.timeline, 120) || existing?.timeline, finance: str(b.finance, 80) || existing?.finance,
+    buyerType: str(b.buyerType, 60) || existing?.buyerType, viewingIntent: str(b.viewingIntent, 120) || existing?.viewingIntent,
+    source: existing?.source || 'channel-partner',
+    channels: [...new Set([...(existing?.channels || []), existing?.source, 'channel-partner'].filter(Boolean))],
+    partnerId: existing?.partnerId || partner.id, partnerName: existing?.partnerName || partner.name, partnerCode: existing?.partnerCode || partner.code,
+    status: existing?.status || 'new', createdAt: existing?.createdAt || now, updatedAt: now,
+  };
+  const q = qualifyLead(draft);
+  draft.priority = q.priority;
+  draft.notes = [existing?.notes, `[channel-partner ${now.slice(0, 16).replace('T', ' ')}] Referred by ${partner.name} (${partner.code}) via ${via}. Consent confirmed. ${interest}${str(b.notes, 1000) ? ` — ${str(b.notes, 1000)}` : ''}`, `Qualification: ${q.priority.toUpperCase()} (${q.score}/100)`, `Known: ${q.known.join('; ') || '—'}`, `Missing: ${q.missing.join('; ') || '—'}`].filter(Boolean).join('\n').slice(-6000);
+  const junkReason = !existing ? detectJunkLead({ name, contact: email || whatsapp, whatsapp, budgetAED: draft.budgetAED, interest, message: str(b.notes, 1000) }) : null;
+  if (junkReason) { draft.status = 'junk'; draft.junkReason = junkReason; draft.priority = 'cold'; }
+  if (existing) Object.assign(existing, draft, { id: existing.id, status: existing.status, createdAt: existing.createdAt });
+  else crm.leads.push(draft);
+  await kvSet(env, 'crm', crm);
+  const duplicate = Boolean(existing); // already in CRM: commission needs Mark confirmation
+  const referral: any = {
+    id: crypto.randomUUID(), partnerId: partner.id, partnerName: partner.name, partnerCode: partner.code,
+    leadId: draft.id, clientName: name, whatsapp, email, interest, area: draft.area, budgetAED: draft.budgetAED,
+    timeline: draft.timeline, finance: draft.finance, notes: str(b.notes, 1000), consent: true, via,
+    status: junkReason ? 'junk' : duplicate ? 'duplicate' : 'new', duplicate, priority: draft.priority, score: q.score,
+    commissionPct: partner.commissionPct ?? PARTNER_DEFAULT_COMMISSION_PCT, commissionAmountAED: 0, commissionStatus: 'none',
+    attributionExpiresAt: new Date(Date.now() + 365 * 86400000).toISOString(), createdAt: now, updatedAt: now,
+  };
+  const store = await loadPartners(env); store.referrals.push(referral); await kvSet(env, 'channel-partners', store);
+  return { referral, leadId: draft.id, duplicate, priority: draft.priority, score: q.score };
+}
 
 // ---- lead intake (ported from server/crm.ts offplan-enquiry) ----
 const hits = new Map<string, number[]>();
@@ -264,10 +315,13 @@ BUYING READY MORTGAGE: pre-approval, valuation, LTV resident/non-resident/first-
 OFF-PLAN CASH: reservation/EOI, SPA, pay only project escrow, Oqood normally within 90 days, DLD 4% + admin verify, instalments, handover snagging, title deed, no second 4% if paid on Oqood.
 OFF-PLAN MORTGAGE: developer plan first, construction cap ~50% LTV subject bank/Oqood/approved project, handover mortgage final balance, no promise. Golden Visa AED2M+ subject approval.
 SELLING: valuation, Form A, marketing/Trakheesi permit, offers, Form F, service-charge e-NOC, liability letter if mortgaged, trustee transfer.
-Always qualify budget/area/timeline/cash-or-mortgage/ready-or-off-plan, give steps, disclaimer verify fees/rules, WhatsApp Mark +971585538382. Guide: /guide/buying-selling`;
+Always qualify budget/area/timeline/cash-or-mortgage/ready-or-off-plan, give steps, disclaimer verify fees/rules, WhatsApp Mark +971585538382. Guide: /guide/buying-selling
+CHANNEL PARTNERS: non-agent referral partners join /partners, accept agreement, Mark approves, refer clients with consent or share referral link, Mark does all broker work, partners never quote price/availability/terms. Default 20% of Mark net commission received, closed deal only, no duplicate/existing/junk/unclosed, attribution 12 months, % can vary per partner/deal. Agreement /partners/agreement.`;
 export function vampieeGuideReply(message: string): string | null {
   const m = message.toLowerCase();
   const ask = '\nTell me your budget, area and timeline (cash or mortgage?) and Mark will confirm live options on WhatsApp +971585538382. Fees/rules: verify current amounts before signing.';
+  if (/\b(channel partner|referral partner|partner login|refer (a )?client|referral commission|earn commission)\b/.test(m))
+    return `Channel Partners: people who are not real-estate agents can refer clients to Mark Stephen, Master Dubai Realtor, and earn commission.\n1) Join at /partners, accept the agreement, Mark approves your account.\n2) Refer a client with their consent (name, WhatsApp, budget, area/project, timeline, cash or mortgage) or share your referral link.\n3) Mark qualifies, shows options, negotiates and submits to the developer — partners must not quote price/availability/terms or act as broker.\n4) Default commission: ${PARTNER_DEFAULT_COMMISSION_PCT}% of Mark's net commission actually received, only after the deal closes and Mark is paid. No commission on duplicate/existing/junk/unclosed referrals. Attribution 12 months. Mark can agree a different % per partner/deal.\nAgreement: /partners/agreement · Join: /partners · WhatsApp +971585538382`; 
   if (/\b(rent|renting|tenant|ejari|tenancy|landlord|cheques?)\b/.test(m) && !/\b(buy|sell|mortgage|off.?plan)\b/.test(m))
     return `Renting in Dubai, step by step:\n1) Documents: passport, visa, Emirates ID, UAE cheque book.\n2) Verify Trakheesi permit, title deed and who can sign.\n3) Agree rent, cheques, deposit (market ~5% unfurnished / ~10% furnished) and agency fee (~5% + VAT, negotiable).\n4) Sign Unified Tenancy Contract, then register Ejari (mandatory, ~AED 177.75 online / ~220 trustee, renew yearly).\n5) DEWA deposit ~AED 2,000 apartment / ~4,000 villa, handover photos + receipts.\nRenewal increases are capped by the RERA index. Full guide: /guide/renting${ask}`;
   if (/\b(mortgage|loan|bank finance|pre.?approval|ltv)\b/.test(m))
@@ -384,6 +438,36 @@ export async function handleRequest(req: Request, env: Env): Promise<Response> {
       if (path === '/api/whatsapp/status') return json({ connected: false, mode: 'external-bridge', note: 'WhatsApp QR runs on Mark laptop/Vampiee bridge, not Cloudflare. Leads arrive via /api/public/offplan-enquiry source=whatsapp.' });
       return json({ error: 'WhatsApp runs via the external local bridge, not on Cloudflare Workers. See CLOUDFLARE-FREE.md.' }, 501);
     }
+    // channel partners: signup + public referral link
+    if (path === '/api/partners/signup' && method === 'POST') {
+      if (rateLimited(req, 10)) return json({ error: 'Too many requests. Please try again shortly.' }, 429);
+      const b: any = await req.json().catch(() => ({}));
+      const email = str(b.email, 160)?.toLowerCase(), pw = String(b.password || ''), name = str(b.name, 120), whatsapp = str(b.whatsapp, 40);
+      if (!name) return json({ error: 'Enter your full name.' }, 400);
+      if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'Enter a valid email.' }, 400);
+      if (!whatsapp || whatsapp.replace(/\D/g, '').length < 7) return json({ error: 'Enter WhatsApp with country code.' }, 400);
+      if (pw.length < 8) return json({ error: 'Password must be at least 8 characters.' }, 400);
+      if (b.agreementAccepted !== true) return json({ error: 'Please read and accept the Channel Partner Agreement.' }, 400);
+      const users = await loadUsers(env);
+      if (users.some((u) => u.email === email)) return json({ error: 'Account already exists. Please log in.' }, 409);
+      const user = { id: crypto.randomUUID(), email, name, role: 'partner', passwordHash: await hashPassword(pw), createdAt: nowIso() };
+      users.push(user); await kvSet(env, 'users', users);
+      const ip = req.headers.get('cf-connecting-ip') || '';
+      const partner = { id: crypto.randomUUID(), userId: user.id, name, email, whatsapp, code: partnerCode(name), status: 'pending', commissionPct: PARTNER_DEFAULT_COMMISSION_PCT, agreementAcceptedAt: nowIso(), agreementVersion: PARTNER_AGREEMENT_VERSION, ipHash: ip ? (await sha256hex(ip)).slice(0, 32) : undefined, createdAt: nowIso(), updatedAt: nowIso() };
+      const store = await loadPartners(env); store.partners.push(partner); await kvSet(env, 'channel-partners', store);
+      return json({ token: await signToken(env, user), user: pubUser(user), partner: pubPartner(partner), message: 'Partner account created. Mark will approve it, then you can refer clients.' }, 201);
+    }
+    if (path === '/api/public/partner-referral' && method === 'POST') {
+      if (rateLimited(req, 10)) return json({ error: 'Too many requests. Please try again shortly.' }, 429);
+      const b: any = await req.json().catch(() => ({}));
+      if (str(b.website, 100)) return json({ ok: true });
+      const store = await loadPartners(env);
+      const partner = store.partners.find((p: any) => p.code === str(b.partnerCode || b.code, 60) && p.status === 'active');
+      if (!partner) return json({ error: 'This referral link is not active. Please contact Mark on WhatsApp +971585538382.' }, 404);
+      const r: any = await createPartnerReferral(env, partner, b, 'referral-link');
+      if (r.error) return json({ error: r.error }, r.status || 400);
+      return json({ ok: true, referralId: r.referral.id, duplicate: r.duplicate, message: 'Thank you — Mark Stephen will contact you personally. Price, availability and terms are subject to confirmation.' }, 201);
+    }
     // auth
     if (path === '/api/auth/signup' && method === 'POST') {
       const b: any = await req.json().catch(() => ({}));
@@ -409,6 +493,78 @@ export async function handleRequest(req: Request, env: Env): Promise<Response> {
     const user = await authUser(env, req);
     if (!user) return json({ error: 'Please log in.' }, 401);
     if (path === '/api/auth/me') return json({ user: pubUser(user) });
+    // channel partner dashboard + Mark admin
+    if (path.startsWith('/api/partners/')) {
+      const store = await loadPartners(env);
+      const isOwner = user.email === (env.LEAD_INTAKE_OWNER_EMAIL || '').toLowerCase();
+      const myPartner = store.partners.find((p: any) => p.userId === user.id);
+      if (path === '/api/partners/me' && method === 'GET') {
+        if (!myPartner) return json({ error: 'No partner profile for this account.', isOwner }, 404);
+        const referrals = store.referrals.filter((r: any) => r.partnerId === myPartner.id).sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        const totals = { referrals: referrals.length, closed: referrals.filter((r: any) => r.status === 'closed').length, pendingAED: referrals.filter((r: any) => r.commissionStatus === 'pending' || r.commissionStatus === 'earned').reduce((s: number, r: any) => s + (r.commissionAmountAED || 0), 0), paidAED: referrals.filter((r: any) => r.commissionStatus === 'paid').reduce((s: number, r: any) => s + (r.commissionAmountAED || 0), 0) };
+        return json({ partner: pubPartner(myPartner), referrals, totals, referralLink: `/partners?ref=${myPartner.code}` });
+      }
+      if (path === '/api/partners/referrals' && method === 'POST') {
+        if (!myPartner) return json({ error: 'No partner profile for this account.' }, 403);
+        if (myPartner.status !== 'active') return json({ error: `Your partner account is ${myPartner.status}. Mark must approve it before referrals.` }, 403);
+        const b: any = await req.json().catch(() => ({}));
+        const r: any = await createPartnerReferral(env, myPartner, b, 'partner-dashboard');
+        if (r.error) return json({ error: r.error }, r.status || 400);
+        return json({ ok: true, referral: r.referral, duplicate: r.duplicate, priority: r.priority, score: r.score }, 201);
+      }
+      const myRefDel = path.match(/^\/api\/partners\/referrals\/([\w-]+)$/);
+      if (myRefDel && method === 'DELETE' && myPartner) {
+        const ref = store.referrals.find((r: any) => r.id === myRefDel[1] && r.partnerId === myPartner.id);
+        if (!ref) return json({ error: 'Referral not found.' }, 404);
+        store.referrals = store.referrals.filter((r: any) => r.id !== ref.id); await kvSet(env, 'channel-partners', store);
+        return json({ deleted: true });
+      }
+      if (path.startsWith('/api/partners/admin')) {
+        if (!isOwner) return json({ error: 'Only Mark can manage channel partners.' }, 403);
+        if (path === '/api/partners/admin' && method === 'GET')
+          return json({ partners: store.partners.map(pubPartner), referrals: [...store.referrals].sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt))) });
+        const pMatch = path.match(/^\/api\/partners\/admin\/partners\/([\w-]+)$/);
+        if (pMatch && method === 'PATCH') {
+          const p = store.partners.find((x: any) => x.id === pMatch[1]); if (!p) return json({ error: 'Partner not found.' }, 404);
+          const b: any = await req.json().catch(() => ({}));
+          if (['pending', 'active', 'suspended'].includes(b.status)) p.status = b.status;
+          if (b.commissionPct !== undefined) { const pct = Number(b.commissionPct); if (!Number.isFinite(pct) || pct < 0 || pct > 100) return json({ error: 'Commission % must be 0–100.' }, 400); p.commissionPct = pct; }
+          p.updatedAt = nowIso(); await kvSet(env, 'channel-partners', store); return json({ partner: pubPartner(p) });
+        }
+        if (pMatch && method === 'DELETE') {
+          const p = store.partners.find((x: any) => x.id === pMatch[1]); if (!p) return json({ error: 'Partner not found.' }, 404);
+          store.partners = store.partners.filter((x: any) => x.id !== p.id);
+          store.referrals = store.referrals.filter((r: any) => r.partnerId !== p.id);
+          await kvSet(env, 'channel-partners', store);
+          const users = await loadUsers(env); await kvSet(env, 'users', users.filter((u) => u.id !== p.userId));
+          return json({ deleted: true });
+        }
+        const rMatch = path.match(/^\/api\/partners\/admin\/referrals\/([\w-]+)$/);
+        if (rMatch && method === 'PATCH') {
+          const r = store.referrals.find((x: any) => x.id === rMatch[1]); if (!r) return json({ error: 'Referral not found.' }, 404);
+          const b: any = await req.json().catch(() => ({}));
+          if (['new', 'qualified', 'viewing', 'booked', 'closed', 'lost', 'junk', 'duplicate'].includes(b.status)) r.status = b.status;
+          if (b.commissionPct !== undefined) r.commissionPct = Math.min(100, Math.max(0, Number(b.commissionPct) || 0));
+          if (b.commissionAmountAED !== undefined) r.commissionAmountAED = num(b.commissionAmountAED) || 0;
+          if (['none', 'pending', 'earned', 'paid'].includes(b.commissionStatus)) r.commissionStatus = b.commissionStatus;
+          if (str(b.adminNotes, 1000)) r.adminNotes = str(b.adminNotes, 1000);
+          if (r.status === 'closed' && r.commissionStatus === 'none' && r.commissionAmountAED > 0) r.commissionStatus = 'pending';
+          r.updatedAt = nowIso(); await kvSet(env, 'channel-partners', store);
+          // mirror status onto CRM lead
+          const crm = await loadCrm(env); const lead = crm.leads.find((l: any) => l.id === r.leadId);
+          if (lead) { const map: any = { qualified: 'contacted', viewing: 'viewing', booked: 'offer', closed: 'closed', lost: 'lost', junk: 'junk' }; if (map[r.status]) lead.status = map[r.status]; lead.updatedAt = nowIso(); await kvSet(env, 'crm', crm); }
+          return json({ referral: r });
+        }
+        if (rMatch && method === 'DELETE') {
+          const r = store.referrals.find((x: any) => x.id === rMatch[1]); if (!r) return json({ error: 'Referral not found.' }, 404);
+          store.referrals = store.referrals.filter((x: any) => x.id !== r.id); await kvSet(env, 'channel-partners', store);
+          return json({ deleted: true });
+        }
+      }
+      return json({ error: 'Partner route not found.' }, 404);
+    }
+    if ((user.role || 'broker') === 'partner' && !path.startsWith('/api/auth/'))
+      return json({ error: 'Partner accounts can only use the Channel Partner dashboard at /partners.' }, 403);
     if (path === '/api/auth/change-password' && method === 'POST') {
       const b: any = await req.json().catch(() => ({}));
       if (String(b.newPassword || '').length < 8) return json({ error: 'Password must be at least 8 characters.' }, 400);
