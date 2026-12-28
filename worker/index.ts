@@ -15,6 +15,7 @@ export interface Env {
   SUPABASE_URL?: string; SUPABASE_SERVICE_KEY?: string;
   AUTH_SECRET?: string; LEAD_INTAKE_OWNER_EMAIL?: string; LEAD_INTAKE_KEY?: string;
   GEMINI_API_KEY?: string; WHATSAPP_BRIDGE_TOKEN?: string; APP_URL?: string; RESET_BOOTSTRAP_HASH?: string;
+  TELEGRAM_BOT_TOKEN?: string; TELEGRAM_WEBHOOK_SECRET?: string; TELEGRAM_ALLOWED_CHAT_IDS?: string;
   // test injection
   __kv?: Map<string, any>; __fetch?: typeof fetch;
 }
@@ -348,6 +349,58 @@ export function vampieeGuideReply(message: string): string | null {
   return null;
 }
 
+
+// ---- Vampiee Property Bot (Telegram webhook, free, rule-based) ----
+export function parsePropertyText(text: string) {
+  const t = String(text || '');
+  const portal = /propertyfinder\.ae/i.test(t) ? 'Property Finder' : /bayut\.com/i.test(t) ? 'Bayut' : /dubizzle\.com/i.test(t) ? 'Dubizzle' : undefined;
+  const url = t.match(/https?:\/\/[^\s]+/)?.[0];
+  const priceM = t.match(/(?:AED|د\.إ)\s*([\d,]+(?:\.\d+)?)\s*(M|million|K)?/i) || t.match(/([\d,]+(?:\.\d+)?)\s*(M|million)\b/i);
+  let priceAED: number | undefined;
+  if (priceM) { priceAED = Math.round(parseFloat(priceM[1].replace(/,/g,'')) * (/^m/i.test(priceM[2]||'') ? 1e6 : /^k$/i.test(priceM[2]||'') ? 1e3 : 1)); }
+  const bedsM = t.match(/(\d+)\s*(?:BR|bed(?:room)?s?)\b/i); const studio = /\bstudio\b/i.test(t);
+  const areas = ['JVC','JLT','Marina','Downtown','Business Bay','Arjan','Meydan','Al Furjan','Dubai South','Palm Jebel Ali','Palm Jumeirah','Jebel Ali','Aljada','Masaar','Sharjah','Abu Dhabi','Ras Al Khaimah','DLRC','Majan','Academic City','Warsan','The Greens','Jumeirah','Al Barsha','Sports City','Motor City','Remraam','Mudon','Damac Hills','Arabian Ranches'];
+  const area = areas.find(a => new RegExp(a.replace(/ /g,'\\s+'),'i').test(t));
+  const phone = t.match(/(?:\+971|00971|0)?5\d[\s-]?\d{3}[\s-]?\d{4}/)?.[0]?.replace(/[\s-]/g,'');
+  const type = /villa/i.test(t)?'Villa':/townhouse/i.test(t)?'Townhouse':/office/i.test(t)?'Office':/retail/i.test(t)?'Retail':studio?'Studio':'Apartment';
+  const title = (t.split('\n').map(x=>x.trim()).find(x=>x.length>8 && !x.startsWith('http')) || `${type}${area?' in '+area:''}`).slice(0,120);
+  return { portal, sourceUrl: url, priceAED, bedrooms: studio?0:(bedsM?Number(bedsM[1]):undefined), area, contactPhone: phone, propertyType: type, title };
+}
+async function telegramReply(env: Env, chatId: any, text: string) {
+  if (!env.TELEGRAM_BOT_TOKEN || !chatId) return false;
+  const f = env.__fetch || fetch;
+  const r = await f(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ chat_id: chatId, text }) }).catch(()=>null);
+  return Boolean(r?.ok);
+}
+async function telegramWebhook(env: Env, req: Request) {
+  if (req.method === 'GET') return json({ ok:true, bot:'Vampiee Property Bot', configured: Boolean(env.TELEGRAM_BOT_TOKEN), webhookSecretSet: Boolean(env.TELEGRAM_WEBHOOK_SECRET), usage:'POST Telegram updates with X-Telegram-Bot-Api-Secret-Token header' });
+  const secret = req.headers.get('x-telegram-bot-api-secret-token') || '';
+  if (!env.TELEGRAM_WEBHOOK_SECRET || secret !== env.TELEGRAM_WEBHOOK_SECRET) return json({ error:'Invalid webhook secret.' }, 401);
+  const u: any = await req.json().catch(()=>({}));
+  const msg = u.message || u.edited_message || u.channel_post || {};
+  const chatId = msg.chat?.id; const text = String(msg.text || msg.caption || '').trim();
+  const allowed = (env.TELEGRAM_ALLOWED_CHAT_IDS||'').split(',').map(x=>x.trim()).filter(Boolean);
+  if (allowed.length && !allowed.includes(String(chatId))) return json({ ok:true, ignored:'chat not allowed' });
+  if (/^\/(start|help)\b/i.test(text)) {
+    const reply = '🧛 Vampiee Property Bot\nSend me a property link or text (Property Finder / Bayut / Dubizzle) with price, beds, area and phone — I save it to Mark\'s EstatePulse inventory, free.\nExample: 2BR in JVC AED 1,200,000 call 0585538382';
+    await telegramReply(env, chatId, reply); return json({ ok:true, reply });
+  }
+  if (text.length < 10) { const reply='Send a property link or details: beds, area, price AED, phone.'; await telegramReply(env, chatId, reply); return json({ ok:true, reply }); }
+  const parsed = parsePropertyText(text);
+  const oid = await ownerId(env);
+  const crm = await loadCrm(env);
+  const hash = await sha256hex((parsed.sourceUrl||'') + '|' + text.slice(0,500));
+  let unit = crm.units.find((x:any)=>x.sourceHash===hash);
+  const duplicate = Boolean(unit);
+  if (!unit) {
+    unit = { id: crypto.randomUUID(), userId: oid, source:'telegram', sourceHash: hash, ...parsed, price: parsed.priceAED, beds: parsed.bedrooms, location: parsed.area, contact: parsed.contactPhone, notes: text.slice(0,2000), status:'new', createdAt: nowIso(), updatedAt: nowIso() };
+    crm.units.unshift(unit); await kvSet(env, 'crm', crm);
+  }
+  const reply = `${duplicate?'♻️ Already saved':'✅ Saved to EstatePulse inventory'}\n🏢 ${unit.title}\n📍 ${unit.area||'Area?'}\n💰 ${unit.priceAED?'AED '+unit.priceAED.toLocaleString():'Price?'}\n🛏️ ${unit.bedrooms===0?'Studio':unit.bedrooms?unit.bedrooms+' BR':'Beds?'} ${unit.propertyType||''}${unit.contactPhone?'\n📞 '+unit.contactPhone:''}`;
+  const sent = await telegramReply(env, chatId, reply);
+  return json({ ok:true, duplicate, unitId: unit.id, parsed, reply, replySent: sent });
+}
+
 export async function handleRequest(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url); const path = url.pathname; const method = req.method;
   try {
@@ -365,7 +418,7 @@ export async function handleRequest(req: Request, env: Env): Promise<Response> {
       status: 'ok', platform: 'cloudflare-workers', hasGeminiKey: Boolean(env.GEMINI_API_KEY),
       billingConfigured: false, dataWritable: Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY), dbOk, dbError,
       storage: env.SUPABASE_URL ? 'supabase-kv' : 'memory-local-test-only',
-      r2: { enabled: Boolean(env.FILES) }, whatsapp: 'external-bridge (not on Workers)',
+      r2: { enabled: Boolean(env.FILES) }, whatsapp: 'external-bridge (not on Workers)', telegramBotConfigured: Boolean(env.TELEGRAM_BOT_TOKEN),
       });
     }
 
@@ -377,6 +430,7 @@ export async function handleRequest(req: Request, env: Env): Promise<Response> {
       return json({ reply: `Hi, I'm Vampiee, Mark Stephen's assistant. Ask me about renting procedure, buying cash or mortgage, off-plan steps, selling, payment plans or Golden Visa — or see /guides. Tell me budget, area and timeline and Mark confirms live price/availability on WhatsApp +971585538382.`, projects: [] });
     }
     if (path === '/api/public/offplan-enquiry' && method === 'POST') return offplanEnquiry(env, req);
+    if (path === '/api/telegram/webhook') return telegramWebhook(env, req);
     if (path === '/api/public/agent') return json({ agent: { name: 'Mark Stephen', title: 'Master Dubai Realtor', whatsapp: '+971585538382', instagram: '@masterdubairealtor' } });
     if (path === '/api/public/news') { const c = await news(env, url.searchParams.get('refresh') === '1'); return json({ items: c.items, updatedAt: new Date(c.at).toISOString(), updatedDay: c.day, isToday: c.day === dubaiDay(), timezone: 'Asia/Dubai' }); }
     if (path === '/api/public/dld-transactions') {

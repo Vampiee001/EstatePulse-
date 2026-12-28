@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handleRequest, type Env } from '../worker/index';
+import { handleRequest, parsePropertyText, type Env } from '../worker/index';
 
 const env = (): Env => ({
   __kv: new Map(), AUTH_SECRET: 'test-secret', LEAD_INTAKE_OWNER_EMAIL: 'mark@test.local',
@@ -130,4 +130,19 @@ test('bulk import dedupe: distinct phones same name+interest both kept, re-run i
   assert.equal(first.created, 3); assert.equal(first.skipped, 1); assert.equal(first.total, 3);
   const again = await (await handleRequest(req('/api/leads/import', { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: { leads: rows } }), e)).json() as any;
   assert.equal(again.created, 0); assert.equal(again.total, 3);
+});
+
+test('telegram property bot: parse, secret, save, dedupe', async () => {
+  const p = parsePropertyText('2BR in JVC AED 1,200,000 https://www.bayut.com/property/1 call 0585538382');
+  assert.equal(p.portal,'Bayut'); assert.equal(p.priceAED,1200000); assert.equal(p.bedrooms,2); assert.equal(p.area,'JVC');
+  const e:any={ __kv:new Map(), TELEGRAM_WEBHOOK_SECRET:'s3cret', LEAD_INTAKE_OWNER_EMAIL:'mark@test.local' };
+  e.__kv.set('users',[{id:'u1',email:'mark@test.local'}]);
+  const bad=await handleRequest(new Request('https://x/api/telegram/webhook',{method:'POST',headers:{'x-telegram-bot-api-secret-token':'wrong'},body:'{}'}),e);
+  assert.equal(bad.status,401);
+  const body=JSON.stringify({message:{chat:{id:1},text:'Studio in Arjan AED 510,000 phone 0585538382'}});
+  const ok=await handleRequest(new Request('https://x/api/telegram/webhook',{method:'POST',headers:{'x-telegram-bot-api-secret-token':'s3cret'},body}),e);
+  const j:any=await ok.json(); assert.equal(j.ok,true); assert.equal(j.parsed.priceAED,510000);
+  assert.equal(e.__kv.get('crm').units.length,1);
+  const dup=await handleRequest(new Request('https://x/api/telegram/webhook',{method:'POST',headers:{'x-telegram-bot-api-secret-token':'s3cret'},body}),e);
+  assert.equal((await dup.json() as any).duplicate,true); assert.equal(e.__kv.get('crm').units.length,1);
 });
