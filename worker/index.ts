@@ -372,6 +372,32 @@ async function telegramReply(env: Env, chatId: any, text: string) {
   const r = await f(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ chat_id: chatId, text }) }).catch(()=>null);
   return Boolean(r?.ok);
 }
+const TELEGRAM_WEBHOOK_URL = 'https://estatepulse.vampiee001.workers.dev/api/telegram/webhook';
+async function telegramSetWebhook(env: Env, req: Request) {
+  if (req.method !== 'POST') return json({ error: 'POST only.' }, 405);
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET) return json({ ok: false, error: 'Telegram token/secret not configured in Cloudflare env.' }, 503);
+  const f = env.__fetch || fetch;
+  const api = async (method: string, payload?: any) => {
+    const r = await f(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload || {}) }).catch(() => null);
+    const j: any = r ? await r.json().catch(() => null) : null;
+    return { httpOk: Boolean(r?.ok), ok: Boolean(j?.ok), description: j?.description ? String(j.description).slice(0, 300) : undefined, result: j?.result };
+  };
+  // Fixed destination only, idempotent: always points Telegram at our own webhook with the env secret.
+  const set = await api('setWebhook', { url: TELEGRAM_WEBHOOK_URL, secret_token: env.TELEGRAM_WEBHOOK_SECRET, allowed_updates: ['message', 'edited_message', 'channel_post'] });
+  const info = await api('getWebhookInfo');
+  const w: any = info.result || {};
+  return json({
+    ok: set.ok,
+    description: set.description,
+    webhook: {
+      url: w.url || undefined,
+      pending_update_count: typeof w.pending_update_count === 'number' ? w.pending_update_count : undefined,
+      last_error_date: w.last_error_date || undefined,
+      last_error_message: w.last_error_message ? String(w.last_error_message).slice(0, 300) : undefined,
+      has_custom_certificate: Boolean(w.has_custom_certificate),
+    },
+  }, set.ok ? 200 : 502);
+}
 async function telegramWebhook(env: Env, req: Request) {
   if (req.method === 'GET') return json({ ok:true, bot:'Vampiee Property Bot', configured: Boolean(env.TELEGRAM_BOT_TOKEN), webhookSecretSet: Boolean(env.TELEGRAM_WEBHOOK_SECRET), usage:'POST Telegram updates with X-Telegram-Bot-Api-Secret-Token header' });
   const secret = req.headers.get('x-telegram-bot-api-secret-token') || '';
@@ -431,6 +457,7 @@ export async function handleRequest(req: Request, env: Env): Promise<Response> {
     }
     if (path === '/api/public/offplan-enquiry' && method === 'POST') return offplanEnquiry(env, req);
     if (path === '/api/telegram/webhook') return telegramWebhook(env, req);
+    if (path === '/api/telegram/set-webhook') return telegramSetWebhook(env, req);
     if (path === '/api/public/agent') return json({ agent: { name: 'Mark Stephen', title: 'Master Dubai Realtor', whatsapp: '+971585538382', instagram: '@masterdubairealtor' } });
     if (path === '/api/public/news') { const c = await news(env, url.searchParams.get('refresh') === '1'); return json({ items: c.items, updatedAt: new Date(c.at).toISOString(), updatedDay: c.day, isToday: c.day === dubaiDay(), timezone: 'Asia/Dubai' }); }
     if (path === '/api/public/dld-transactions') {

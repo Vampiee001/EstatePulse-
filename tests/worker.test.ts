@@ -146,3 +146,27 @@ test('telegram property bot: parse, secret, save, dedupe', async () => {
   const dup=await handleRequest(new Request('https://x/api/telegram/webhook',{method:'POST',headers:{'x-telegram-bot-api-secret-token':'s3cret'},body}),e);
   assert.equal((await dup.json() as any).duplicate,true); assert.equal(e.__kv.get('crm').units.length,1);
 });
+
+test('telegram set-webhook: fixed url, env secret, token never returned', async () => {
+  const calls: any[] = [];
+  const e: any = { __kv: new Map(), TELEGRAM_BOT_TOKEN: 'TESTTOKEN', TELEGRAM_WEBHOOK_SECRET: 's3cret-value' };
+  e.__fetch = async (url: string, init: any) => {
+    calls.push({ url, body: JSON.parse(init.body) });
+    const payload = url.endsWith('/setWebhook')
+      ? { ok: true, result: true, description: 'Webhook was set' }
+      : { ok: true, result: { url: 'https://estatepulse.vampiee001.workers.dev/api/telegram/webhook', pending_update_count: 0, has_custom_certificate: false } };
+    return new Response(JSON.stringify(payload), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  const get = await handleRequest(new Request('https://x/api/telegram/set-webhook'), e);
+  assert.equal(get.status, 405);
+  const res = await handleRequest(new Request('https://x/api/telegram/set-webhook', { method: 'POST' }), e);
+  const j: any = await res.json();
+  assert.equal(res.status, 200); assert.equal(j.ok, true); assert.equal(j.description, 'Webhook was set');
+  assert.equal(j.webhook.url, 'https://estatepulse.vampiee001.workers.dev/api/telegram/webhook');
+  assert.equal(j.webhook.pending_update_count, 0);
+  assert.equal(calls[0].body.url, 'https://estatepulse.vampiee001.workers.dev/api/telegram/webhook');
+  assert.equal(calls[0].body.secret_token, 's3cret-value');
+  assert.ok(!JSON.stringify(j).includes('TESTTOKEN'));
+  const missing = await handleRequest(new Request('https://x/api/telegram/set-webhook', { method: 'POST' }), { __kv: new Map() } as any);
+  assert.equal(missing.status, 503);
+});
