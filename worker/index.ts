@@ -261,12 +261,19 @@ export async function handleRequest(req: Request, env: Env): Promise<Response> {
       if (env.ASSETS) return env.ASSETS.fetch(req);
       return new Response('EstatePulse Worker (no assets bound in local test)', { status: 200 });
     }
-    if (path === '/api/health') return json({
+    if (path === '/api/health') {
+      let dbOk: boolean | undefined; let dbError: string | undefined;
+      if (url.searchParams.get('db') === '1') {
+        try { await kvGet(env, 'health-probe', null); dbOk = true; }
+        catch (e: any) { dbOk = false; dbError = String(e?.message || e).slice(0, 160); }
+      }
+      return json({
       status: 'ok', platform: 'cloudflare-workers', hasGeminiKey: Boolean(env.GEMINI_API_KEY),
-      billingConfigured: false, dataWritable: Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY),
+      billingConfigured: false, dataWritable: Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY), dbOk, dbError,
       storage: env.SUPABASE_URL ? 'supabase-kv' : 'memory-local-test-only',
       r2: { enabled: Boolean(env.FILES) }, whatsapp: 'external-bridge (not on Workers)',
-    });
+      });
+    }
     if (path === '/api/public/offplan-enquiry' && method === 'POST') return offplanEnquiry(env, req);
     if (path === '/api/public/agent') return json({ agent: { name: 'Mark Stephen', title: 'Master Dubai Realtor', whatsapp: '+971585538382', instagram: '@masterdubairealtor' } });
     if (path === '/api/public/news') { const c = await news(env, url.searchParams.get('refresh') === '1'); return json({ items: c.items, updatedAt: new Date(c.at).toISOString(), updatedDay: c.day, isToday: c.day === dubaiDay(), timezone: 'Asia/Dubai' }); }
