@@ -1,0 +1,21 @@
+services:
+  whatsapp-bridge:
+    build: .
+    container_name: vampiee-whatsapp-bridge
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    environment:
+      ESTATEPULSE_URL: https://estatepulse.vampiee001.workers.dev
+      WHATSAPP_AUTO_REPLY: "on"
+      # Set in a local .env file on the VM only (never commit):
+      BRIDGE_ADMIN_TOKEN: ${BRIDGE_ADMIN_TOKEN:?set BRIDGE_ADMIN_TOKEN in .env}
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:8787:8787"   # localhost only; reach via SSH tunnel
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "3" }
