@@ -106,10 +106,8 @@ async function authUser(env: Env, req: Request) {
 const pubUser = (u: any) => ({ id: u.id, email: u.email, name: u.name, role: u.role || 'broker', plan: u.plan, subscriptionStatus: u.subscriptionStatus });
 
 // ---- password reset: hashed, single-use, 2h tokens in kv ----
-// Temporary bootstrap hash lets Mark's assistant generate his first reset
-// link (no email service yet); removed once Mark has set his password.
-// Only the SHA-256 hash is in code — the code itself is never committed.
-const TEMP_RESET_BOOTSTRAP_HASH = '52c19b807281da0eac5c1df8b36d63b702abfa56df604c0f81b6567a84dde724';
+// Assistant-issued reset links require RESET_BOOTSTRAP_HASH env secret
+// (SHA-256 of a bootstrap code) or owner auth; no code/hash in repo.
 const loadResets = async (env: Env) => { const r: any = await kvGet(env, 'password-resets', { tokens: [] }); r.tokens = Array.isArray(r.tokens) ? r.tokens : []; return r; };
 async function createResetToken(env: Env, user: any) {
   const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -523,7 +521,7 @@ export async function handleRequest(req: Request, env: Env): Promise<Response> {
       const b: any = await req.json().catch(() => ({}));
       const email = str(b.email, 160)?.toLowerCase() || '';
       const codeHash = await sha256hex(String(b.bootstrapCode || ''));
-      const allowedHash = env.RESET_BOOTSTRAP_HASH || TEMP_RESET_BOOTSTRAP_HASH;
+      const allowedHash = env.RESET_BOOTSTRAP_HASH || '';
       const caller = await authUser(env, req);
       const isOwner = caller && caller.email === (env.LEAD_INTAKE_OWNER_EMAIL || '').toLowerCase();
       if (!isOwner && !(allowedHash && timingSafeEq(codeHash, allowedHash)))
