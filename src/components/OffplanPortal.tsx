@@ -650,7 +650,7 @@ export function OffplanPortal() {
       </section>
 
       {/* Enquiry form */}
-      <section ref={formRef} className="mx-auto max-w-3xl scroll-mt-20 px-3 pb-28 sm:px-4 sm:pb-14">
+      <section ref={formRef} className="mx-auto max-w-3xl scroll-mt-20 px-3 pb-10 sm:px-4 sm:pb-14">
         <div className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-emerald-900/10 sm:p-8">
           <h2 className="text-2xl font-black text-[#0F2A44]">Enquire with Mark Stephen</h2>
           <p className="mt-1 text-sm text-slate-500">Please complete the required fields (*) so Mark can shortlist correctly. <br className="sm:hidden" />
@@ -743,7 +743,7 @@ export function OffplanPortal() {
         <a href="https://wa.me/971585538382?text=Hi%20Mark%2C%20I%27m%20interested%20in%20UAE%20off-plan." target="_blank" rel="noreferrer" className="ep-cta-wa flex-1 rounded-full py-3.5 text-center text-sm font-black shadow-lg">WhatsApp Mark</a>
         <button onClick={() => enquire(selected)} className="ep-cta-navy flex-1 rounded-full py-3.5 text-sm font-black shadow-lg">Enquire now</button>
       </div>
-      <footer className="border-t border-emerald-900/10 bg-white py-6">
+      <footer className="border-t border-emerald-900/10 bg-white pt-6 pb-[calc(9.25rem+env(safe-area-inset-bottom))] sm:pb-6">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-center text-xs text-slate-500 sm:flex-row sm:text-left">
           <p><strong className="text-slate-700">Mark Stephen</strong> · Master Dubai Realtor (broker) · UAE off-plan specialist</p>
           <nav aria-label="Site" className="flex flex-wrap justify-center gap-x-3 gap-y-1"><a href="/offplan" className="font-semibold text-emerald-700">Off-plan projects</a><a href="/agent/mark" className="font-semibold text-emerald-700">About Mark</a><a href="/book/mark" className="font-semibold text-emerald-700">Book a meeting</a><a href="/login" className="font-semibold text-emerald-700">EstatePulse for brokers</a></nav>

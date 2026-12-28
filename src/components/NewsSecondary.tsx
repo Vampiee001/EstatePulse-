@@ -20,7 +20,7 @@ const Shell=({active,children}:any)=><div className="min-h-screen bg-[#FAF8F3] f
     </div>
     <PublicNav active={active}/>
   </header>
-  <main className="mx-auto max-w-6xl px-3 pb-28 pt-6 sm:px-4 sm:pb-14">{children}</main>
+  <main className="mx-auto max-w-6xl px-3 pb-[calc(9.25rem+env(safe-area-inset-bottom))] pt-6 sm:px-4 sm:pb-14">{children}</main>
 </div>;
 const fmtDate=(d:string)=>{const t=Date.parse(d);return Number.isFinite(t)?new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Dubai'}):'';};
 const aedShort=(n:number)=>n>=1e9?`AED ${(n/1e9).toFixed(2)}B`:n>=1e6?`AED ${(n/1e6).toFixed(1)}M`:`AED ${Math.round(n).toLocaleString()}`;

@@ -77,7 +77,7 @@ export const PublicBookingPage: React.FC = () => {
           <p className="mt-1 text-sm text-white/90">Mark Stephen, Master Dubai Realtor (broker) · All times Asia/Dubai (GST)</p>
         </div>
       </header>
-      <main className="mx-auto max-w-2xl px-4 py-5 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+      <main className="mx-auto max-w-2xl px-4 py-5 pb-[calc(9.25rem+env(safe-area-inset-bottom))] sm:pb-10">
         {done ? (
           <section className="rounded-3xl bg-white p-5 shadow-sm">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100"><Check className="h-6 w-6 text-emerald-700" /></div>

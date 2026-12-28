@@ -40,7 +40,7 @@ function AgentFooter({ agent }: { agent: any }) {
     </div>
   </footer>;
 }
-const Shell = ({ children }: any) => <div className="min-h-screen bg-[#F4F7F5] text-slate-900"><main className="mx-auto max-w-3xl px-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:py-10 sm:pb-10 print:pb-0">{children}</main></div>;
+const Shell = ({ children }: any) => <div className="min-h-screen bg-[#F4F7F5] text-slate-900"><main className="mx-auto max-w-3xl px-3 pb-[calc(9.25rem+env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:py-10 sm:pb-10 print:pb-0">{children}</main></div>;
 const StickyBar = ({ children }: any) => <div className="fixed inset-x-3 bottom-[calc(.75rem+env(safe-area-inset-bottom))] z-40 flex gap-2 rounded-full bg-white/90 p-1.5 shadow-xl ring-1 ring-emerald-900/10 backdrop-blur sm:hidden print:hidden">{children}</div>;
 
 export const AgentBioPage: React.FC = () => {
