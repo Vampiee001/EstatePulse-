@@ -444,6 +444,33 @@ export async function handleRequest(req: Request, env: Env): Promise<Response> {
       crm.leads.push(lead); await kvSet(env, 'crm', crm);
       return json({ lead }, 201);
     }
+    if (path === '/api/leads/import' && method === 'POST') {
+      const b: any = await req.json().catch(() => ({}));
+      const rows = Array.isArray(b.leads) ? b.leads.slice(0, 500) : [];
+      const crm = await loadCrm(env);
+      const tail = (v?: string) => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : ''; };
+      const normC = (v?: string) => String(v || '').toLowerCase().replace(/[^a-z0-9@.]/g, '');
+      const normT = (v?: string) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      const seen = new Set<string>();
+      for (const l of crm.leads.filter((x: any) => x.userId === user.id)) {
+        if (tail(l.whatsapp)) seen.add('t:' + tail(l.whatsapp));
+        if (tail(l.contact)) seen.add('t:' + tail(l.contact));
+        if (normC(l.contact).length >= 4) seen.add('c:' + normC(l.contact));
+        seen.add('n:' + normT(l.name) + '|' + normT(l.interest));
+      }
+      let created = 0, skipped = 0;
+      for (const r of rows) {
+        const name = str(r.name, 120); if (!name) { skipped++; continue; }
+        const contact = str(r.contact, 200) || str(r.email, 200);
+        const keys = [tail(contact) && 't:' + tail(contact), normC(contact).length >= 4 && 'c:' + normC(contact), normC(r.email).length >= 4 && 'c:' + normC(r.email), 'n:' + normT(name) + '|' + normT(r.interest)].filter(Boolean) as string[];
+        if (keys.some((k) => seen.has(k))) { skipped++; continue; }
+        const lead: any = { id: crypto.randomUUID(), userId: user.id, name, contact, whatsapp: tail(contact) ? contact : undefined, interest: str(r.interest, 200), notes: str(r.notes, 3000), source: str(r.source, 60) || 'import', sourceKey: 'import:' + keys[keys.length - 1], status: ['new','contacted','no_answer','viewing','offer','closed','lost','junk'].includes(r.status) ? r.status : 'new', nextFollowUp: str(r.nextFollowUp, 40), tags: Array.isArray(r.tags) ? r.tags.slice(0, 10) : undefined, createdAt: nowIso(), updatedAt: nowIso() };
+        lead.priority = ['hot','warm','cold'].includes(r.priority) ? r.priority : qualifyLead(lead).priority;
+        crm.leads.push(lead); keys.forEach((k) => seen.add(k)); created++;
+      }
+      await kvSet(env, 'crm', crm);
+      return json({ created, skipped, total: crm.leads.filter((l: any) => l.userId === user.id && l.status !== 'junk').length });
+    }
     if (path === '/api/leads/export.csv') {
       const crm = await loadCrm(env);
       const rows = [['Date', 'Name', 'Contact', 'Status', 'Interest', 'BudgetAED', 'Priority', 'Source', 'Notes'],
