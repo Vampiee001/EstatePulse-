@@ -3,7 +3,7 @@ import { BrochureButton } from './VampieeAssistant';
 import { PublicNav } from './NewsSecondary';
 import {
   ArrowRight, BadgePercent, Building2, CheckCircle2, ChevronDown, Copy, Handshake, MapPin, MessageCircle,
-  Share2, ShieldCheck, Sparkles, Users, X,
+  Share2, ShieldCheck, Sparkles, Users, X, Heart, Search,
 } from 'lucide-react';
 
 /**
@@ -311,6 +311,11 @@ export function OffplanPortal() {
   const [showFilters, setShowFilters] = useState(false);
   const [formVisible, setFormVisible] = useState(false);
   const [showMore, setShowMore] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const [viewMode, setViewMode] = useState<'grid'|'list'>('grid');
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [saved, setSaved] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('ep-saved-projects') || '[]'); } catch { return []; } });
+  const toggleSaved = (id: string) => setSaved((prev) => { const next = prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]; try { localStorage.setItem('ep-saved-projects', JSON.stringify(next)); } catch {} return next; });
   const [error, setError] = useState('');
   const [result, setResult] = useState<{ acknowledgement: string; questions: string[]; priority: string } | null>(null);
 
@@ -328,7 +333,7 @@ export function OffplanPortal() {
     document.body.style.backgroundColor = '#F4F7F5';
   }, []);
 
-  useEffect(() => { setVisibleCount(9); }, [emirate, area, budget, beds, plan, handover, availableOnly, sortBy]);
+  useEffect(() => { setVisibleCount(9); }, [emirate, area, budget, beds, plan, handover, availableOnly, sortBy, keyword, savedOnly]);
   useEffect(() => {
     const el = formRef.current; if (!el || typeof IntersectionObserver === 'undefined') return;
     const io = new IntersectionObserver(([e]) => setFormVisible(e.isIntersecting), { threshold: 0.12 });
@@ -348,7 +353,9 @@ export function OffplanPortal() {
     (!beds || p.beds.length === 0 || p.beds.includes(Number(beds))) &&
     (!plan || p.planStyles.includes(plan)) &&
     (!handover || p.handover.includes(handover)) &&
-    (!availableOnly || p.inventoryStatus === 'Available'),
+    (!availableOnly || p.inventoryStatus === 'Available') &&
+    (!savedOnly || saved.includes(p.id)) &&
+    (!keyword.trim() || `${p.name} ${p.area} ${p.emirate} ${p.developer}`.toLowerCase().includes(keyword.trim().toLowerCase())),
   ).sort((a, b) =>
     sortBy === 'price-asc' ? priceNum(a) - priceNum(b)
     : sortBy === 'price-desc' ? priceNum(b) - priceNum(a)
@@ -403,7 +410,7 @@ export function OffplanPortal() {
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
-    <div className="ep-client min-h-screen bg-[#FAF8F3] font-sans text-slate-800">
+    <div className="ep-client ep-premium min-h-screen bg-[#F7F3EC] font-sans text-slate-800">
       {/* Header */}
       <header className="sticky top-0 z-40 border-b border-emerald-900/10 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
@@ -429,25 +436,46 @@ export function OffplanPortal() {
       </header>
 
       {/* Hero */}
-      <section className="relative overflow-hidden bg-emerald-950">
+      <section className="ep-premium-hero relative overflow-hidden bg-[#0A1626]">
         <img decoding="async" src={HERO} alt="Dubai skyline and Burj Khalifa at sunset — UAE off-plan properties" onError={(e)=>{(e.target as HTMLImageElement).style.display='none';}} className="absolute inset-0 h-full w-full object-cover" fetchPriority="high" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/35 to-black/20" />
         <div className="relative mx-auto max-w-6xl px-4 pb-10 pt-8 sm:py-20">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-white backdrop-blur">
             <Sparkles className="h-3.5 w-3.5" /> {PROJECTS.length} projects with inventory · Imtiaz focus checked 23 Dec 2026
           </span>
-          <h1 className="mt-3 max-w-2xl text-[32px] font-black leading-[1.1] text-white sm:text-5xl">
-            UAE off-plan homes from <span className="text-amber-300">AED 510K</span>
+          <p className="mt-5 text-[12px] font-bold uppercase tracking-[0.28em] text-[#C9A86A]">— Dubai Real Estate</p>
+          <h1 className="ep-serif mt-2 max-w-2xl text-[44px] font-medium leading-[1.02] text-white sm:text-7xl">
+            Find your place<br /><span className="italic text-[#E8C97E]">in Dubai.</span>
           </h1>
           <p className="mt-2.5 max-w-xl text-[15px] leading-relaxed text-white/90">
-            Dubai, Abu Dhabi, Sharjah &amp; Ras Al Khaimah new launches with payment plans and
-            Golden Visa options from AED 2M. Mark confirms live price and availability personally — no obligation.
+            Explore developer launches, ready homes and investment properties with Mark Stephen, Master Dubai Realtor. UAE off-plan from AED 510,000 — Mark confirms live price and availability personally.
           </p>
           <div className="mt-4 grid gap-2 min-[430px]:flex min-[430px]:flex-wrap">
             <a href="https://wa.me/971585538382?text=Hi%20Mark%2C%20I%27m%20interested%20in%20UAE%20off-plan.%20Please%20share%20available%20projects%20in%20my%20budget." target="_blank" rel="noreferrer" className="ep-cta-wa rounded-full px-5 py-3.5 text-center text-sm font-black shadow">WhatsApp Mark — fastest reply</a>
             <a href="#projects" className="ep-cta-navy rounded-full px-5 py-3.5 text-center text-sm font-black shadow">Browse {availableCount} available projects</a>
           </div>
           <p className="mt-3 text-[13px] font-semibold text-white/85">Personal reply from Mark Stephen, broker · Indicative prices confirmed before booking</p>
+        </div>
+      </section>
+
+      {/* Premium search panel */}
+      <section aria-label="Search properties" className="relative z-10 mx-auto -mt-6 max-w-6xl px-3 sm:px-4">
+        <div className="grid grid-cols-2 gap-3 border border-[#E3D9C6] bg-[#FBF8F1] p-4 shadow-xl lg:grid-cols-4">
+          <label className="text-sm font-bold text-[#14231B]">Market
+            <select aria-label="Market" defaultValue="offplan" onChange={(e)=>{ if(e.target.value==='secondary'||e.target.value==='rentals') window.location.href='/secondary'; }} className="mt-1.5 w-full border border-[#D8CDB6] bg-white px-3 py-3 font-semibold">
+              <option value="all">All markets</option><option value="offplan">Off-plan</option><option value="secondary">Secondary sale</option><option value="rentals">Rentals</option>
+            </select></label>
+          <label className="text-sm font-bold text-[#14231B]">Location
+            <select aria-label="Location" value={emirate} onChange={(e)=>{setEmirate(e.target.value); setArea('');}} className="mt-1.5 w-full border border-[#D8CDB6] bg-white px-3 py-3 font-semibold">
+              {EMIRATES.map(e=><option key={e} value={e}>{e==='All UAE'?'All locations':e}</option>)}
+            </select></label>
+          <label className="text-sm font-bold text-[#14231B]">Property type
+            <select aria-label="Property type" value={beds} onChange={(e)=>setBeds(e.target.value)} className="mt-1.5 w-full border border-[#D8CDB6] bg-white px-3 py-3 font-semibold">
+              <option value="">All types</option><option value="0">Studio</option><option value="1">1 bedroom</option><option value="2">2 bedrooms</option><option value="3">3+ bedrooms</option>
+            </select></label>
+          <label className="text-sm font-bold text-[#14231B]">Keywords
+            <input aria-label="Keywords" value={keyword} onChange={(e)=>setKeyword(e.target.value)} placeholder="Building, community" className="mt-1.5 w-full border border-[#D8CDB6] bg-white px-3 py-3 font-semibold" /></label>
+          <a href="#projects" className="col-span-2 flex items-center justify-center gap-2 bg-[#14231B] px-5 py-4 text-base font-bold text-white lg:col-span-4">Search properties <Search className="h-4 w-4 text-[#C9A86A]" /></a>
         </div>
       </section>
 
@@ -508,8 +536,22 @@ export function OffplanPortal() {
 
       {/* Filters */}
       <section id="projects" className="mx-auto max-w-6xl scroll-mt-20 px-3 pt-7 sm:px-4 sm:pt-8">
-        <h2 className="text-2xl font-black text-slate-900">Off-plan projects with inventory</h2>
-        <p className="mt-1 text-sm text-slate-500">Only projects still selling — {availableCount} Available, plus Limited / Verify-availability stock, Imtiaz focus projects checked 23 Dec 2026. Sold-out and completed projects are removed. Starting prices are indicative; Mark confirms live units before you book. Photos are developer marketing images unless labelled indicative.</p>
+        <p className="text-[12px] font-bold uppercase tracking-[0.28em] text-[#8A6D3B]">— Property Collection</p>
+        <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
+          <h2 className="ep-serif text-4xl font-medium leading-[1.05] text-[#14231B] sm:text-5xl">Browse<br />properties</h2>
+          <div className="flex flex-col gap-2" role="group" aria-label="View mode">
+            <button onClick={()=>setViewMode('grid')} aria-pressed={viewMode==='grid'} className={`min-h-11 px-6 py-2.5 font-bold ${viewMode==='grid'?'bg-[#14231B] text-white':'border border-[#D8CDB6] bg-white text-[#14231B]'}`}>Grid</button>
+            <button onClick={()=>setViewMode('list')} aria-pressed={viewMode==='list'} className={`min-h-11 px-6 py-2.5 font-bold ${viewMode==='list'?'bg-[#14231B] text-white':'border border-[#D8CDB6] bg-white text-[#14231B]'}`}>List</button>
+          </div>
+        </div>
+        <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Property market">
+          <button onClick={()=>setSavedOnly(false)} className={`min-h-11 px-5 py-2.5 font-bold ${!savedOnly?'bg-[#14231B] text-white':'border border-[#D8CDB6] bg-white'}`}>All properties</button>
+          <button onClick={()=>setSavedOnly(false)} className="min-h-11 border border-[#D8CDB6] bg-white px-5 py-2.5 font-bold">Off-plan</button>
+          <a href="/secondary" className="flex min-h-11 items-center border border-[#D8CDB6] bg-white px-5 py-2.5 font-bold">Secondary sale</a>
+          <a href="/secondary" className="flex min-h-11 items-center border border-[#D8CDB6] bg-white px-5 py-2.5 font-bold">Rentals</a>
+          <button onClick={()=>setSavedOnly(true)} aria-pressed={savedOnly} className={`min-h-11 px-5 py-2.5 font-bold ${savedOnly?'bg-[#14231B] text-white':'border border-[#D8CDB6] bg-white'}`}>Saved{saved.length?` (${saved.length})`:''}</button>
+        </div>
+        <p className="mt-1 text-sm text-slate-500">Only projects still selling — {availableCount} Available, plus Limited / Verify-availability stock, Imtiaz focus projects checked 23 Dec 2026. Sold-out and completed projects are removed. Starting prices are indicative; Mark confirms live units before you book. </p>
         <div className="ep-scroll -mx-3 mt-4 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
           {EMIRATES.map((e) => (
             <button key={e} onClick={() => { setEmirate(e); setArea(''); }}
@@ -571,7 +613,7 @@ export function OffplanPortal() {
             No projects match those filters yet — <button className="font-bold text-emerald-700 underline" onClick={() => enquire(null)}>register your requirement</button> and Mark will source it.
           </div>
         )}
-        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className={viewMode==='list' ? 'mt-6 grid gap-5' : 'mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3'}>
           {filtered.slice(0, visibleCount).map((p) => (
             <article key={p.id} className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-emerald-900/10">
               <button onClick={() => setDetail(p)} aria-label={`View ${p.name} details`} className="relative block w-full text-left">
@@ -580,10 +622,13 @@ export function OffplanPortal() {
                 <span className={`absolute bottom-3 left-3 rounded-full px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-white ${p.inventoryStatus === 'Available' ? 'bg-[#087A52]' : p.inventoryStatus === 'Limited' ? 'bg-[#B45309]' : 'bg-[#475569]'}`}>● {p.inventoryStatus}</span>
                 {IMTIAZ_FOCUS_IDS.includes(p.id) && (<span className="absolute bottom-3 right-3 rounded-full bg-[#0F2A44] px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-amber-300">★ Imtiaz Focus</span>)}
                 {p.goldenVisa && (
-                  <span className="absolute right-3 top-3 rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-amber-950">{p.gvLabel || 'Golden Visa'}</span>
+                  <span className="absolute right-16 top-3 rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-amber-950">{p.gvLabel || 'Golden Visa'}</span>
                 )}
               </button>
-              <div className="p-4 sm:p-5">
+              <div className="relative p-4 sm:p-5">
+                <button onClick={() => toggleSaved(p.id)} aria-label={saved.includes(p.id) ? `Remove ${p.name} from saved` : `Save ${p.name}`} aria-pressed={saved.includes(p.id)} className="absolute -top-7 right-4 flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-lg ring-1 ring-black/10">
+                  <Heart className={`h-6 w-6 ${saved.includes(p.id) ? 'fill-rose-600 text-rose-600' : 'text-[#14231B]'}`} />
+                </button>
                 <p className="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-emerald-700"><MapPin className="h-3.5 w-3.5" />{p.area}</p>
                 <h3 className="mt-1 text-lg font-black leading-snug text-slate-900"><a href={`/property/${p.id}`} className="hover:underline">{p.name}</a></h3>
                 <p className="mt-1.5 text-sm font-semibold text-emerald-800">{p.usp}</p>
@@ -596,7 +641,6 @@ export function OffplanPortal() {
                 <p className="ep-price mt-2 text-xl font-black">From {p.priceFrom} <span className="text-xs font-semibold text-[#52606D]">indicative</span></p>
                 <div className="mt-2 flex flex-wrap gap-1.5"><span className="ep-chip rounded-full px-2.5 py-1 text-[12px] font-bold">Plan {p.planLabel}</span><span className="ep-chip rounded-full px-2.5 py-1 text-[12px] font-bold">Handover {p.handoverLabel}</span></div>
                 <p className="mt-2 text-[12px] font-semibold text-emerald-800">{cleanNote(p.inventoryNote)} · Checked {p.lastChecked}</p>
-                <p className="mt-1 text-[11px] text-slate-400">{cleanCredit(p.photoCredit)}</p>
                 <div className="mt-4 flex gap-2">
                   <button onClick={() => enquire(p)} className="ep-cta-navy flex-1 rounded-full py-3 text-sm font-black">Check availability</button>
                   <button onClick={() => setDetail(p)} className="rounded-full border border-emerald-700/30 px-4 py-3 text-sm font-bold text-emerald-800">Details</button>

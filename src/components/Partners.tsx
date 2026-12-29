@@ -10,7 +10,7 @@ const api = async (path: string, init: any = {}) => {
   if (!r.ok) throw new Error(d.error || `Request failed (${r.status})`);
   return d;
 };
-const Shell = ({ children }: any) => <div className="min-h-screen bg-[#FAF8F3] font-sans text-slate-800">
+const Shell = ({ children }: any) => <div className="ep-premium min-h-screen bg-[#F7F3EC] font-sans text-slate-800">
   <header className="sticky top-0 z-40 bg-white/95 shadow-sm backdrop-blur">
     <div className="mx-auto flex max-w-6xl items-center gap-2.5 px-3 py-2.5 sm:px-4">
       <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-700 text-white"><Handshake className="h-5 w-5" /></span>

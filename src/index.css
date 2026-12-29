@@ -271,3 +271,19 @@ body{ background-color:var(--ep-ivory); color:var(--ep-text); }
 .ep-client .text-slate-500{ color:#52606D!important; }
 .ep-client h1,.ep-client h2,.ep-client h3{ color:#0F2A44; }
 .ep-client .ep-hero h1,.ep-client section.relative h1{ color:#FFFFFF; }
+
+/* PREMIUM VAMPIEE-ESTATE LOOK (Mark approved 29 Dec) — client pages only */
+.ep-premium{ background:#F7F3EC; }
+.ep-serif{ font-family:"Playfair Display","Didot","Bodoni MT",Georgia,"Times New Roman",serif; letter-spacing:-.01em; }
+.ep-premium h2,.ep-premium h3{ font-family:"Playfair Display","Didot",Georgia,serif; }
+.ep-premium-hero{ background:linear-gradient(180deg,rgba(10,22,38,.25),rgba(10,22,38,.88)),#0A1626; }
+.ep-premium-hero img{ opacity:.82; }
+.ep-premium .rounded-full{ border-radius:2px!important; }
+.ep-premium .rounded-3xl,.ep-premium .rounded-2xl{ border-radius:4px!important; }
+.ep-premium .ep-cta-navy{ background:#14231B!important; border:1px solid #C9A86A; }
+.ep-premium .ep-cta-wa{ background:#14231B!important; border:1px solid #C9A86A; color:#fff!important; }
+.ep-premium article{ border:1px solid #E3D9C6; box-shadow:0 12px 32px rgba(20,35,27,.08)!important; }
+.ep-premium header{ background:rgba(10,22,38,.97)!important; border-bottom:1px solid rgba(201,168,106,.45)!important; }
+.ep-premium header p{ color:#fff!important; }
+.ep-premium header p.truncate{ color:#C9A86A!important; }
+.ep-premium .ep-price{ font-family:Georgia,serif; color:#14231B; }

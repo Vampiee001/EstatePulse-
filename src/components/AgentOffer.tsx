@@ -40,7 +40,7 @@ function AgentFooter({ agent }: { agent: any }) {
     </div>
   </footer>;
 }
-const Shell = ({ children }: any) => <div className="min-h-screen bg-[#F4F7F5] text-slate-900"><main className="mx-auto max-w-3xl px-3 pb-[calc(9.25rem+env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:py-10 sm:pb-10 print:pb-0">{children}</main></div>;
+const Shell = ({ children }: any) => <div className="ep-premium min-h-screen bg-[#F7F3EC] text-slate-900"><main className="mx-auto max-w-3xl px-3 pb-[calc(9.25rem+env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:py-10 sm:pb-10 print:pb-0">{children}</main></div>;
 const StickyBar = ({ children }: any) => <div className="fixed inset-x-3 bottom-[calc(.75rem+env(safe-area-inset-bottom))] z-40 flex gap-2 rounded-full bg-white/90 p-1.5 shadow-xl ring-1 ring-emerald-900/10 backdrop-blur sm:hidden print:hidden">{children}</div>;
 
 export const AgentBioPage: React.FC = () => {
@@ -97,7 +97,6 @@ export const PropertySharePage: React.FC<{ id: string }> = ({ id }) => {
   return <Shell>
     <article className="overflow-hidden rounded-[28px] bg-white shadow-sm print:shadow-none">
       <img src={p.photo} alt={`${p.name} by ${p.developer} in ${p.area}, ${p.emirate} — off-plan project`} decoding="async" referrerPolicy="no-referrer" className="ep-img-hero w-full" />
-      <p className="px-6 pt-2 text-[11px] text-slate-400">{cleanCredit(p.photoCredit)}</p>
       <div className="p-5 sm:p-8">
         <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">{p.developer} · {p.inventoryStatus}</p>
         <h1 className="mt-1 text-[27px] font-extrabold leading-tight sm:text-3xl">{p.name}</h1>
@@ -136,8 +135,6 @@ export const OfferPage: React.FC<{ id: string }> = ({ id }) => {
   const share = `Hi ${o.clientName || ''}, here is your sales offer for ${o.projectName}: ${window.location.href} — Mark, Master Dubai Realtor`;
   return <Shell>
     <article className="offer-print overflow-hidden rounded-[28px] bg-white shadow-sm print:rounded-none print:shadow-none">
-      {o.photo && <img src={o.photo} alt={o.projectName} decoding="async" referrerPolicy="no-referrer" className="ep-img-hero w-full" />}
-      {o.photoCredit && <p className="px-6 pt-2 text-[11px] text-slate-400">{cleanCredit(o.photoCredit)}</p>}
       <div className="p-5 sm:p-8">
         <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Sales Offer{o.clientName ? ` · Prepared for ${o.clientName}` : ''}</p>
         <h1 className="mt-1 text-[27px] font-extrabold leading-tight sm:text-3xl">{o.projectName}</h1>
