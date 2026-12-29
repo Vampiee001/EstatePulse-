@@ -22,3 +22,7 @@ run_worker_first = ["/api/*"]
 # Non-secret vars only. Secrets via: wrangler secret put NAME
 [vars]
 LEAD_INTAKE_OWNER_EMAIL = "markstephenyucada@gmail.com"
+
+# Telegram channels -> CRM sync every 15 minutes (free Cron Trigger)
+[triggers]
+crons = ["*/15 * * * *"]

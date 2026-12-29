@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handleRequest, parsePropertyText, type Env } from '../worker/index';
+import { handleRequest, parsePropertyText, parseTelegramChannelHtml, syncTelegramChannels, type Env } from '../worker/index';
 
 const env = (): Env => ({
   __kv: new Map(), AUTH_SECRET: 'test-secret', LEAD_INTAKE_OWNER_EMAIL: 'mark@test.local',
@@ -169,4 +169,49 @@ test('telegram set-webhook: fixed url, env secret, token never returned', async 
   assert.ok(!JSON.stringify(j).includes('TESTTOKEN'));
   const missing = await handleRequest(new Request('https://x/api/telegram/set-webhook', { method: 'POST' }), { __kv: new Map() } as any);
   assert.equal(missing.status, 503);
+});
+
+test('telegram channels sync: owner units dedupe/update, investor lead + insights', async () => {
+  const ownerHtml = (price: string, id: number) => `<div data-post="directunitsale/${id}"><div class="tgme_widget_message_text js-message_text" dir="auto"><b>Act One, Downtown Dubai</b><br/>• Unit type: 2-bedroom apartment<br/>• Size: 1,106 sq ft<br/>• Area: Downtown Dubai<br/>• Floor: Low<br/>• Series: 04<br/>• Construction status: Ready<br/>• Payment status: Fully paid<br/>• <b>Price: AED ${price}</b><br/>WA +971544049344 (Ivan)</div></div><time datetime="2026-12-29T00:00:00+00:00"></time>`;
+  const huntHtml = `<div data-post="DXBHunt/19"><div class="tgme_widget_message_text js-message_text" dir="auto">Looking for units 20% below last recorded sales. Target locations: JLT, Marina, Arjan. Contact @expat2407 only if verified.</div></div>`
+    + `<div data-post="DXBHunt/17"><div class="tgme_widget_message_text js-message_text" dir="auto">Offices in JLT remain undervalued; Grade A renovations can rent at strong net yields for patient investors.</div></div>`;
+  let ownerPage = ownerHtml('2,950,000', 643);
+  const e: any = { __kv: new Map(), LEAD_INTAKE_OWNER_EMAIL: 'mark@test.local' };
+  e.__kv.set('users', [{ id: 'u1', email: 'mark@test.local' }]);
+  e.__fetch = async (url: string) => new Response(String(url).includes('DXBHunt') ? huntHtml : ownerPage, { status: 200 });
+  const first: any = await syncTelegramChannels(e, { force: true });
+  assert.equal(first.channels.directunitsale.added, 1);
+  assert.equal(first.channels.DXBHunt.requirements, 1);
+  assert.equal(first.channels.DXBHunt.insightsAdded, 2);
+  let crm = e.__kv.get('crm');
+  assert.equal(crm.units.length, 1); assert.equal(crm.units[0].building, 'Act One, Downtown Dubai');
+  assert.equal(crm.units[0].beds, 2); assert.equal(crm.units[0].sizeSqft, 1106); assert.equal(crm.units[0].contact, '+971544049344');
+  assert.equal(crm.leads.length, 1); assert.equal(crm.leads[0].contact, '@expat2407');
+  ownerPage = ownerHtml('2,800,000', 653); // same unit reposted cheaper
+  const second: any = await syncTelegramChannels(e, { force: true });
+  assert.equal(second.channels.directunitsale.updated, 1);
+  crm = e.__kv.get('crm');
+  assert.equal(crm.units.length, 1); assert.equal(crm.units[0].priceAED, 2800000);
+  assert.equal(crm.units[0].priceHistory.length, 2);
+  assert.equal(parseTelegramChannelHtml(huntHtml, 'DXBHunt').length, 2);
+});
+
+test('telegram bot buttons: tap unit -> owner details', async () => {
+  const sent: any[] = [];
+  const e: any = { __kv: new Map(), TELEGRAM_BOT_TOKEN: 'TESTTOKEN', TELEGRAM_WEBHOOK_SECRET: 's3cret', LEAD_INTAKE_OWNER_EMAIL: 'mark@test.local' };
+  e.__kv.set('users', [{ id: 'u1', email: 'mark@test.local' }]);
+  e.__kv.set('crm', { leads: [], units: [{ id: 'unit-1', userId: 'u1', building: 'Act One, Downtown Dubai', area: 'Downtown Dubai', beds: 2, sizeSqft: 1106, priceAED: 2950000, sourceChannel: 'directunitsale', sourceUrl: 'https://t.me/directunitsale/643', contact: '+971544049344', contactName: 'Ivan (Direct Owner units)', contact2: '+79636963644', contact2Name: 'Alex', commissionNote: 'Channel says seller pays commission — verify with Ivan/Alex before quoting.', updatedAt: '2026-12-29T00:00:00Z' }], settings: {} });
+  e.__fetch = async (url: string, init: any) => { sent.push({ url, body: JSON.parse(init.body) }); return new Response(JSON.stringify({ ok: true, result: true }), { status: 200 }); };
+  const post = (body: any) => handleRequest(new Request('https://x/api/telegram/webhook', { method: 'POST', headers: { 'x-telegram-bot-api-secret-token': 's3cret', 'content-type': 'application/json' }, body: JSON.stringify(body) }), e);
+  const units: any = await (await post({ message: { chat: { id: 7 }, text: '/units' } })).json();
+  assert.match(units.reply, /tap a unit/);
+  const kb = sent.find((x) => x.body.reply_markup)?.body.reply_markup;
+  assert.equal(kb.inline_keyboard[0][0].callback_data, 'unit:unit-1');
+  const tapped: any = await (await post({ callback_query: { id: 'cb1', data: 'unit:unit-1', message: { chat: { id: 7 } } } })).json();
+  assert.match(tapped.reply, /Ivan.*\+971544049344/);
+  assert.match(tapped.reply, /Alex.*\+79636963644/);
+  assert.match(tapped.reply, /seller pays commission/);
+  const search: any = await (await post({ message: { chat: { id: 7 }, text: 'Act One' } })).json();
+  assert.equal(search.search, 'Act One');
+  assert.equal(e.__kv.get('crm').units.length, 1); // search did not save a junk unit
 });

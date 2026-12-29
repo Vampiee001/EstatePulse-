@@ -366,11 +366,54 @@ export function parsePropertyText(text: string) {
   const title = (t.split('\n').map(x=>x.trim()).find(x=>x.length>8 && !x.startsWith('http')) || `${type}${area?' in '+area:''}`).slice(0,120);
   return { portal, sourceUrl: url, priceAED, bedrooms: studio?0:(bedsM?Number(bedsM[1]):undefined), area, contactPhone: phone, propertyType: type, title };
 }
-async function telegramReply(env: Env, chatId: any, text: string) {
+async function telegramReply(env: Env, chatId: any, text: string, replyMarkup?: any) {
   if (!env.TELEGRAM_BOT_TOKEN || !chatId) return false;
   const f = env.__fetch || fetch;
-  const r = await f(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ chat_id: chatId, text }) }).catch(()=>null);
+  const r = await f(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ chat_id: chatId, text, ...(replyMarkup ? { reply_markup: replyMarkup } : {}) }) }).catch(()=>null);
   return Boolean(r?.ok);
+}
+async function telegramAnswerCallback(env: Env, callbackId: any) {
+  if (!env.TELEGRAM_BOT_TOKEN || !callbackId) return;
+  const f = env.__fetch || fetch;
+  await f(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/answerCallbackQuery`, { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ callback_query_id: callbackId }) }).catch(()=>null);
+}
+const tgAed = (n: any) => n ? 'AED ' + Number(n).toLocaleString('en-US') : 'Price to verify';
+function ownerDetailsText(u: any) {
+  const lines = [
+    `🏢 ${u.building || u.title || 'Unit'}`,
+    u.area ? `📍 ${u.area}` : '',
+    `🛏️ ${u.beds === 0 ? 'Studio' : u.beds ? u.beds + ' BR' : 'Beds?'}${u.sizeSqft ? ` · ${Number(u.sizeSqft).toLocaleString('en-US')} sq ft` : ''}${u.view ? ` · ${u.view}` : ''}`,
+    `💰 ${tgAed(u.priceAED)}${u.rentPerYearAED ? '/year rent' : ''}`,
+    u.constructionStatus ? `🏗️ ${u.constructionStatus}${u.paymentStatus ? ` · ${u.paymentStatus}` : ''}${u.handover ? ` · Handover ${u.handover}` : ''}` : '',
+    '',
+    '👤 Owner / seller contact:',
+    u.contact ? `📞 ${u.contactName || 'Owner'}: ${u.contact}` : '📞 Contact to verify',
+    u.contact2 ? `📞 ${u.contact2Name || 'Second contact'}: ${u.contact2}` : '',
+    u.commissionNote ? `🤝 ${u.commissionNote}` : '',
+    u.presentationUrl ? `📁 Presentation: ${u.presentationUrl}` : '',
+    u.sourceUrl ? `🔗 Listing post: ${u.sourceUrl}` : '',
+    '',
+    '⚠️ Verify price + availability live with the owner before quoting a client.',
+  ];
+  return lines.filter((l, i) => l || (i > 0 && lines[i - 1])).join('\n');
+}
+function unitsKeyboard(units: any[]) {
+  return { inline_keyboard: [
+    ...units.slice(0, 10).map((u: any) => [{ text: `🏢 ${String(u.building || u.title || 'Unit').slice(0, 42)} · ${tgAed(u.priceAED)}`, callback_data: `unit:${u.id}` }]),
+    [{ text: '👤 Owners', callback_data: 'owners' }, { text: '🔄 Latest units', callback_data: 'units' }],
+  ] };
+}
+async function telegramUnitsReply(env: Env, chatId: any, query = '') {
+  const crm = await loadCrm(env);
+  let units = crm.units.filter((u: any) => u.sourceChannel || u.source === 'telegram');
+  if (query) { const q = query.toLowerCase(); units = units.filter((u: any) => JSON.stringify(u).toLowerCase().includes(q)); }
+  units = units.sort((a: any, b: any) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+  if (!units.length) {
+    const reply = query ? `No saved unit matching “${query}” yet. Tap Latest units, or send me the property text/link and I will save it.` : 'No owner units saved yet — sync runs every 15 minutes. Send /units again shortly.';
+    await telegramReply(env, chatId, reply, unitsKeyboard([])); return reply;
+  }
+  const reply = `🧛 Owner units in your CRM (${units.length}) — tap a unit, I will tell you the owner details:`;
+  await telegramReply(env, chatId, reply, unitsKeyboard(units)); return reply;
 }
 const TELEGRAM_WEBHOOK_URL = 'https://estatepulse.vampiee001.workers.dev/api/telegram/webhook';
 async function telegramSetWebhook(env: Env, req: Request) {
@@ -383,7 +426,7 @@ async function telegramSetWebhook(env: Env, req: Request) {
     return { httpOk: Boolean(r?.ok), ok: Boolean(j?.ok), description: j?.description ? String(j.description).slice(0, 300) : undefined, result: j?.result };
   };
   // Fixed destination only, idempotent: always points Telegram at our own webhook with the env secret.
-  const set = await api('setWebhook', { url: TELEGRAM_WEBHOOK_URL, secret_token: env.TELEGRAM_WEBHOOK_SECRET, allowed_updates: ['message', 'edited_message', 'channel_post'] });
+  const set = await api('setWebhook', { url: TELEGRAM_WEBHOOK_URL, secret_token: env.TELEGRAM_WEBHOOK_SECRET, allowed_updates: ['message', 'edited_message', 'channel_post', 'callback_query'] });
   const info = await api('getWebhookInfo');
   const w: any = info.result || {};
   return json({
@@ -403,28 +446,208 @@ async function telegramWebhook(env: Env, req: Request) {
   const secret = req.headers.get('x-telegram-bot-api-secret-token') || '';
   if (!env.TELEGRAM_WEBHOOK_SECRET || secret !== env.TELEGRAM_WEBHOOK_SECRET) return json({ error:'Invalid webhook secret.' }, 401);
   const u: any = await req.json().catch(()=>({}));
+  if (u.callback_query) {
+    const cb = u.callback_query; const cbChatId = cb.message?.chat?.id; const data = String(cb.data || '');
+    await telegramAnswerCallback(env, cb.id);
+    if (data === 'units') { const reply = await telegramUnitsReply(env, cbChatId); return json({ ok: true, reply }); }
+    if (data === 'owners') {
+      const reply = '👤 Owner contacts\n\nDirect OWNER units (@directunitsale):\n📞 Ivan: +971544049344\n📞 Alex: +79636963644\n🤝 Channel says seller pays commission — verify per unit.\n\nDXBHunt investor: @expat2407\n\nTap a unit below for its owner details.';
+      await telegramReply(env, cbChatId, reply, unitsKeyboard((await loadCrm(env)).units.filter((x: any) => x.sourceChannel))); return json({ ok: true, reply });
+    }
+    if (data.startsWith('unit:')) {
+      const crm = await loadCrm(env); const unit = crm.units.find((x: any) => x.id === data.slice(5));
+      const reply = unit ? ownerDetailsText(unit) : 'That unit is no longer in the CRM. Tap Latest units.';
+      await telegramReply(env, cbChatId, reply, unitsKeyboard(crm.units.filter((x: any) => x.sourceChannel))); return json({ ok: true, reply, unitId: unit?.id });
+    }
+    return json({ ok: true, ignored: 'callback' });
+  }
   const msg = u.message || u.edited_message || u.channel_post || {};
   const chatId = msg.chat?.id; const text = String(msg.text || msg.caption || '').trim();
+  if (msg.chat?.type === 'channel') {
+    const username = String(msg.chat.username || '');
+    if (/^directunitsale$/i.test(username) && text) {
+      const parsed = parseOwnerUnitPost({ channel: 'directunitsale', postId: Number(msg.message_id || 0), url: `https://t.me/directunitsale/${msg.message_id || ''}`, text, links: [] });
+      if (parsed.priceAED) return json({ ok: true, channelSync: await upsertCrmUnits(env, [parsed]) });
+    }
+    return json({ ok: true, ignored: 'channel post' });
+  }
   const allowed = (env.TELEGRAM_ALLOWED_CHAT_IDS||'').split(',').map(x=>x.trim()).filter(Boolean);
   if (allowed.length && !allowed.includes(String(chatId))) return json({ ok:true, ignored:'chat not allowed' });
   if (/^\/(start|help)\b/i.test(text)) {
-    const reply = '🧛 Vampiee Property Bot\nSend me a property link or text (Property Finder / Bayut / Dubizzle) with price, beds, area and phone — I save it to Mark\'s EstatePulse inventory, free.\nExample: 2BR in JVC AED 1,200,000 call 0585538382';
-    await telegramReply(env, chatId, reply); return json({ ok:true, reply });
+    const reply = '🧛 Vampiee Property Bot\n\n🏢 Tap Owner units — tap any unit and I tell you the owner details (name, phone, commission note, presentation).\n🔎 Or type a building/area name, e.g. Act One, JVC, Palm.\n➕ Send a property link/text with price and I save it to your EstatePulse CRM.';
+    await telegramReply(env, chatId, reply, { inline_keyboard: [[{ text: '🏢 Owner units', callback_data: 'units' }, { text: '👤 Owners', callback_data: 'owners' }]] });
+    return json({ ok:true, reply });
   }
-  if (text.length < 10) { const reply='Send a property link or details: beds, area, price AED, phone.'; await telegramReply(env, chatId, reply); return json({ ok:true, reply }); }
+  if (/^\/units\b/i.test(text)) { const reply = await telegramUnitsReply(env, chatId, text.replace(/^\/units\s*/i, '')); return json({ ok:true, reply }); }
+  if (/^\/owners\b/i.test(text)) {
+    const reply = '👤 Owner contacts\n\nDirect OWNER units (@directunitsale):\n📞 Ivan: +971544049344\n📞 Alex: +79636963644\n🤝 Channel says seller pays commission — verify per unit.\n\nDXBHunt investor: @expat2407';
+    await telegramReply(env, chatId, reply, unitsKeyboard((await loadCrm(env)).units.filter((x: any) => x.sourceChannel))); return json({ ok:true, reply });
+  }
+  if (text.length < 3) { const reply='Tap Owner units, type a building name, or send a property link/details with price.'; await telegramReply(env, chatId, reply, unitsKeyboard([])); return json({ ok:true, reply }); }
   const parsed = parsePropertyText(text);
+  if (!parsed.priceAED && !parsed.sourceUrl) { const reply = await telegramUnitsReply(env, chatId, text); return json({ ok:true, search: text, reply }); }
   const oid = await ownerId(env);
   const crm = await loadCrm(env);
   const hash = await sha256hex((parsed.sourceUrl||'') + '|' + text.slice(0,500));
   let unit = crm.units.find((x:any)=>x.sourceHash===hash);
   const duplicate = Boolean(unit);
   if (!unit) {
-    unit = { id: crypto.randomUUID(), userId: oid, source:'telegram', sourceHash: hash, ...parsed, price: parsed.priceAED, beds: parsed.bedrooms, location: parsed.area, contact: parsed.contactPhone, notes: text.slice(0,2000), status:'new', createdAt: nowIso(), updatedAt: nowIso() };
+    unit = { id: crypto.randomUUID(), userId: oid, source:'telegram', sourceHash: hash, ...parsed, building: parsed.title, price: parsed.priceAED, beds: parsed.bedrooms, sizeSqft: tgMoney(text.match(/([\d,]+)\s*(?:sq\s*ft|sqft)/i)?.[1]), location: parsed.area, contact: parsed.contactPhone, notes: text.slice(0,2000), status:'Available', createdAt: nowIso(), updatedAt: nowIso() };
     crm.units.unshift(unit); await kvSet(env, 'crm', crm);
   }
   const reply = `${duplicate?'♻️ Already saved':'✅ Saved to EstatePulse inventory'}\n🏢 ${unit.title}\n📍 ${unit.area||'Area?'}\n💰 ${unit.priceAED?'AED '+unit.priceAED.toLocaleString():'Price?'}\n🛏️ ${unit.bedrooms===0?'Studio':unit.bedrooms?unit.bedrooms+' BR':'Beds?'} ${unit.propertyType||''}${unit.contactPhone?'\n📞 '+unit.contactPhone:''}`;
   const sent = await telegramReply(env, chatId, reply);
   return json({ ok:true, duplicate, unitId: unit.id, parsed, reply, replySent: sent });
+}
+
+
+// ---- Telegram channels -> CRM sync (free, every 15 min via Cron Trigger) ----
+// 1) @directunitsale "Direct OWNER'S units": owner units -> CRM Inventory.
+//    Reposts of the same unit update price/details, never duplicate.
+// 2) @DXBHunt "Dubai Property Investor": buyer requirements -> one CRM lead
+//    (@expat2407), availability posts -> Inventory, insights -> Vampiee
+//    knowledge store (kv 'telegram-insights'). No messages are sent to
+//    either channel; prices/availability must be verified live before use.
+const TG_CHANNELS = [
+  { username: 'directunitsale', kind: 'owner-units' },
+  { username: 'DXBHunt', kind: 'investor' },
+] as const;
+const decodeHtml = (s: string) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ');
+const htmlToText = (h: string) => decodeHtml(h.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')).replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+export interface TgPost { channel: string; postId: number; url: string; text: string; imageUrl?: string; datetime?: string; links: string[] }
+export function parseTelegramChannelHtml(html: string, channel: string): TgPost[] {
+  const posts: TgPost[] = [];
+  const re = new RegExp(`data-post="${channel}/(\\d+)"`, 'gi');
+  const marks: { id: number; at: number }[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html))) marks.push({ id: Number(m[1]), at: m.index });
+  for (let i = 0; i < marks.length; i++) {
+    const block = html.slice(marks[i].at, i + 1 < marks.length ? marks[i + 1].at : undefined);
+    const textM = block.match(/class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>(?:<\/div>|<div class="media_not_supported)/);
+    if (!textM) continue;
+    const text = htmlToText(textM[1]);
+    if (text.length < 20) continue;
+    const img = block.match(/tgme_widget_message_photo_wrap[^>]*background-image:url\('([^']+)'\)/)?.[1];
+    const dt = block.match(/<time datetime="([^"]+)"/)?.[1];
+    const links = [...textM[1].matchAll(/href="(https?:\/\/[^"]+)"/g)].map((x) => decodeHtml(x[1]));
+    posts.push({ channel, postId: marks[i].id, url: `https://t.me/${channel}/${marks[i].id}`, text, imageUrl: img, datetime: dt, links });
+  }
+  return posts;
+}
+const tgField = (text: string, label: string) => text.match(new RegExp(`•\\s*${label}:\\s*([^\\n]+)`, 'i'))?.[1]?.trim();
+const tgMoney = (s?: string) => { const n = Number(String(s || '').replace(/[^0-9.]/g, '')); return n > 0 ? Math.round(n) : undefined; };
+export function parseOwnerUnitPost(p: TgPost) {
+  const lines = p.text.split('\n').map((x) => x.trim()).filter(Boolean);
+  const title = (lines.find((l) => /,/.test(l) && !/^(🔥|💎|reveal|presentation|full property|for more|find more|wa\b)/i.test(l)) || lines[0] || 'Owner unit').slice(0, 140);
+  const priceMatches = [...p.text.matchAll(/(?:New\s*)?Price:\s*AED\s*([\d,]+)/gi)];
+  const priceAED = priceMatches.length ? tgMoney(priceMatches[priceMatches.length - 1][1]) : undefined;
+  const unitType = tgField(p.text, 'Unit type');
+  const sizeSqft = tgMoney(tgField(p.text, 'Size'));
+  const series = tgField(p.text, 'Series');
+  const beds = /studio/i.test(unitType || '') ? 0 : Number(unitType?.match(/(\d+)-bedroom/i)?.[1] ?? NaN);
+  const fingerprint = [title, unitType || '', sizeSqft || '', series || ''].join('|').toLowerCase().replace(/[^a-z0-9|]+/g, ' ').trim();
+  return {
+    title, building: title, area: tgField(p.text, 'Area'), unitType,
+    beds: Number.isFinite(beds) ? beds : undefined, bedrooms: Number.isFinite(beds) ? beds : undefined,
+    sizeSqft, view: tgField(p.text, 'View'), floor: tgField(p.text, 'Floor'), series,
+    constructionStatus: tgField(p.text, 'Construction status'), paymentStatus: tgField(p.text, 'Payment status'),
+    handover: tgField(p.text, 'Handover'), furnishing: tgField(p.text, 'Furnishing'), occupancy: tgField(p.text, 'Occupancy'),
+    priceAED, price: priceAED, status: 'Available',
+    source: 'telegram-channel', sourceChannel: p.channel, sourcePostId: p.postId, sourceUrl: p.url,
+    sourceFingerprint: fingerprint, imageUrl: p.imageUrl, postedAt: p.datetime,
+    presentationUrl: p.links.find((l) => /drive\.google\.com/.test(l)),
+    contact: '+971544049344', contactName: 'Ivan (Direct Owner units)', contact2: '+79636963644', contact2Name: 'Alex',
+    commissionNote: 'Channel says seller pays commission — verify with Ivan/Alex before quoting.',
+    notes: p.text.slice(0, 2000),
+  };
+}
+async function upsertCrmUnits(env: Env, parsedList: any[]) {
+  const oid = await ownerId(env); const crm = await loadCrm(env);
+  let added = 0, updated = 0, unchanged = 0;
+  for (const parsed of parsedList) {
+    const existing = crm.units.find((u: any) => u.sourceFingerprint && u.sourceFingerprint === parsed.sourceFingerprint)
+      || crm.units.find((u: any) => u.sourceChannel === parsed.sourceChannel && u.sourcePostId === parsed.sourcePostId);
+    if (!existing) {
+      crm.units.unshift({ id: crypto.randomUUID(), userId: oid, ...parsed, priceHistory: parsed.priceAED ? [{ priceAED: parsed.priceAED, at: nowIso(), postId: parsed.sourcePostId }] : [], createdAt: nowIso(), updatedAt: nowIso() });
+      added++;
+    } else if (existing.priceAED !== parsed.priceAED || existing.sourcePostId !== parsed.sourcePostId) {
+      const history = Array.isArray(existing.priceHistory) ? existing.priceHistory : [];
+      if (parsed.priceAED && existing.priceAED !== parsed.priceAED) history.push({ priceAED: parsed.priceAED, at: nowIso(), postId: parsed.sourcePostId });
+      Object.assign(existing, parsed, { id: existing.id, userId: existing.userId, createdAt: existing.createdAt, priceHistory: history, updatedAt: nowIso() });
+      updated++;
+    } else unchanged++;
+  }
+  if (added || updated) await kvSet(env, 'crm', crm);
+  return { added, updated, unchanged, totalUnits: crm.units.length };
+}
+async function syncInvestorChannel(env: Env, posts: TgPost[]) {
+  const oid = await ownerId(env); const crm = await loadCrm(env);
+  const insights: any[] = await kvGet(env, 'telegram-insights', []);
+  let insightsAdded = 0, requirements = 0, unitsAdded = 0;
+  const reqPosts = posts.filter((p) => /looking for units|actively looking for|target locations/i.test(p.text));
+  if (reqPosts.length) {
+    const notes = reqPosts.map((p) => `[${p.url}] ${p.text}`).join('\n---\n').slice(0, 4000);
+    let lead = crm.leads.find((l: any) => l.source === 'telegram-channel' && l.contact === '@expat2407');
+    if (!lead) {
+      lead = { id: crypto.randomUUID(), userId: oid, name: 'DXBHunt investor (@expat2407)', contact: '@expat2407', interest: 'Distress / below-market secondary units (20%+ below last resale)', area: 'JLT, Marina, Al Furjan, Greens, Arjan, JVT, Sports City, Jumeirah Garden City', source: 'telegram-channel', status: 'new', priority: 'warm', buyerType: 'investor', notes, nextFollowUp: dubaiDay(), createdAt: nowIso(), updatedAt: nowIso() };
+      crm.leads.unshift(lead); requirements = 1;
+    } else if (lead.notes !== notes) { lead.notes = notes; lead.updatedAt = nowIso(); requirements = 1; }
+  }
+  const avail = posts.filter((p) => /new availability|rental options|for rent|for sale/i.test(p.text) && /AED/i.test(p.text));
+  if (avail.length) {
+    const parsed = avail.map((p) => {
+      const base = parsePropertyText(p.text);
+      const rentYear = tgMoney(p.text.match(/([\d,]+)\s*AED\/year/i)?.[1]);
+      const size = tgMoney(p.text.match(/([\d,]+)\s*sqft/i)?.[1]);
+      const title = (p.text.split('\n').find((l) => /availability|studio|apartment/i.test(l)) || base.title).replace(/^[^A-Za-z]+/, '').slice(0, 140);
+      return { title, building: title, area: base.area, beds: base.bedrooms, bedrooms: base.bedrooms, sizeSqft: size, priceAED: rentYear || base.priceAED, price: rentYear || base.priceAED, rentPerYearAED: rentYear, status: 'Available', source: 'telegram-channel', sourceChannel: p.channel, sourcePostId: p.postId, sourceUrl: p.url, sourceFingerprint: `${p.channel}|${title}|${size || ''}`.toLowerCase(), imageUrl: p.imageUrl, postedAt: p.datetime, contact: '@expat2407', notes: p.text.slice(0, 2000) };
+    });
+    // merge into the same crm object already loaded (avoid clobbering lead save)
+    for (const parsedUnit of parsed) {
+      if (!crm.units.some((u: any) => u.sourceFingerprint === parsedUnit.sourceFingerprint)) {
+        crm.units.unshift({ id: crypto.randomUUID(), userId: oid, ...parsedUnit, createdAt: nowIso(), updatedAt: nowIso() }); unitsAdded++;
+      }
+    }
+  }
+  for (const p of posts) {
+    if (!insights.some((x: any) => x.channel === p.channel && x.postId === p.postId)) {
+      insights.unshift({ channel: p.channel, postId: p.postId, url: p.url, text: p.text.slice(0, 1500), postedAt: p.datetime, savedAt: nowIso() });
+      insightsAdded++;
+    }
+  }
+  if (requirements || unitsAdded) await kvSet(env, 'crm', crm);
+  if (insightsAdded) await kvSet(env, 'telegram-insights', insights.slice(0, 200));
+  return { insightsAdded, requirements, unitsAdded, totalInsights: Math.min(insights.length, 200) };
+}
+export async function syncTelegramChannels(env: Env, opts: { force?: boolean } = {}) {
+  const state: any = await kvGet(env, 'telegram-channel-sync', null);
+  if (!opts.force && state?.lastSyncAt && Date.now() - Date.parse(state.lastSyncAt) < 10 * 60_000)
+    return { ok: true, cached: true, ...state };
+  const f = env.__fetch || fetch; const results: any = {};
+  for (const ch of TG_CHANNELS) {
+    try {
+      const r = await f(`https://t.me/s/${ch.username}`, { headers: { 'user-agent': 'Mozilla/5.0 EstatePulseCRM' } });
+      if (!r.ok) throw new Error(`Telegram page ${r.status}`);
+      const posts = parseTelegramChannelHtml(await r.text(), ch.username);
+      if (ch.kind === 'owner-units') {
+        const units = posts.map(parseOwnerUnitPost).filter((u) => u.priceAED);
+        results[ch.username] = { posts: posts.length, lastPostId: posts[posts.length - 1]?.postId, ...(await upsertCrmUnits(env, units)) };
+      } else {
+        results[ch.username] = { posts: posts.length, lastPostId: posts[posts.length - 1]?.postId, ...(await syncInvestorChannel(env, posts)) };
+      }
+    } catch (e: any) { results[ch.username] = { error: String(e?.message || e).slice(0, 160) }; }
+  }
+  const next = { lastSyncAt: nowIso(), channels: results };
+  await kvSet(env, 'telegram-channel-sync', next);
+  return { ok: true, cached: false, ...next };
+}
+async function telegramChannelSyncRoute(env: Env, req: Request) {
+  if (req.method === 'GET') {
+    const state: any = await kvGet(env, 'telegram-channel-sync', null);
+    return json({ ok: true, channels: TG_CHANNELS.map((c) => `https://t.me/${c.username}`), everyMinutes: 15, lastSync: state });
+  }
+  if (req.method === 'POST') return json(await syncTelegramChannels(env));
+  return json({ error: 'GET or POST only.' }, 405);
 }
 
 export async function handleRequest(req: Request, env: Env): Promise<Response> {
@@ -453,11 +676,16 @@ export async function handleRequest(req: Request, env: Env): Promise<Response> {
       const message = str(b.message, 1000) || '';
       const guide = vampieeGuideReply(message);
       if (guide) return json({ reply: guide, projects: [] });
+      const insights: any[] = await kvGet(env, 'telegram-insights', []);
+      const words = message.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3 && !['what','about','dubai','property','please','tell','with','from'].includes(w));
+      const hit = words.length ? insights.map((x: any) => ({ x, score: words.filter((w) => String(x.text).toLowerCase().includes(w)).length })).filter((h: any) => h.score >= 2).sort((a: any, b: any) => b.score - a.score)[0]?.x : null;
+      if (hit) return json({ reply: `Investor insight I saved from @DXBHunt (verify live before deciding):\n${String(hit.text).slice(0, 700)}\nSource post: ${hit.url}\nTell me budget, area and timeline and Mark confirms live options on WhatsApp +971585538382.`, projects: [] });
       return json({ reply: `Hi, I'm Vampiee, Mark Stephen's assistant. Ask me about renting procedure, buying cash or mortgage, off-plan steps, selling, payment plans or Golden Visa — or see /guides. Tell me budget, area and timeline and Mark confirms live price/availability on WhatsApp +971585538382.`, projects: [] });
     }
     if (path === '/api/public/offplan-enquiry' && method === 'POST') return offplanEnquiry(env, req);
     if (path === '/api/telegram/webhook') return telegramWebhook(env, req);
     if (path === '/api/telegram/set-webhook') return telegramSetWebhook(env, req);
+    if (path === '/api/telegram/sync-channels') return telegramChannelSyncRoute(env, req);
     if (path === '/api/public/agent') return json({ agent: { name: 'Mark Stephen', title: 'Master Dubai Realtor', whatsapp: '+971585538382', instagram: '@masterdubairealtor' } });
     if (path === '/api/public/news') { const c = await news(env, url.searchParams.get('refresh') === '1'); return json({ items: c.items, updatedAt: new Date(c.at).toISOString(), updatedDay: c.day, isToday: c.day === dubaiDay(), timezone: 'Asia/Dubai' }); }
     if (path === '/api/public/dld-transactions') {
@@ -931,4 +1159,7 @@ export async function handleRequest(req: Request, env: Env): Promise<Response> {
   }
 }
 
-export default { fetch: (req: Request, env: Env) => handleRequest(req, env) };
+export default {
+  fetch: (req: Request, env: Env) => handleRequest(req, env),
+  scheduled: (_event: any, env: Env, ctx: any) => { ctx.waitUntil(syncTelegramChannels(env, { force: true })); },
+};
