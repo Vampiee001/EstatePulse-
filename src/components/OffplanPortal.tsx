@@ -39,6 +39,43 @@ export const cleanNote = (note: string) => note
   .replace(/ \(OffPlan Insider\)/g, '').replace(/^DXBoffplan-listed — /, 'Listed — ');
 
 export const PROJECTS: Project[] = [
+  // --- 1 Jan 2027 update (Mark: always update projects on the website); sources internal only ---
+  { id:'canvas-residence-imtiaz', name:'Canvas Residence by Imtiaz', developer:'Imtiaz Developments', emirate:'Dubai', area:'Dubai International Academic City', photo:'https://nahyrealestate.com/fotos-projetos/canvas-residence-by-imtiaz/canvas-residence-by-imtiaz-verified-38b81ddd8e.jpg',
+    usp:'New Imtiaz launch opposite the universities — EOI open', highlights:['330 furnished homes, studio to 3 BR','Academic City student + Silicon Oasis tenant pool','Official price list and plan to be confirmed — register interest first'],
+    goldenVisa:false, beds:[0,1,2,3], bedsLabel:'Studio – 3 BR', priceFrom:'Price on request', planLabel:'EOI open — plan on enquiry', handoverLabel:'Q1 2030',
+    source:'DLD project 4633 registered 18 Dec 2026; agent EOI material Dec 2026, official price list not published', sourceUrl:'https://nahyrealestate.com/projects/canvas-residence-by-imtiaz', sourceDate:'1 Jan 2027',
+    photoCredit:'Developer marketing image © Imtiaz Developments', photoSourceUrl:'https://nahyrealestate.com/projects/canvas-residence-by-imtiaz',
+    budgetBands:['under-1m','1-2m'], planStyles:['Construction-linked'], handover:['3+ years'], inventoryStatus:'Verify availability', inventoryNote:'EOI stage — official price/plan not yet published, confirm before booking', lastChecked:'1 Jan 2027' },
+  { id:'the-tropics-damac-islands', name:'The Tropics at DAMAC Islands', developer:'DAMAC Properties', emirate:'Dubai', area:'DAMAC Islands, Dubailand', photo:'https://continentalclub.ae/wp-content/uploads/damac-islands-the-tropics-2-4-6-37625.webp',
+    usp:'First apartments in DAMAC Islands — studios from AED 699,000', highlights:['Studio from AED 699,000, 1 BR from AED 1,180,000','Lagoon community: beaches, waterfalls, aqua park','EOI open — official payment plan to be confirmed'],
+    goldenVisa:false, beds:[0,1], bedsLabel:'Studio – 1 BR + study', priceFrom:'AED 699,000', planLabel:'EOI open — plan on enquiry', handoverLabel:'Dec 2030 (planned)',
+    source:'DAMAC campaign material Dec 2026, checked 1 Jan 2027', sourceUrl:'https://www.tex.ae/project/the-tropics-damac-islands', sourceDate:'1 Jan 2027',
+    photoCredit:'Developer marketing image © DAMAC Properties', photoSourceUrl:'https://continentalclub.ae/ru/project/damac-islands-the-tropics-1-3-5-damac-islands-ru/',
+    budgetBands:['under-1m','1-2m'], planStyles:['Construction-linked'], handover:['3+ years'], inventoryStatus:'Verify availability', inventoryNote:'EOI stage — confirm allocation, plan and refund terms in writing', lastChecked:'1 Jan 2027' },
+  { id:'camellia-masaar-arada', name:'Camellia at Masaar', developer:'Arada', emirate:'Sharjah', area:'Masaar', photo:'https://data.jnahouse.com/pj/G6fuyrpvxvLR/i/1546.jpg',
+    usp:'New Arada forest-community villas & townhouses — coming soon', highlights:['Contemporary villas and townhouses with private gardens','Masaar green spine, tracks and family amenities','Prices, sizes and handover to be announced — register interest'],
+    goldenVisa:false, beds:[], bedsLabel:'Townhouses & villas — on enquiry', priceFrom:'Price on request', planLabel:'To be announced', handoverLabel:'To be announced',
+    source:'Arada agent announcement 24 Dec 2026, checked 1 Jan 2027', sourceUrl:'https://yesproperty.com/camellia-at-masaar-sharjah/', sourceDate:'1 Jan 2027',
+    photoCredit:'Developer marketing image © Arada', photoSourceUrl:'https://jnahouse.com/projects/camellia-at-masaar/',
+    budgetBands:['1-2m','2m+'], planStyles:['Construction-linked'], handover:['3+ years'], inventoryStatus:'Verify availability', inventoryNote:'Pre-launch — not on sale yet, no price or date announced', lastChecked:'1 Jan 2027' },
+  { id:'greenz-residences-danube', name:'Greenz Residences by Danube', developer:'Danube Properties', emirate:'Dubai', area:'Academic City / Al Rowaiyah', photo:'https://topluxuryproperty.com/UploadFile/gallery/Location_Advantage_of_Greenz_danube_639122975162233138.webp',
+    usp:'Danube Greenz apartments unveiling 6 Jan 2027 — register first', highlights:['New apartment release in the Greenz community','Beside Academic City and Dubai Silicon Oasis','Price, plan and handover confirmed at unveiling'],
+    goldenVisa:false, beds:[], bedsLabel:'Apartments — on enquiry', priceFrom:'Price on request', planLabel:'To be announced 6 Jan 2027', handoverLabel:'To be announced',
+    source:'Danube unveiling invitation 6 Jan 2027, checked 1 Jan 2027', sourceUrl:'https://www.mitchellscommercialrealty.com/developer-news', sourceDate:'1 Jan 2027',
+    photoCredit:'Developer marketing image © Danube Properties', photoSourceUrl:'https://topluxuryproperty.com/ae/dubai-projects/greenz-by-danube-at-academic-city-dubai/',
+    budgetBands:['under-1m','1-2m'], planStyles:['Construction-linked','1% monthly style'], handover:['3+ years'], inventoryStatus:'Verify availability', inventoryNote:'Pre-launch — details confirmed at 6 Jan 2027 unveiling', lastChecked:'1 Jan 2027' },
+  { id:'atria-holm-arjan', name:'Atria by HOLM', developer:'HOLM Developments', emirate:'Dubai', area:'Arjan', photo:'https://dubai-immo.com/wp-content/uploads/2026/12/Atria-by-Holm-arjan-525x328.jpg',
+    usp:'Arjan tower with a natural-light atrium — coming soon', highlights:['Studio to 3 BR around a central atrium','Near Miracle Garden, Sports City and Dubai Hills','Official price, plan and registration date to be confirmed'],
+    goldenVisa:false, beds:[0,1,2,3], bedsLabel:'Studio – 3 BR', priceFrom:'Price on request', planLabel:'To be announced', handoverLabel:'To be announced',
+    source:'HOLM design material + agent reports Dec 2026, checked 1 Jan 2027', sourceUrl:'https://reemnassralla.com/atria', sourceDate:'1 Jan 2027',
+    photoCredit:'Developer marketing image © HOLM Developments', photoSourceUrl:'https://dubai-immo.com/es/properties/seascape/',
+    budgetBands:['under-1m','1-2m'], planStyles:['Construction-linked'], handover:['2-3 years'], inventoryStatus:'Verify availability', inventoryNote:'Pre-launch — confirm registration, price and plan before booking', lastChecked:'1 Jan 2027' },
+  { id:'wadeem-gardens-phase2-modon', name:'Wadeem Gardens Phase 2 by Modon', developer:'Modon Properties', emirate:'Abu Dhabi', area:'Hudayriyat Island', photo:'https://projects.astanauae.com/wadeem-gardens/img/villa-6br-arabic.jpg',
+    usp:'Luxury 4–6 BR island villas — registration open', highlights:['Gated villa clusters on Hudayriyat Island','2.3 km climate-controlled spine, schools and clubhouses','Phase 2 price and plan confirmed on enquiry'],
+    goldenVisa:true, gvLabel:'Golden Visa AED 2M+', beds:[3], bedsLabel:'4 – 6 BR villas', priceFrom:'Price on request', planLabel:'On enquiry', handoverLabel:'On enquiry',
+    source:'Modon coming-soon/registration material checked 1 Jan 2027; phase 1 terms not carried over', sourceUrl:'https://graf.ae/modon/wadeem-gardens/', sourceDate:'1 Jan 2027',
+    photoCredit:'Developer marketing image © Modon Properties', photoSourceUrl:'https://projects.astanauae.com/wadeem-gardens/',
+    budgetBands:['2m+'], planStyles:['Construction-linked'], handover:['3+ years'], inventoryStatus:'Verify availability', inventoryNote:'Registration open — confirm Phase 2 price, plan and handover', lastChecked:'1 Jan 2027' },
   { id:'arts-district-binghatti', name:'The Arts District by Binghatti', developer:'Binghatti Developers', emirate:'Dubai', area:'Academic City / Al Warsan', photo:'https://binghatti.salescentre.com/_astro/the-arts-district-by-binghatti.DAMdKnex_Utss6.webp',
     usp:'Lowest entry ticket among December 2026 Dubai launches', highlights:['Studio entry point in Academic City corridor','Staged payment plan published at launch','Verify live availability — launch phases sell through'],
     goldenVisa:false, beds:[0], bedsLabel:'Studio (entry)', priceFrom:'AED 510,000', planLabel:'Staged plan (published 20/9/5/10/10/6/40)', handoverLabel:'Q2 2029',
@@ -274,7 +311,7 @@ export const PROJECTS: Project[] = [
     budgetBands:['1-2m','2m+'], planStyles:['Construction-linked'], handover:['2-3 years'], inventoryStatus:'Limited', inventoryNote:'Focus project — 2 units unsold on checked price list 22 Dec; handover date to verify in SPA', lastChecked:'23 Dec 2026' },
 ];
 
-export const IMTIAZ_FOCUS_IDS = ['chavelle-imtiaz-meydan','kore-imtiaz-dlrc','the-vault-imtiaz-majan'];
+export const IMTIAZ_FOCUS_IDS = ['canvas-residence-imtiaz','chavelle-imtiaz-meydan','kore-imtiaz-dlrc','the-vault-imtiaz-majan'];
 
 const EMIRATES = ['All UAE', 'Dubai', 'Abu Dhabi', 'Sharjah', 'Ras Al Khaimah'];
 const BUDGETS = [
@@ -638,7 +675,7 @@ export function OffplanPortal() {
                   ))}
                 </ul>
                 <p className="mt-3 text-[13px] text-slate-500">{p.developer} · {p.bedsLabel}</p>
-                <p className="ep-price mt-2 text-xl font-black">From {p.priceFrom} <span className="text-xs font-semibold text-[#52606D]">indicative</span></p>
+                <p className="ep-price mt-2 text-xl font-black">{p.priceFrom.startsWith('AED') ? <>From {p.priceFrom} <span className="text-xs font-semibold text-[#52606D]">indicative</span></> : p.priceFrom}</p>
                 <div className="mt-2 flex flex-wrap gap-1.5"><span className="ep-chip rounded-full px-2.5 py-1 text-[12px] font-bold">Plan {p.planLabel}</span><span className="ep-chip rounded-full px-2.5 py-1 text-[12px] font-bold">Handover {p.handoverLabel}</span></div>
                 <p className="mt-2 text-[12px] font-semibold text-emerald-800">{cleanNote(p.inventoryNote)} · Checked {p.lastChecked}</p>
                 <div className="mt-4 flex gap-2">
@@ -842,7 +879,7 @@ export function OffplanPortal() {
               <dl className="mt-5 grid grid-cols-2 gap-3 text-sm">
                 <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Developer</dt><dd className="mt-0.5 font-semibold text-slate-800">{detail.developer}</dd></div>
                 <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Unit types</dt><dd className="mt-0.5 font-semibold text-slate-800">{detail.bedsLabel}</dd></div>
-                <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Starting price (indicative)</dt><dd className="mt-0.5 font-semibold text-slate-800">From {detail.priceFrom}</dd></div>
+                <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Starting price (indicative)</dt><dd className="mt-0.5 font-semibold text-slate-800">{detail.priceFrom.startsWith('AED') ? `From ${detail.priceFrom}` : detail.priceFrom}</dd></div>
                 <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Payment plan</dt><dd className="mt-0.5 font-semibold text-slate-800">{detail.planLabel}</dd></div>
                 <div className="rounded-2xl bg-[#F4F7F5] p-3"><dt className="text-xs font-bold uppercase text-slate-400">Handover</dt><dd className="mt-0.5 font-semibold text-slate-800">{detail.handoverLabel}</dd></div>
                 <div className="rounded-2xl bg-emerald-50 p-3 ring-1 ring-emerald-600/20"><dt className="text-xs font-bold uppercase text-emerald-700">Inventory — checked {detail.lastChecked}</dt><dd className="mt-0.5 font-semibold text-slate-800">● {detail.inventoryStatus} — {cleanNote(detail.inventoryNote)}</dd></div>
